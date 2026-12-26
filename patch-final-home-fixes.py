@@ -330,7 +330,7 @@ if "targetIndex: pageIndex * appPageCapacity + index" not in app_list.read_text(
 final_app_list = app_list.read_text()
 if "targetIndex: min(pageIndex * appPageCapacity + pageApps.count" not in final_app_list:
     raise SystemExit("Final preflight: grid-wide drop target is missing.")
-if "sourceIndex < boundedTarget ? boundedTarget - 1 : boundedTarget" in s:
+if "sourceIndex < boundedTarget ? boundedTarget - 1 : boundedTarget" in final_app_list:
     raise SystemExit("Final preflight: stale forward-drag index adjustment remains.")
 if "appGridColumnCount * 5" in final_app_list:
     raise SystemExit("Final preflight: stale fixed five-row capacity remains.")
