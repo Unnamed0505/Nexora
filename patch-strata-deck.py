@@ -90,23 +90,29 @@ private struct MultitaskAppSwitcherView: View {
     @EnvironmentObject private var dockManager: MultitaskDockManager
     @State private var deckPosition: CGFloat = 0
     @State private var deckPage: Int = 0
+    @State private var dragOriginPage: Int = 0
+    @State private var dragFollowAmount: CGFloat = 0
+    @State private var isTrackingHorizontalDrag = false
+    @State private var focusedAppUUID: String?
     @State private var isPresented = false
     @State private var closingAppIDs: Set<String> = []
 
     private let headerHeight: CGFloat = 36
 
+    // Keep the real recent-app order. The foreground app is the initial focus,
+    // not a reason to move that card to index zero and discard its left neighbor.
     private var orderedApps: [DockAppModel] {
-        let recents = Array(dockManager.apps.reversed()).filter {
+        Array(dockManager.apps.reversed()).filter {
             !closingAppIDs.contains($0.appUUID)
         }
+    }
+
+    private var initialDeckPage: Int {
         guard let foregroundID = dockManager.switcherForegroundAppUUID,
-              let foregroundIndex = recents.firstIndex(where: { $0.appUUID == foregroundID }) else {
-            return recents
+              let index = orderedApps.firstIndex(where: { $0.appUUID == foregroundID }) else {
+            return 0
         }
-        let foreground = recents[foregroundIndex]
-        return [foreground] + recents.enumerated().compactMap {
-            $0.offset == foregroundIndex ? nil : $0.element
-        }
+        return index
     }
 
     private var orderedAppIDs: [String] {
@@ -140,6 +146,8 @@ private struct MultitaskAppSwitcherView: View {
                         let metrics = cardMetrics(
                             index: index,
                             position: deckPosition,
+                            activePage: dragOriginPage,
+                            dragFollowAmount: dragFollowAmount,
                             bounds: geometry.size
                         )
                         MultitaskSwitcherCard(
@@ -165,7 +173,10 @@ private struct MultitaskAppSwitcherView: View {
                             y: geometry.size.height * 0.49 - baseHeight / 2 - headerHeight
                                 + (isPresented ? 0 : 24)
                         )
-                        .zIndex(Double(orderedApps.count - index))
+                        .zIndex(
+                            Double(orderedApps.count)
+                                - Double(abs(CGFloat(index) - deckPosition))
+                        )
                         .animation(
                             .spring(response: 0.40, dampingFraction: 0.88),
                             value: isPresented
@@ -177,8 +188,15 @@ private struct MultitaskAppSwitcherView: View {
             .simultaneousGesture(horizontalDeckGesture(size: geometry.size))
             .onAppear {
                 closingAppIDs.removeAll()
-                deckPage = 0
-                deckPosition = 0
+                let initialPage = initialDeckPage
+                deckPage = initialPage
+                deckPosition = CGFloat(initialPage)
+                dragOriginPage = initialPage
+                dragFollowAmount = 0
+                isTrackingHorizontalDrag = false
+                focusedAppUUID = orderedApps.indices.contains(initialPage)
+                    ? orderedApps[initialPage].appUUID
+                    : nil
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.88)) {
                     isPresented = true
                 }
@@ -187,14 +205,29 @@ private struct MultitaskAppSwitcherView: View {
                 closingAppIDs.formIntersection(Set(ids))
             }
             .onChange(of: orderedAppIDs) { ids in
-                let lastPage = max(0, ids.count - 1)
-                let safePage = min(deckPage, lastPage)
-                if safePage != deckPage {
-                    deckPage = safePage
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
-                        deckPosition = CGFloat(safePage)
-                    }
+                guard !ids.isEmpty else {
+                    focusedAppUUID = nil
+                    deckPage = 0
+                    deckPosition = 0
+                    dragOriginPage = 0
+                    dragFollowAmount = 0
+                    isTrackingHorizontalDrag = false
+                    return
                 }
+
+                // Preserve the focused app when a different card is closed. If the
+                // focused card itself was closed, use the next card at the same slot.
+                let preservedIndex = focusedAppUUID.flatMap { ids.firstIndex(of: $0) }
+                let fallbackIndex = min(max(deckPage, 0), ids.count - 1)
+                let safePage = preservedIndex ?? fallbackIndex
+                focusedAppUUID = ids[safePage]
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                    deckPage = safePage
+                    deckPosition = CGFloat(safePage)
+                    dragOriginPage = safePage
+                    dragFollowAmount = 0
+                }
+                isTrackingHorizontalDrag = false
             }
         }
         .ignoresSafeArea()
@@ -203,38 +236,42 @@ private struct MultitaskAppSwitcherView: View {
     private func cardMetrics(
         index: Int,
         position: CGFloat,
+        activePage: Int,
+        dragFollowAmount: CGFloat,
         bounds: CGSize
     ) -> (width: CGFloat, height: CGFloat, offsetX: CGFloat,
           headerOpacity: CGFloat, shadeOpacity: CGFloat) {
         let distance = CGFloat(index) - position
-        let spread = min(max(position, 0), 1)
+        let magnitude = abs(distance)
+        let depth = min(magnitude, 4)
         let baseWidth = bounds.width * 0.685
         let baseHeight = bounds.height * 0.685
-        var scaleX: CGFloat = 1
-        var scaleY: CGFloat = 1
-        var offsetX: CGFloat = 0
+        let peek: CGFloat = 0.145
+        let inset = (
+            min(magnitude, 1) * peek
+                + max(0, magnitude - 1) * 0.048
+        ) * bounds.width
+        let side: CGFloat = distance < 0 ? -1 : (distance > 0 ? 1 : 0)
+        let sideOffset = side * inset
 
-        if distance <= 0 {
-            // Follow the finger: the active card travels left when deckPosition advances.
-            offsetX = distance * max(1, bounds.width * 0.53)
-        } else {
-            let depth = min(distance, 4)
-            let peek = 0.135 + spread * 0.045
-            let inset = (
-                min(distance, 1) * peek
-                    + max(0, distance - 1) * 0.048
-            ) * bounds.width
-            scaleX = 1 - depth * 0.008
-            scaleY = 1 - depth * 0.016
-            offsetX = inset
-        }
+        // Only the card grabbed at the start of this gesture follows the finger
+        // across the viewport. Neighboring cards approach the center from either
+        // side using the same mirrored stack geometry.
+        let fingerOffset = (CGFloat(activePage) - position)
+            * max(1, bounds.width * 0.53)
+        let offsetX = index == activePage
+            ? sideOffset + (fingerOffset - sideOffset) * dragFollowAmount
+            : sideOffset
+
+        let scaleX = 1 - depth * 0.008
+        let scaleY = 1 - depth * 0.016
 
         return (
             width: baseWidth * scaleX,
             height: baseHeight * scaleY,
             offsetX: offsetX,
-            headerOpacity: max(0, 1 - abs(distance)),
-            shadeOpacity: min(0.28, max(0, distance) * 0.24)
+            headerOpacity: max(0, 1 - magnitude),
+            shadeOpacity: min(0.28, magnitude * 0.24)
         )
     }
 
@@ -245,7 +282,15 @@ private struct MultitaskAppSwitcherView: View {
                 let dy = value.translation.height
                 guard abs(dx) > abs(dy), !orderedApps.isEmpty else { return }
 
+                if !isTrackingHorizontalDrag {
+                    dragOriginPage = deckPage
+                    isTrackingHorizontalDrag = true
+                }
+                dragFollowAmount = 1
+
                 let stride = max(1, size.width * 0.53)
+                // Finger left advances to the next app; finger right returns to
+                // the previous app. Both directions use the same coordinate basis.
                 let proposed = CGFloat(deckPage) - dx / stride
                 let clamped = min(max(proposed, 0), CGFloat(max(0, orderedApps.count - 1)))
                 deckPosition = clamped + (proposed - clamped) * 0.20
@@ -253,8 +298,21 @@ private struct MultitaskAppSwitcherView: View {
             .onEnded { value in
                 let dx = value.translation.width
                 let dy = value.translation.height
-                guard abs(dx) > abs(dy), !orderedApps.isEmpty else { return }
+                guard !orderedApps.isEmpty else {
+                    isTrackingHorizontalDrag = false
+                    return
+                }
 
+                guard abs(dx) > abs(dy) else {
+                    isTrackingHorizontalDrag = false
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.90)) {
+                        deckPosition = CGFloat(deckPage)
+                        dragFollowAmount = 0
+                    }
+                    return
+                }
+
+                isTrackingHorizontalDrag = false
                 let stride = max(1, size.width * 0.53)
                 let distance = -dx / stride
                 let predicted = -value.predictedEndTranslation.width / stride
@@ -265,10 +323,13 @@ private struct MultitaskAppSwitcherView: View {
     }
 
     private func settleDeck(on page: Int, count: Int) {
-        let target = min(max(page, 0), max(0, count - 1))
+        guard count > 0 else { return }
+        let target = min(max(page, 0), count - 1)
+        focusedAppUUID = orderedApps[target].appUUID
         withAnimation(.spring(response: 0.34, dampingFraction: 0.90)) {
             deckPage = target
             deckPosition = CGFloat(target)
+            dragFollowAmount = 0
         }
     }
 }
@@ -575,14 +636,20 @@ print("Patched remove only the guest window that actually terminated")
 dock.write_text(source)
 print("Strata stacked deck, card gestures and process-close path installed.")
 
-# Guard the deck's horizontal coordinate convention against regression.
+# Guard the full bidirectional switcher contract against regression.
 required_swipe_contract = (
-    "offsetX = distance * max(1, bounds.width * 0.53)",
-    "offsetX = inset",
+    "Array(dockManager.apps.reversed()).filter",
+    "private var initialDeckPage: Int",
     "let proposed = CGFloat(deckPage) - dx / stride",
     "let distance = -dx / stride",
+    "dragFollowAmount",
+    "index == activePage",
+    "let side: CGFloat = distance < 0 ? -1 : (distance > 0 ? 1 : 0)",
+    "Double(abs(CGFloat(index) - deckPosition))",
 )
 for token in required_swipe_contract:
     if token not in source:
-        raise SystemExit(f"Horizontal deck swipe contract missing: {token}")
-print("PASS: horizontal card offsets track the finger direction.")
+        raise SystemExit(f"Bidirectional deck contract missing: {token}")
+if "return [foreground] + recents.enumerated().compactMap" in source:
+    raise SystemExit("Foreground card must not be moved to index zero.")
+print("PASS: true bidirectional card order, mirrored layout and finger tracking.")
