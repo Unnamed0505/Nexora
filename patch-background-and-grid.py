@@ -154,22 +154,23 @@ replace_once(
         let rowHeight = LCAppBannerRootView.bannerHeight
         let rowSpacing: CGFloat = 3
         let minimumRows = verticalSizeClass == .compact ? 2 : 3
+        let isSearching = !searchContext.debouncedQuery.isEmpty
+        let itemCount = isSearching ? filteredApps.count : sortedApps.count
         var candidateRows = 12
         var lowestCandidate = candidateRows
 
-        // Page indicators and Delete Page depend on the page count, which itself
-        // depends on rows. Iterate locally and publish one stable value only once.
-        // On a threshold where two states alternate, choose the lower safe row count.
+        // Page controls alter the usable height, and the page count depends on
+        // the row count. Solve locally so SwiftUI receives one stable row count.
         for _ in 0..<8 {
             let candidateCapacity = max(1, appGridColumnCount * candidateRows)
-            let requiredPages = max(1, (sortedApps.count + candidateCapacity - 1) / candidateCapacity)
-            let pageCount = max(savedHomePageCount, requiredPages)
-            let hasPageIndicators = pageCount > 1
-            let hasDeleteControl = searchContext.debouncedQuery.isEmpty
-                && savedHomePageCount > requiredPages
-            let controlsHeight: CGFloat = 38
-                + (hasPageIndicators ? 26 : 0)
-                + (hasDeleteControl ? 28 : 0)
+            let requiredPages = max(1, (itemCount + candidateCapacity - 1) / candidateCapacity)
+            let pageCount = isSearching ? requiredPages : max(savedHomePageCount, requiredPages)
+            let isLastPage = homePage >= pageCount - 1
+            let showsAddPage = !isSearching && isLastPage
+            let showsDeletePage = !isSearching && isLastPage && savedHomePageCount > requiredPages
+            let controlsHeight: CGFloat = (showsAddPage ? 38 : 0)
+                + (pageCount > 1 ? 26 : 0)
+                + (showsDeletePage ? 28 : 0)
             let usableHeight = max(0, viewportHeight - controlsHeight - 4)
             let fittedRows = Int(floor((usableHeight + rowSpacing) / (rowHeight + rowSpacing)))
             let nextRows = min(max(fittedRows, minimumRows), 12)
@@ -215,7 +216,13 @@ replace_once(
                         .onChange(of: viewport.size.height) { newHeight in
                             updateGridRowCount(for: newHeight)
                         }
-                        .onChange(of: searchContext.debouncedQuery) { _ in homePage = 0 }
+                        .onChange(of: homePage) { _ in
+                            updateGridRowCount(for: viewport.size.height)
+                        }
+                        .onChange(of: searchContext.debouncedQuery) { _ in
+                            homePage = 0
+                            updateGridRowCount(for: viewport.size.height)
+                        }
                         .onChange(of: savedGridColumnCount) { _ in
                             homePage = 0
                             updateGridRowCount(for: viewport.size.height)
