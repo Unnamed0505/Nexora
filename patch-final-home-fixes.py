@@ -94,13 +94,16 @@ replace_once(
         max(savedHomePageCount, max(1, (filteredApps.count + appPageCapacity - 1) / appPageCapacity))
     }""",
     """    private var minimumHomePageCount: Int {
-        max(1, (filteredApps.count + appPageCapacity - 1) / appPageCapacity)
+        max(1, (sortedApps.count + appPageCapacity - 1) / appPageCapacity)
     }
 
     private var homePageCount: Int {
-        max(savedHomePageCount, minimumHomePageCount)
+        if searchContext.debouncedQuery.isEmpty {
+            return max(savedHomePageCount, minimumHomePageCount)
+        }
+        return max(1, (filteredApps.count + appPageCapacity - 1) / appPageCapacity)
     }""",
-    "separate populated pages from manually added empty pages"
+    "separate installed-app capacity from filtered search pages"
 )
 
 # Avoid re-rendering every icon during a page swipe or an order change.
@@ -127,8 +130,16 @@ replace_once(
 )
 replace_once(
     app_list,
+    """                        if homePage == homePageCount - 1 {
+                            Button {""",
+    """                        if searchContext.debouncedQuery.isEmpty && homePage == homePageCount - 1 {
+                            Button {""",
+    "hide page creation while search results are filtered"
+)
+replace_once(
+    app_list,
     ".frame(height: max(0, viewport.size.height - (homePage == homePageCount - 1 ? 38 : 0) - (homePageCount > 1 ? 26 : 0)))",
-    ".frame(height: max(0, viewport.size.height - (homePage == homePageCount - 1 ? 38 + (savedHomePageCount > minimumHomePageCount ? 28 : 0) : 0) - (homePageCount > 1 ? 26 : 0)))",
+    ".frame(height: max(0, viewport.size.height - (homePage == homePageCount - 1 ? 38 + (searchContext.debouncedQuery.isEmpty && savedHomePageCount > minimumHomePageCount ? 28 : 0) : 0) - (homePageCount > 1 ? 26 : 0)))",
     "reserve the correct space for Add Page, Delete Page, and page indicators"
 )
 
@@ -225,7 +236,7 @@ replace_once(
                         if homePageCount > 1 {""",
     """                            .buttonStyle(.plain)
 
-                            if savedHomePageCount > minimumHomePageCount {
+                            if searchContext.debouncedQuery.isEmpty && savedHomePageCount > minimumHomePageCount {
                                 Button {
                                     let newPageCount = max(minimumHomePageCount, savedHomePageCount - 1)
                                     savedHomePageCount = newPageCount
