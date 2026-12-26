@@ -144,7 +144,7 @@ replace_once(
     """                                let pageApps = Array(filteredApps.dropFirst(pageIndex * appPageCapacity).prefix(appPageCapacity))
                                 LazyVGrid(columns: appGridColumns, alignment: .leading, spacing: 8) {""",
     """                                let pageApps = Array(filteredApps.dropFirst(pageIndex * appPageCapacity).prefix(appPageCapacity))
-                                LazyVGrid(columns: appGridColumns, alignment: .leading, spacing: 4) {""",
+                                LazyVGrid(columns: appGridColumns, alignment: .leading, spacing: 3) {""",
     "fit all three compact landscape rows inside the visible page viewport"
 )
 replace_once(
@@ -203,7 +203,7 @@ banner = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.
 replace_once(
     banner,
     "static let bannerHeight: CGFloat = 96",
-    "static let bannerHeight: CGFloat = 88",
+    "static let bannerHeight: CGFloat = 92",
     "fit the complete third landscape row above the page controls"
 )
 replace_once(
