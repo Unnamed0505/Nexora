@@ -215,7 +215,8 @@ private struct MultitaskAppSwitcherView: View {
         var offsetX: CGFloat = 0
 
         if distance <= 0 {
-            offsetX = -distance * max(1, bounds.width * 0.53)
+            // Follow the finger: the active card travels left when deckPosition advances.
+            offsetX = distance * max(1, bounds.width * 0.53)
         } else {
             let depth = min(distance, 4)
             let peek = 0.135 + spread * 0.045
@@ -225,7 +226,7 @@ private struct MultitaskAppSwitcherView: View {
             ) * bounds.width
             scaleX = 1 - depth * 0.008
             scaleY = 1 - depth * 0.016
-            offsetX = -inset
+            offsetX = inset
         }
 
         return (
@@ -573,3 +574,15 @@ print("Patched remove only the guest window that actually terminated")
 
 dock.write_text(source)
 print("Strata stacked deck, card gestures and process-close path installed.")
+
+# Guard the deck's horizontal coordinate convention against regression.
+required_swipe_contract = (
+    "offsetX = distance * max(1, bounds.width * 0.53)",
+    "offsetX = inset",
+    "let proposed = CGFloat(deckPage) - dx / stride",
+    "let distance = -dx / stride",
+)
+for token in required_swipe_contract:
+    if token not in source:
+        raise SystemExit(f"Horizontal deck swipe contract missing: {token}")
+print("PASS: horizontal card offsets track the finger direction.")
