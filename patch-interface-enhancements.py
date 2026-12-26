@@ -249,7 +249,7 @@ replace_once(
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Toggle(isOn: $dynamicColors) {''',
-    "add AMOLED, 120 Hz and Photos wallpaper controls"
+    "add display information and Photos wallpaper controls"
 )
 
 replace_once(
@@ -353,11 +353,11 @@ dock = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
 replace_once(
     dock,
     '''let colorScheme: ColorScheme? = theme == "dark" ? .dark : (theme == "light" ? .light : nil)''',
-    '''let colorScheme: ColorScheme? = (theme == "dark" || theme == "amoled") ? .dark : (theme == "light" ? .light : nil)''',
-    "apply dark color scheme to the switcher in AMOLED mode"
+    '''let colorScheme: ColorScheme? = theme == "dark" ? .dark : (theme == "light" ? .light : nil)''',
+    "retain native System, Light and Dark switcher appearance"
 )
 
-# Blacken the actual UITabBar/Liquid Glass panel for AMOLED.
+# Keep the tab bar and Liquid Glass appearance system-owned.
 tabs = root / "LiveContainerSwiftUI/Views/LCTabView.swift"
 replace_once(
     tabs,
@@ -391,7 +391,7 @@ replace_once(
 
 
 # Apply the background only to the app library, not to the app previews or running guests.
-# Keep grouped settings rows and their scrolling surface fully black in AMOLED mode.
+# Keep the Settings Form on its native system background.
 replace_once(
     settings,
     '''            }
