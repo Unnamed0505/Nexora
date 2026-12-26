@@ -150,7 +150,7 @@ replace_once(
 replace_once(
     app_list,
     '                                    ForEach(pageApps, id: \\.self) { app in\n',
-    '                                    ForEach(pageApps.indices, id: \\.self) { index in\n                                        let app = pageApps[index]\n',
+    '                                    ForEach(pageApps, id: \\.self) { app in\n                                        let index = pageApps.firstIndex(of: app) ?? 0\n',
     "give each app tile a stable page-relative index"
 )
 replace_once(
