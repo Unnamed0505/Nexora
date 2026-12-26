@@ -40,12 +40,6 @@ display_preferences = root / "LiveContainerSwiftUI/Utilities/LCDisplayPreference
 wallpaper = root / "LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift"
 
 dock = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-replace_once(
-    dock,
-    'let colorScheme: ColorScheme? = (theme == "dark" || theme == "amoled") ? .dark : (theme == "light" ? .light : nil)',
-    'let colorScheme: ColorScheme? = theme == "dark" ? .dark : (theme == "light" ? .light : nil)',
-    "restore standard System/Light/Dark switcher appearance"
-)
 
 app_root = root / "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift"
 replace_once(
