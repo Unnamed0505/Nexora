@@ -328,6 +328,10 @@ if 'Label("Delete Page"' not in app_list.read_text():
 if "targetIndex: pageIndex * appPageCapacity + index" not in app_list.read_text():
     raise SystemExit("Final preflight: tile drop targets are not page-indexed.")
 final_app_list = app_list.read_text()
+if "let index = pageApps.firstIndex(of: app) ?? 0" not in final_app_list:
+    raise SystemExit("Final preflight: app identity must remain stable while calculating reorder positions.")
+if "let insertionIndex = min(boundedTarget, reordered.count)" not in final_app_list:
+    raise SystemExit("Final preflight: app-grid drop index calculation is missing.")
 if "targetIndex: min(pageIndex * appPageCapacity + pageApps.count" not in final_app_list:
     raise SystemExit("Final preflight: grid-wide drop target is missing.")
 if "sourceIndex < boundedTarget ? boundedTarget - 1 : boundedTarget" in final_app_list:
