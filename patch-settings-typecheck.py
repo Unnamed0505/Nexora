@@ -76,7 +76,6 @@ replace_once(
                         Text("System").tag("system")
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
-                        Text("AMOLED Black").tag("amoled")
                     } label: {
                         Text("Appearance")
                     }
@@ -143,7 +142,7 @@ replace_once(
                         }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    .background(interfaceTheme == "amoled" ? Color.black : Color(UIColor.systemGroupedBackground))
+                    .background(Color(UIColor.systemGroupedBackground))
                     .listRowInsets(EdgeInsets())''',
     '''                versionInfoRow''',
     "extract version row from the main Form result builder"
@@ -639,7 +638,7 @@ properties = r'''
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .background(interfaceTheme == "amoled" ? Color.black : Color(UIColor.systemGroupedBackground))
+        .background(Color(UIColor.systemGroupedBackground))
         .listRowInsets(EdgeInsets())
     }
 
