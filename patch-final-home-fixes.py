@@ -369,7 +369,7 @@ if root_source.count('if interfaceTheme == "amoled"') != 1:
     raise SystemExit("Final preflight: persisted AMOLED preference must be reset exactly once.")
 if "private var appGridRowCount: Int" not in app_list.read_text():
     raise SystemExit("Final preflight: adaptive landscape/portrait row count is missing.")
-if "Label(\\"Delete Page\\"" not in app_list.read_text():
+if 'Label("Delete Page"' not in app_list.read_text():
     raise SystemExit("Final preflight: Delete Page control is missing.")
 if "targetIndex: pageIndex * appPageCapacity + index" not in app_list.read_text():
     raise SystemExit("Final preflight: tile drop targets are not page-indexed.")
