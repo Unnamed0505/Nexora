@@ -284,6 +284,27 @@ replace_once(
     "allow drops in unused grid space, including the bottom row"
 )
 
+# Slightly tighten the app tile so three landscape rows fit above the page controls.
+banner = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift"
+replace_once(
+    banner,
+    "static let bannerHeight: CGFloat = 96",
+    "static let bannerHeight: CGFloat = 92",
+    "fit the complete third landscape row above the page controls"
+)
+replace_once(
+    banner,
+    "iconImageView.widthAnchor.constraint(equalToConstant: 56)",
+    "iconImageView.widthAnchor.constraint(equalToConstant: 52)",
+    "slightly compact the landscape app icon width"
+)
+replace_once(
+    banner,
+    "iconImageView.heightAnchor.constraint(equalToConstant: 56)",
+    "iconImageView.heightAnchor.constraint(equalToConstant: 52)",
+    "slightly compact the landscape app icon height"
+)
+
 # 3. The old page counter supported Add Page but never offered a way back.
 # Delete is shown only for the trailing manually-created empty page; populated
 # pages are never deleted or have their apps discarded.
