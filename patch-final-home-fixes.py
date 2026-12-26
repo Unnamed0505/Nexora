@@ -92,7 +92,7 @@ tab_bar_modifier = "struct LCTabBarBackgroundCompatibility: ViewModifier {"
 if display_source.count(tab_bar_modifier) != 1:
     raise SystemExit("Expected exactly one AMOLED tab-bar compatibility modifier.")
 display_preferences.write_text(
-    display_source[:display_source.index(tab_bar_modifier)].rstrip() + "\\n"
+    display_source[:display_source.index(tab_bar_modifier)].rstrip() + "\n"
 )
 print("Removed the unused AMOLED tab-bar compatibility modifier.")
 
