@@ -128,9 +128,7 @@ replace_once(
                         LinearGradient(
                             colors: [
                                 Color.clear,
-                                (LCUtils.appGroupUserDefault.string(forKey: "LCInterfaceTheme") == "amoled"
-                                    ? Color.black
-                                    : Color(uiColor: .systemBackground)).opacity(0.94)
+                                Color(uiColor: .systemBackground).opacity(0.94)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -154,7 +152,6 @@ import UIKit
 struct LCInterfaceWallpaperBackground: View {
     @AppStorage("LCWallpaperEnabled", store: LCUtils.appGroupUserDefault) private var enabled = false
     @AppStorage("LCWallpaperRevision", store: LCUtils.appGroupUserDefault) private var revision = 0
-    @AppStorage("LCInterfaceTheme", store: LCUtils.appGroupUserDefault) private var theme = "system"
 
     private var wallpaperURL: URL {
         LCPath.docPath.appendingPathComponent("LCInterfaceWallpaper.jpg")
@@ -163,9 +160,7 @@ struct LCInterfaceWallpaperBackground: View {
     var body: some View {
         GeometryReader { geometry in
             Group {
-                if theme == "amoled" {
-                    Color.black
-                } else if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
+                if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
@@ -199,22 +194,6 @@ struct LCHideScrollContentBackgroundCompatibility: ViewModifier {
     }
 }
 
-struct LCTabBarBackgroundCompatibility: ViewModifier {
-    let isAMOLED: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 16.0, *) {
-            content
-                .toolbarBackground(isAMOLED ? Color.black : Color.clear, for: .tabBar)
-                .toolbarBackground(isAMOLED ? Visibility.visible : Visibility.automatic, for: .tabBar)
-        } else {
-            content
-        }
-    }
-}
-
-
 ''')
 print("Created LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift")
 
@@ -247,7 +226,6 @@ replace_once(
                     }
                     Toggle(isOn: $dynamicColors) {''',
     '''                        Text("Dark").tag("dark")
-                        Text("AMOLED Black").tag("amoled")
                     } label: {
                         Text("Appearance")
                     }
@@ -386,75 +364,31 @@ replace_once(
     '''import Foundation
 import SwiftUI''',
     '''import Foundation
-import SwiftUI
-import UIKit''',
-    "import UIKit for tab-bar appearance"
+import SwiftUI''',
+    "retain upstream tab imports"
 )
 replace_once(
     tabs,
     '''    @StateObject var downloadHelper = DownloadHelper()''',
-    '''    @StateObject var downloadHelper = DownloadHelper()
-    @AppStorage("LCInterfaceTheme", store: LCUtils.appGroupUserDefault) private var interfaceTheme = "system"
-''',    "read AMOLED and refresh-rate preferences at the app shell"
+    '''    @StateObject var downloadHelper = DownloadHelper()''',
+    "retain upstream download helper"
 )
 replace_once(
     tabs,
     '''        }
         .downloadAlert(helper: downloadHelper)''',
     '''        }
-        .background {
-            if interfaceTheme == "amoled" { Color.black.ignoresSafeArea() }
-        }
-        .modifier(LCTabBarBackgroundCompatibility(isAMOLED: interfaceTheme == "amoled"))
-        .onAppear { applyTabBarAppearance() }
-        .onChange(of: interfaceTheme) { _ in applyTabBarAppearance() }
         .downloadAlert(helper: downloadHelper)''',
-    "apply AMOLED tab-bar surface"
+    "retain upstream tab-bar surface"
 )
 replace_once(
     tabs,
     '''    func dispatchURL(url: URL) {''',
-    '''    private func applyTabBarAppearance() {
-        let amoled = interfaceTheme == "amoled"
-        let tab = UITabBarAppearance()
-        if amoled {
-            tab.configureWithOpaqueBackground()
-            tab.backgroundColor = .black
-            tab.backgroundEffect = nil
-            tab.shadowColor = .clear
-            UITabBar.appearance().isTranslucent = false
-            UITableView.appearance().backgroundColor = .black
-            UITableViewCell.appearance().backgroundColor = .black
-            UICollectionView.appearance().backgroundColor = .black
-            UICollectionViewCell.appearance().backgroundColor = .black
-            UIScrollView.appearance().backgroundColor = .black
-        } else {
-            tab.configureWithDefaultBackground()
-            UITabBar.appearance().isTranslucent = true
-            UITableView.appearance().backgroundColor = nil
-            UITableViewCell.appearance().backgroundColor = nil
-            UICollectionView.appearance().backgroundColor = nil
-            UICollectionViewCell.appearance().backgroundColor = nil
-            UIScrollView.appearance().backgroundColor = nil
-        }
-        let navigation = UINavigationBarAppearance()
-        if amoled {
-            navigation.configureWithOpaqueBackground()
-            navigation.backgroundColor = .black
-            navigation.shadowColor = .clear
-        } else {
-            navigation.configureWithDefaultBackground()
-        }
-        UINavigationBar.appearance().standardAppearance = navigation
-        UINavigationBar.appearance().scrollEdgeAppearance = navigation
-        UINavigationBar.appearance().compactAppearance = navigation
-        UITabBar.appearance().standardAppearance = tab
-        UITabBar.appearance().scrollEdgeAppearance = tab
-    }
-
-    func dispatchURL(url: URL) {''',
-    "configure an opaque pure-black bottom panel for AMOLED"
+    '''    func dispatchURL(url: URL) {''',
+    "retain upstream URL dispatch"
 )
+
+
 
 # Apply the background only to the app library, not to the app previews or running guests.
 # Keep grouped settings rows and their scrolling surface fully black in AMOLED mode.
@@ -463,20 +397,14 @@ replace_once(
     '''            }
             .navigationBarTitle("lc.tabView.settings".loc)''',
     '''            }
-            .modifier(LCHideScrollContentBackgroundCompatibility())
-            .background {
-                Color.black
-                    .opacity(interfaceTheme == "amoled" ? 1 : 0)
-                    .ignoresSafeArea()
-            }
             .navigationBarTitle("lc.tabView.settings".loc)''',
-    "apply AMOLED background to the Form viewport without adding layout insets"
+    "restore native Settings Form background"
 )
 replace_once(
     settings,
     '''                    .background(Color(UIColor.systemGroupedBackground))''',
-    '''                    .background(interfaceTheme == "amoled" ? Color.black : Color(UIColor.systemGroupedBackground))''',
-    "blacken the version row in AMOLED mode"
+    '''                    .background(Color(UIColor.systemGroupedBackground))''',
+    "retain native version-row background"
 )
 
 replace_once(
@@ -495,9 +423,9 @@ replace_once(
     app_root,
     '''interfaceTheme == "dark" ? .dark :
                     (interfaceTheme == "light" ? .light : nil)''',
-    '''(interfaceTheme == "dark" || interfaceTheme == "amoled") ? .dark :
+    '''interfaceTheme == "dark" ? .dark :
                     (interfaceTheme == "light" ? .light : nil)''',
-    "apply dark semantic colors to AMOLED"
+    "retain System, Light and Dark semantic colors"
 )
 
 # The home-screen patch can leave whitespace on inserted blank lines.
