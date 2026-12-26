@@ -103,15 +103,15 @@ replace_once(
 )
 replace_once(
     wallpaper,
-    """                if theme == "amoled" {
-                    Color.black
-                } else if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
+    """                if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                        .overlay { Color.black.opacity(0.16) }
+                        .overlay { Color.black.opacity(theme == "amoled" ? 0.0 : 0.16) }
+                } else if theme == "amoled" {
+                    Color.black
                 } else {
                     Color.clear
                 }""",
