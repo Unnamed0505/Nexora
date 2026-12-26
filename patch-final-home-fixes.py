@@ -210,6 +210,14 @@ replace_once(
 )
 replace_once(
     app_list,
+    """                                let nextPage = savedHomePageCount
+                                savedHomePageCount += 1""",
+    """                                let nextPage = homePageCount
+                                savedHomePageCount = nextPage + 1""",
+    "append a page after all currently populated and saved pages"
+)
+replace_once(
+    app_list,
     ".frame(height: max(0, viewport.size.height - (homePage == homePageCount - 1 ? 38 : 0) - (homePageCount > 1 ? 26 : 0)))",
     ".frame(height: max(0, viewport.size.height - (homePage == homePageCount - 1 ? 38 + (savedHomePageCount > minimumHomePageCount ? 28 : 0) : 0) - (homePageCount > 1 ? 26 : 0)))",
     "reserve the correct space for Add Page, Delete Page, and page indicators"
