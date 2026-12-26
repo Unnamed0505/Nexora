@@ -32,103 +32,12 @@ def remove_between(path: Path, start_marker: str, end_marker: str, label: str) -
     print(f"Removed {label}: {path.relative_to(root)}")
 
 
-# 1. Remove AMOLED Black only. Preserve System/Light/Dark, Photos wallpaper,
-# dynamic colors, and the normal system-owned tab/navigation surfaces.
+# 1. Earlier source patches now leave appearance to the system. Keep a one-time
+# migration for existing installs that still persist the removed "amoled" value.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-replace_once(
-    settings,
-    '                Text("AMOLED Black").tag("amoled")\n',
-    "",
-    "remove the unsupported AMOLED Black appearance option"
-)
-replace_once(
-    settings,
-    '.background(interfaceTheme == "amoled" ? Color.black : Color(UIColor.systemGroupedBackground))',
-    ".background(Color(UIColor.systemGroupedBackground))",
-    "restore the native Settings version-row background"
-)
-replace_once(
-    settings,
-    """            .modifier(LCHideScrollContentBackgroundCompatibility())
-            .background {
-                Color.black
-                    .opacity(interfaceTheme == "amoled" ? 1 : 0)
-                    .ignoresSafeArea()
-            }
-""",
-    "",
-    "remove the AMOLED-only Settings viewport background"
-)
-
 tabs = root / "LiveContainerSwiftUI/Views/LCTabView.swift"
-replace_once(
-    tabs,
-    '    @AppStorage("LCInterfaceTheme", store: LCUtils.appGroupUserDefault) private var interfaceTheme = "system"\n',
-    "",
-    "remove the tab-bar AMOLED preference"
-)
-replace_once(
-    tabs,
-    """        .background {
-            if interfaceTheme == "amoled" { Color.black.ignoresSafeArea() }
-        }
-        .modifier(LCTabBarBackgroundCompatibility(isAMOLED: interfaceTheme == "amoled"))
-        .onAppear { applyTabBarAppearance() }
-        .onChange(of: interfaceTheme) { _ in applyTabBarAppearance() }
-""",
-    "",
-    "remove global AMOLED tab and navigation bar overrides"
-)
-remove_between(
-    tabs,
-    "    private func applyTabBarAppearance() {",
-    "    func dispatchURL(url: URL) {",
-    "the AMOLED UIKit appearance override"
-)
-
 display_preferences = root / "LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift"
-display_source = display_preferences.read_text()
-tab_bar_modifier = "struct LCTabBarBackgroundCompatibility: ViewModifier {"
-if display_source.count(tab_bar_modifier) != 1:
-    raise SystemExit("Expected exactly one AMOLED tab-bar compatibility modifier.")
-display_preferences.write_text(
-    display_source[:display_source.index(tab_bar_modifier)].rstrip() + "\n"
-)
-print("Removed the unused AMOLED tab-bar compatibility modifier.")
-
 wallpaper = root / "LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift"
-replace_once(
-    wallpaper,
-    '    @AppStorage("LCInterfaceTheme", store: LCUtils.appGroupUserDefault) private var theme = "system"\n',
-    "",
-    "remove the AMOLED theme dependency from wallpaper rendering"
-)
-replace_once(
-    wallpaper,
-    """                if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                        .overlay { Color.black.opacity(theme == "amoled" ? 0.0 : 0.16) }
-                } else if theme == "amoled" {
-                    Color.black
-                } else {
-                    Color.clear
-                }""",
-    """                if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                        .overlay { Color.black.opacity(0.16) }
-                } else {
-                    Color.clear
-                }""",
-    "render wallpaper without AMOLED-created black bars"
-)
 
 dock = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
 replace_once(
@@ -141,7 +50,7 @@ replace_once(
 app_root = root / "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift"
 replace_once(
     app_root,
-    """(interfaceTheme == "dark" || interfaceTheme == "amoled") ? .dark :
+    """interfaceTheme == "dark" ? .dark :
                     (interfaceTheme == "light" ? .light : nil)
                 )""",
     """interfaceTheme == "dark" ? .dark :
@@ -152,7 +61,7 @@ replace_once(
                         interfaceTheme = "system"
                     }
                 }""",
-    "restore the normal app color scheme and reset old AMOLED preference"
+    "reset any removed AMOLED preference to System on upgrade"
 )
 
 # 2. Give the app grid a real portrait/landscape capacity. The old fixed five
