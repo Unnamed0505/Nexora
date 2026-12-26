@@ -153,18 +153,37 @@ replace_once(
 
         let rowHeight = LCAppBannerRootView.bannerHeight
         let rowSpacing: CGFloat = 3
-        let hasPageIndicators = max(savedHomePageCount, minimumHomePageCount) > 1
-        let hasDeleteControl = savedHomePageCount > minimumHomePageCount
-        let controlsHeight: CGFloat = 38
-            + (hasPageIndicators ? 26 : 0)
-            + (hasDeleteControl ? 28 : 0)
-        let usableHeight = max(0, viewportHeight - controlsHeight - 4)
-        let fittedRows = Int(floor((usableHeight + rowSpacing) / (rowHeight + rowSpacing)))
         let minimumRows = verticalSizeClass == .compact ? 2 : 3
-        let nextRows = min(max(fittedRows, minimumRows), 12)
+        var candidateRows = 12
+        var lowestCandidate = candidateRows
 
-        if nextRows != measuredGridRowCount {
-            measuredGridRowCount = nextRows
+        // Page indicators and Delete Page depend on the page count, which itself
+        // depends on rows. Iterate locally and publish one stable value only once.
+        // On a threshold where two states alternate, choose the lower safe row count.
+        for _ in 0..<8 {
+            let candidateCapacity = max(1, appGridColumnCount * candidateRows)
+            let requiredPages = max(1, (sortedApps.count + candidateCapacity - 1) / candidateCapacity)
+            let pageCount = max(savedHomePageCount, requiredPages)
+            let hasPageIndicators = pageCount > 1
+            let hasDeleteControl = searchContext.debouncedQuery.isEmpty
+                && savedHomePageCount > requiredPages
+            let controlsHeight: CGFloat = 38
+                + (hasPageIndicators ? 26 : 0)
+                + (hasDeleteControl ? 28 : 0)
+            let usableHeight = max(0, viewportHeight - controlsHeight - 4)
+            let fittedRows = Int(floor((usableHeight + rowSpacing) / (rowHeight + rowSpacing)))
+            let nextRows = min(max(fittedRows, minimumRows), 12)
+            lowestCandidate = min(lowestCandidate, nextRows)
+
+            if nextRows == candidateRows {
+                lowestCandidate = nextRows
+                break
+            }
+            candidateRows = nextRows
+        }
+
+        if lowestCandidate != measuredGridRowCount {
+            measuredGridRowCount = lowestCandidate
         }
     }""",
     "calculate rows from the true viewport and scaled banner height"
