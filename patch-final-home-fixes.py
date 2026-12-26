@@ -203,7 +203,7 @@ banner = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.
 replace_once(
     banner,
     "static let bannerHeight: CGFloat = 96",
-    "static let bannerHeight: CGFloat = 92",
+    "static let bannerHeight: CGFloat = 88",
     "fit the complete third landscape row above the page controls"
 )
 replace_once(
