@@ -227,6 +227,14 @@ replace_once(
 # target to the entire grid so empty cells at the bottom of a page also work.
 replace_once(
     app_list,
+    """                                let pageApps = Array(filteredApps.dropFirst(pageIndex * appPageCapacity).prefix(appPageCapacity))
+                                LazyVGrid(columns: appGridColumns, alignment: .leading, spacing: 8) {""",
+    """                                let pageApps = Array(filteredApps.dropFirst(pageIndex * appPageCapacity).prefix(appPageCapacity))
+                                LazyVGrid(columns: appGridColumns, alignment: .leading, spacing: 4) {""",
+    "fit all three compact landscape rows inside the visible page viewport"
+)
+replace_once(
+    app_list,
     '                                    ForEach(pageApps, id: \\.self) { app in\n',
     '                                    ForEach(pageApps.indices, id: \\.self) { index in\n                                        let app = pageApps[index]\n',
     "give each app tile a stable page-relative index"
