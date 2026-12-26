@@ -246,4 +246,4 @@ replace_once(
     "log launch timing for targeted performance tuning"
 )
 
-print("Home display, AMOLED wallpaper, grid settings and launch diagnostics patch completed.")
+print("Home display, wallpaper, grid settings and launch diagnostics patch completed.")
