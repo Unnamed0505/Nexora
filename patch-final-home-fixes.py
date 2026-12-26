@@ -22,8 +22,8 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 
 def remove_between(path: Path, start_marker: str, end_marker: str, label: str) -> None:
     source = path.read_text()
-    if source.count(start_marker) != 1 or source.count(end_marker) != 1:
-        raise SystemExit(f"{label}: expected unique start/end markers in {path}")
+    if source.count(start_marker) != 1:
+        raise SystemExit(f"{label}: expected one start marker in {path}")
     start = source.index(start_marker)
     end = source.index(end_marker, start)
     if end <= start:
@@ -43,7 +43,7 @@ replace_once(
 )
 replace_once(
     settings,
-    ".background(interfaceTheme == \\"amoled\\" ? Color.black : Color(UIColor.systemGroupedBackground))",
+    '.background(interfaceTheme == "amoled" ? Color.black : Color(UIColor.systemGroupedBackground))',
     ".background(Color(UIColor.systemGroupedBackground))",
     "restore the native Settings version-row background"
 )
