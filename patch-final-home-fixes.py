@@ -220,8 +220,8 @@ replace_once(
 )
 
 # 3. The old page counter supported Add Page but never offered a way back.
-# Delete is shown only for the trailing manually-created empty page; populated
-# pages are never deleted or have their apps discarded.
+# Delete removes one surplus trailing user-created page. Apps are not removed;
+# their order remains intact and they reflow onto the remaining pages.
 replace_once(
     app_list,
     """                            .buttonStyle(.plain)
