@@ -87,12 +87,14 @@ remove_between(
 )
 
 display_preferences = root / "LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift"
-remove_between(
-    display_preferences,
-    "struct LCTabBarBackgroundCompatibility: ViewModifier {",
-    "\n\n",
-    "the unused AMOLED tab-bar compatibility modifier"
+display_source = display_preferences.read_text()
+tab_bar_modifier = "struct LCTabBarBackgroundCompatibility: ViewModifier {"
+if display_source.count(tab_bar_modifier) != 1:
+    raise SystemExit("Expected exactly one AMOLED tab-bar compatibility modifier.")
+display_preferences.write_text(
+    display_source[:display_source.index(tab_bar_modifier)].rstrip() + "\\n"
 )
+print("Removed the unused AMOLED tab-bar compatibility modifier.")
 
 wallpaper = root / "LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift"
 replace_once(
