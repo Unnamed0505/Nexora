@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Home display, AMOLED wallpaper, grid controls and launch diagnostics.
+"""Home display, wallpaper, grid controls and launch diagnostics.
 
 Apply after patch-app-grid.py and patch-interface-enhancements.py.
 This patch is intentionally exact-match: it aborts rather than guessing if
@@ -173,37 +173,6 @@ replace_once(
     "apply the saved icon size without changing launch hit targets"
 )
 
-# 4. AMOLED should blacken empty interface surfaces, never replace the user's wallpaper.
-wallpaper = root / "LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift"
-replace_once(
-    wallpaper,
-    '''                if theme == "amoled" {
-                    Color.black
-                } else if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                        .overlay { Color.black.opacity(0.16) }
-                } else {
-                    Color.clear
-                }''',
-    '''                if enabled, let image = UIImage(contentsOfFile: wallpaperURL.path) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                        .overlay { Color.black.opacity(theme == "amoled" ? 0.0 : 0.16) }
-                } else if theme == "amoled" {
-                    Color.black
-                } else {
-                    Color.clear
-                }''',
-    "preserve selected wallpaper in AMOLED mode"
-)
-
 # 5. Remove the opaque bottom gradient that looked like a black spacer below the page controls.
 replace_once(
     app_list,
@@ -211,9 +180,7 @@ replace_once(
                         LinearGradient(
                             colors: [
                                 Color.clear,
-                                (LCUtils.appGroupUserDefault.string(forKey: "LCInterfaceTheme") == "amoled"
-                                    ? Color.black
-                                    : Color(uiColor: .systemBackground)).opacity(0.94)
+                                Color(uiColor: .systemBackground).opacity(0.94)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
