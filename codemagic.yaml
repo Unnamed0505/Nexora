@@ -308,10 +308,18 @@ workflows:
             exit 0
           fi
 
-          curl --fail --silent --show-error --max-time 300 \
+          # Remove accidental whitespace/newlines from copied Codemagic secrets.
+          TELEGRAM_TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if ! [[ "$TELEGRAM_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]]; then
+            echo "Telegram delivery failed: TELEGRAM_BOT_TOKEN has an invalid format."
+            echo "Paste only the token from BotFather, without quotes, spaces, or a 'bot' prefix."
+            exit 1
+          fi
+
+          curl --fail-with-body --silent --show-error --max-time 300 \
             -F "chat_id=6718645649" \
             -F "document=@${IPA};type=application/octet-stream;filename=LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa" \
-            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument"
+            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument"
 
     artifacts:
       - output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa
