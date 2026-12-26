@@ -278,8 +278,9 @@ new_helper = """private struct AppGridReorderDelegate: DropDelegate {
         let boundedTarget = min(max(targetIndex, 0), sortManager.sortedApps.count)
         var reordered = sortManager.sortedApps
         let moving = reordered.remove(at: sourceIndex)
-        let destination = sourceIndex < boundedTarget ? boundedTarget - 1 : boundedTarget
-        let insertionIndex = min(max(destination, 0), reordered.count)
+        // targetIndex is the final cell index for tile drops and the insertion
+        // slot for the empty-grid target. Clamp after removing the dragged item.
+        let insertionIndex = min(boundedTarget, reordered.count)
         guard insertionIndex != sourceIndex else { return }
         reordered.insert(moving, at: insertionIndex)
 
@@ -329,6 +330,8 @@ if "targetIndex: pageIndex * appPageCapacity + index" not in app_list.read_text(
 final_app_list = app_list.read_text()
 if "targetIndex: min(pageIndex * appPageCapacity + pageApps.count" not in final_app_list:
     raise SystemExit("Final preflight: grid-wide drop target is missing.")
+if "sourceIndex < boundedTarget ? boundedTarget - 1 : boundedTarget" in s:
+    raise SystemExit("Final preflight: stale forward-drag index adjustment remains.")
 if "appGridColumnCount * 5" in final_app_list:
     raise SystemExit("Final preflight: stale fixed five-row capacity remains.")
 if ".animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)" in final_app_list:
