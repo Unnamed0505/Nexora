@@ -121,6 +121,7 @@ workflows:
             "$CM_BUILD_DIR/patch-memory-support.py" \
             "$CM_BUILD_DIR/patch-settings-typecheck.py" \
             "$CM_BUILD_DIR/patch-final-home-fixes.py" \
+            "$CM_BUILD_DIR/patch-background-and-grid.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -143,6 +144,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-memory-support.py" "$SOURCE_DIR" "$CM_BUILD_DIR/strata-source"
           python3 "$CM_BUILD_DIR/patch-settings-typecheck.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
 
           git -C "$SOURCE_DIR" diff --check
           git -C "$SOURCE_DIR" diff --stat
