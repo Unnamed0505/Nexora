@@ -68,7 +68,7 @@ replace_once(
     "extract Home Screen grid and slider section"
 )
 
-# The extended appearance controls include the AMOLED selector and wallpaper picker.
+# Keep the standard appearance picker and wallpaper controls in a separate section.
 # Keep the controls as a separate view property so they do not inflate LCSettingsView.body.
 replace_once(
     '''                Section{
@@ -113,7 +113,7 @@ replace_once(
                     Text("lc.settings.dynamicColors.desc".loc)
                 }''',
     '''                appearanceSettingsSection''',
-    "extract Appearance and AMOLED settings section"
+    "extract standard Appearance and wallpaper settings section"
 )
 
 replace_once(
@@ -349,7 +349,6 @@ properties = r'''
                 Text("System").tag("system")
                 Text("Light").tag("light")
                 Text("Dark").tag("dark")
-                Text("AMOLED Black").tag("amoled")
             } label: {
                 Text("Appearance")
             }
