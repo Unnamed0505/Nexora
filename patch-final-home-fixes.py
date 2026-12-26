@@ -412,6 +412,11 @@ if 'Label("Delete Page"' not in app_list.read_text():
     raise SystemExit("Final preflight: Delete Page control is missing.")
 if "targetIndex: pageIndex * appPageCapacity + index" not in app_list.read_text():
     raise SystemExit("Final preflight: tile drop targets are not page-indexed.")
-if "allow drops in unused grid space" not in app_list.read_text() and ".contentShape(Rectangle())" not in app_list.read_text():
+final_app_list = app_list.read_text()
+if "targetIndex: min(pageIndex * appPageCapacity + pageApps.count" not in final_app_list:
     raise SystemExit("Final preflight: grid-wide drop target is missing.")
-print("PASS: AMOLED removed; wallpaper preserved; desktop page deletion, visible row capacity, and empty-area reordering are installed.")
+if "appGridColumnCount * 5" in final_app_list:
+    raise SystemExit("Final preflight: stale fixed five-row capacity remains.")
+if ".animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)" in final_app_list:
+    raise SystemExit("Final preflight: the whole-grid animation that caused paging jitter remains.")
+print("PASS: AMOLED removed; wallpaper preserved; page controls, orientation-aware capacity, and empty-area reordering are installed.")
