@@ -53,8 +53,8 @@ replace_once(
             )
             NotificationCenter.default.addObserver(
                 self,
-                selector: #selector(hostDidEnterBackground(_:)),
-                name: UIApplication.didEnterBackgroundNotification,
+                selector: #selector(hostWillResignActive(_:)),
+                name: UIApplication.willResignActiveNotification,
                 object: nil
             )
             NotificationCenter.default.addObserver(
@@ -77,7 +77,7 @@ replace_once(
     }
 
     @objc private func deviceOrientationChanged(_ notification: Notification) {""",
-    """    @objc private func hostDidEnterBackground(_ notification: Notification) {
+    """    @objc private func hostWillResignActive(_ notification: Notification) {
         let manager = MultitaskDockManager.shared
         let foregroundApp = manager.windowHostingView.subviews.reversed().compactMap { topView in
             manager.apps.first(where: { $0.view === topView })
@@ -115,6 +115,10 @@ replace_once(
 
         guard let uuid = backgroundGuestUUID else { return }
         backgroundGuestUUID = nil
+        if let app = MultitaskDockManager.shared.apps.first(where: { $0.appUUID == uuid }),
+           let decorated = app.view?._viewDelegate() as? DecoratedAppSceneViewController {
+            decorated.appSceneVC.setBackgroundNotificationEnabled(true)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
             guard UIApplication.shared.applicationState == .active else { return }
             let restored = MultitaskDockManager.shared.bringMultitaskViewToFront(uuid: uuid)
@@ -296,7 +300,7 @@ if "static var bannerHeight: CGFloat" not in banner.read_text():
 
 dock_text = dock.read_text()
 for marker in (
-    "hostDidEnterBackground(_:)",
+    "hostWillResignActive(_:)",
     "hostWillEnterForeground(_:)",
     "setBackgroundNotificationEnabled(false)",
     "setBackgroundNotificationEnabled(true)",
