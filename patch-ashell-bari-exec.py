@@ -482,7 +482,7 @@ for patcher in (patch_source, patch_memory, patch_liveprocess):
 source = scene.read_text()
 if "private func bariStoreCommand(for url: URL) -> String?" not in source:
     raise SystemExit("preflight: BariStore URL router was not installed")
-if source.count("bariStoreCommand(for: url)") < 3 or source.count("bariStoreCommand(for: fileURL)") != 1:
+if source.count("bariStoreCommand(for: url)") != 2 or source.count("bariStoreCommand(for: fileURL)") != 2:
     raise SystemExit("preflight: all a-Shell URL entry points must route through the allowlist")
 if "private func bariStoreWords" not in source or "private func bariStoreBase64URLPartIsValid" not in source:
     raise SystemExit("preflight: BariStore readable/compact URL parser is missing")
