@@ -159,31 +159,42 @@ cd "$ASHELL_DIR"
 # shader target, so install the component in the currently selected Xcode before
 # invoking the a-Shell build.
 #
-# Important: on Xcode 27.2, plain "xcrun metal" can resolve to the XcodeDefault
-# stub even after the component has been downloaded. Resolve the real compiler
-# through the macOS SDK, which points into the installed MetalToolchain cryptex.
+# On Xcode 27.2, xcrun --find metal may return the XcodeDefault stub even after
+# the component is downloaded. The real compiler is mounted from Apple's
+# MetalToolchain MobileAsset cryptex under /var/run/com.apple.security.cryptexd.
 echo "Selected Xcode:"
 xcodebuild -version
 echo "Selected developer directory:"
 xcode-select -p
 
+find_real_metal_compiler() {
+  local candidate
+  local candidates=(
+    /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-*/Metal.xctoolchain/usr/bin/metal
+    "$(xcode-select -p)/Toolchains/Metal.xctoolchain/usr/bin/metal"
+  )
+  for candidate in "${candidates[@]}"; do
+    if [ -x "$candidate" ] && [[ "$candidate" == */Metal.xctoolchain/usr/bin/metal ]]; then
+      printf '%s\\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
 METAL_COMPILER=""
-if METAL_COMPILER="$(xcrun --sdk macosx --find metal 2>/dev/null)" \
-  && [ -x "$METAL_COMPILER" ] \
-  && "$METAL_COMPILER" --version >/dev/null 2>&1; then
-  echo "Metal Toolchain is already installed and executable."
-else
-  echo "Metal Toolchain is missing or not visible through the macOS SDK; downloading the Xcode component."
+if ! METAL_COMPILER="$(find_real_metal_compiler)" || ! "$METAL_COMPILER" --version >/dev/null 2>&1; then
+  echo "Real Metal Toolchain compiler is not mounted; downloading the Xcode component."
   xcodebuild -downloadComponent metalToolchain
-  METAL_COMPILER="$(xcrun --sdk macosx --find metal)"
+  if ! METAL_COMPILER="$(find_real_metal_compiler)"; then
+    echo "ERROR: MetalToolchain was downloaded but its cryptex compiler was not found." >&2
+    echo "Mounted MetalToolchain entries:" >&2
+    find /var/run/com.apple.security.cryptexd/mnt -maxdepth 5 -path '*/Metal.xctoolchain/usr/bin/metal' -print 2>&1 | head -n 20 >&2 || true
+    exit 1
+  fi
 fi
 
-if [ ! -x "$METAL_COMPILER" ]; then
-  echo "ERROR: the macOS SDK did not resolve an executable Metal compiler: $METAL_COMPILER" >&2
-  exit 1
-fi
-
-echo "Verifying the installed Metal compiler resolved through macOS SDK:"
+echo "Verifying the real compiler from the mounted Metal.xctoolchain:"
 echo "Metal compiler path: $METAL_COMPILER"
 "$METAL_COMPILER" --version
 
