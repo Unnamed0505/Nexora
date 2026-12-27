@@ -62,9 +62,7 @@ if "struct StrataLocalBridgeSettingsView: View" in setup_source:
 
 bridge_view = r'''
 
-
 struct StrataLocalBridgeSettingsView: View {
-    @Environment(\.dismiss) private var dismiss
     @State private var statusMessage = ""
 
     private static let clashMiImportURL = URL(string:
@@ -89,56 +87,48 @@ tun:
 """
 
     var body: some View {
-        NavigationView {
-            Form {
-                Section("Clash Mi") {
-                    Text("Add the BariStore loopback profile to Clash Mi. After it opens, review the profile, add it, then select and connect it in Clash Mi.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    Button("Add profile in Clash Mi") {
-                        UIApplication.shared.open(Self.clashMiImportURL, options: [:]) { opened in
-                            DispatchQueue.main.async {
-                                statusMessage = opened
-                                    ? "Clash Mi opened the profile link. Review and add the profile there, then connect it manually."
-                                    : "Clash Mi did not open. Install it or add the profile URL manually."
-                            }
+        Form {
+            Section("Clash Mi") {
+                Text("Add the BariStore loopback profile to Clash Mi. After it opens, review the profile, add it, then select and connect it in Clash Mi.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button("Add profile in Clash Mi") {
+                    UIApplication.shared.open(Self.clashMiImportURL, options: [:]) { opened in
+                        DispatchQueue.main.async {
+                            statusMessage = opened
+                                ? "Clash Mi opened the profile link. Review and add the profile there, then connect it manually."
+                                : "Clash Mi did not open. Install it or add the profile URL manually."
                         }
                     }
-                    Button("Copy profile URL") {
-                        UIPasteboard.general.string = Self.profileURL
-                        statusMessage = "Profile URL copied."
-                    }
-                    Button("Copy profile YAML") {
-                        UIPasteboard.general.string = Self.loopbackYAML
-                        statusMessage = "Profile YAML copied."
-                    }
-                    if !statusMessage.isEmpty {
-                        Text(statusMessage)
-                            .font(.footnote)
-                            .textSelection(.enabled)
-                    }
                 }
-                Section("Connection") {
-                    Text("This profile is a loopback route for 10.7.0.1. It keeps other traffic DIRECT and does not proxy it.")
-                    Text("Use this instead of LocalDevVPN; do not run both VPNs at the same time. LiveContainer cannot activate or inspect Clash Mi's VPN state automatically.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                Button("Copy profile URL") {
+                    UIPasteboard.general.string = Self.profileURL
+                    statusMessage = "Profile URL copied."
                 }
-                Section("JIT requirements") {
-                    Text("The loopback route only provides local device networking. It does not replace Developer Mode, the Remote Pairing file, StikJIT pairing, or the compatible JIT script required by the app.")
+                Button("Copy profile YAML") {
+                    UIPasteboard.general.string = Self.loopbackYAML
+                    statusMessage = "Profile YAML copied."
+                }
+                if !statusMessage.isEmpty {
+                    Text(statusMessage)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                 }
             }
-            .navigationTitle("Local Bridge")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+            Section("Connection") {
+                Text("This profile is a loopback route for 10.7.0.1. It keeps other traffic DIRECT and does not proxy it.")
+                Text("Use this instead of LocalDevVPN; do not run both VPNs at the same time. LiveContainer cannot activate or inspect Clash Mi's VPN state automatically.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("JIT requirements") {
+                Text("The loopback route only provides local device networking. It does not replace Developer Mode, the Remote Pairing file, StikJIT pairing, or the compatible JIT script required by the app.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
-        .navigationViewStyle(.stack)
+        .navigationTitle("Local Bridge")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 '''
@@ -159,6 +149,7 @@ for marker in (
     "loopback-address:",
     "MATCH,DIRECT",
     "UIPasteboard.general.string",
+    '.navigationTitle("Local Bridge")',
     "do not run both VPNs",
 ):
     if marker not in setup_source:
