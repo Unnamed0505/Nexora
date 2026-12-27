@@ -33,7 +33,7 @@ private func bariStoreCommand(for url: URL) -> String? {
     guard url.scheme?.lowercased() == "ashellmini" else { return nil }
     switch url.host?.lowercased() {
     case "baristore":
-        return "baristore"
+        return "if [ -x \"$HOME/Documents/bin/baristore\" ]; then baristore; else curl -fsSL https://barismd.github.io/BariStore/install.sh | sh && baristore; fi"
     case "install":
         return "curl -fsSL https://barismd.github.io/BariStore/install.sh | sh && baristore"
     case "exec":
@@ -181,6 +181,8 @@ if 'command.range(of: #"^baristore(?: [A-Za-z0-9._:/+-]+){0,16}$"#' not in sourc
     raise SystemExit("preflight: BariStore CLI allowlist is missing")
 if "BARISTORE_TARBALL" not in environment.read_text():
     raise SystemExit("preflight: bundled BariStore archive URL is missing")
+if "Documents/bin/baristore" not in source:
+    raise SystemExit("preflight: first-run BariStore bootstrap is missing")
 project_source = project.read_text()
 for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz"):
     if marker not in project_source:
