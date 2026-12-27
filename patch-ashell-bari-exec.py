@@ -166,7 +166,7 @@ private func bariStoreValidatedCommand(_ words: [String]) -> String? {
 
 private func bariStoreCommand(for url: URL) -> String? {
     guard url.scheme?.lowercased() == "ashellmini" else { return nil }
-    // Consume malformed private URLs as a no-op; never fall through to a-Shell's
+    // Consume malformed ashellmini URLs as a no-op; never fall through to a-Shell's
     // generic URL-to-shell command handler.
     guard url.user == nil, url.password == nil, url.port == nil,
           url.fragment == nil else { return "" }
