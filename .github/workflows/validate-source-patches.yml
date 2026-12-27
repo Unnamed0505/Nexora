@@ -58,271 +58,43 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
-          path = Path("codemagic.yaml")
-          source = path.read_text()
-          match = re.search(
-              r'(?m)^          EXPECTED="\\$\\(cat <<\'EXPECTED_SOURCE_FILES\'\\n'
-              r'((?:          [^\\n]*\\n)+)'
-              r'          EXPECTED_SOURCE_FILES\\n          \\)"        run: |
-          set -euo pipefail
-          bash -n build-bari-store-host.sh
-          grep -Fq 'xcodebuild -downloadComponent metalToolchain' build-bari-store-host.sh
-          grep -Fq '/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-*/Metal.xctoolchain/usr/bin/metal' build-bari-store-host.sh
-          grep -Fq 'find_real_metal_compiler' build-bari-store-host.sh
-          grep -Fq 'MetalToolchain was downloaded but its cryptex compiler was not found' build-bari-store-host.sh
-          grep -Fq 'MINI_PYTHON_LIB="$MINI_APP/Library/lib/python3.13"' build-bari-store-host.sh
-          grep -Fq 'CPython standard-library encodings package' build-bari-store-host.sh
-          grep -Fq 'BariStore cryptography Python package' build-bari-store-host.sh
-          grep -Fq 'python-stdlib-tests.sh" --check' build-bari-store-host.sh
-          grep -Fq 'python-bytecode.sh" --check' build-bari-store-host.sh
-          if grep -Fq 'CPython mini standard-library archive' build-bari-store-host.sh || grep -Fq 'python-mini.tar.gz' build-bari-store-host.sh || grep -Fq 'python-stdlib.tar.gz' build-bari-store-host.sh; then
-            echo "FAIL: input Python archives must be unpacked into the app bundle, not expected as packaged files." >&2
-            exit 1
-          fi
-          if grep -Fq '$MINI_APP/Resources_mini/Library/lib/python3.13' build-bari-store-host.sh; then
-            echo "FAIL: a-Shell mini Library folder is copied to the app bundle root, not Resources_mini/." >&2
-            exit 1
-          fi
-          grep -Fq '"$METAL_COMPILER" --version' build-bari-store-host.sh
-          if grep -Fq 'xcrun metal --version' build-bari-store-host.sh; then
-            echo "FAIL: plain xcrun metal resolves to the XcodeDefault stub on Xcode 27.2." >&2
-            exit 1
-          fi
-          echo "PASS: BariStore host build locates the real optional Metal compiler in the mounted cryptex, not the XcodeDefault stub."
-
-      - name: Compile every patch script
-        run: |
-          set -euo pipefail
-          python3 -m py_compile \
-            patch-app-grid.py \
-            patch-home-screen.py \
-            patch-multitask-switcher.py \
-            patch-switcher-polish.py \
-            patch-strata-deck.py \
-            patch-memory-donor.py \
-            patch-interface-enhancements.py \
-            patch-home-display-performance.py \
-            patch-builtin-jit.py \
-            patch-memory-support.py \
-            patch-settings-typecheck.py \
-            patch-jit-launch-mode.py \
-            patch-local-bridge.py \
-            patch-bari-store-host.py \
-            patch-final-home-fixes.py \
-            patch-background-and-grid.py \
-            patch-guest-memory-entitlement.py \
-            patch-bari-store-source.py \
-            patch-bari-store-memory.py \
-            patch-bari-liveprocess-memory.py \
-            patch-ashell-bari-exec.py \
-            patch-ashell-ios27.py \
-            patch-ashell-artifact-download.py
-
-      - name: Fetch the exact upstream source revision
-        run: |
-          set -euo pipefail
-          git clone --no-checkout https://github.com/LiveContainer/LiveContainer.git source
-          git -C source checkout --detach 8db91242de6e8aba139bbb97dcd897dc7ea6294b
-          git -C source submodule update --init --recursive
-
-      - name: Apply all patches in production order
-        run: |
-          set -euo pipefail
-          python3 patch-app-grid.py source
-          python3 patch-home-screen.py source
-          python3 patch-multitask-switcher.py source
-          python3 patch-switcher-polish.py source
-          python3 patch-strata-deck.py source
-          python3 patch-memory-donor.py source
-          python3 patch-guest-memory-entitlement.py source
-          git -C source diff --check
-
-      - name: Verify the exact source edit boundary
-        run: |
-          set -euo pipefail
-          EXPECTED="$(printf '%s\n' \
-            'LiveContainer/LCBootstrap.m' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
-            'LiveProcess/LivePlugIn.m' \
-            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
-            'LiveContainerSwiftUI/Models/LCAppInfo.h' \
-            'LiveContainerSwiftUI/Models/LCAppInfo.m' \
-            'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
-            'LiveContainerSwiftUI/Utilities/LCUtils.h' \
-            'LiveContainerSwiftUI/Utilities/LCUtils.m' \
-            'LiveContainerSwiftUI/codesign/CodeSigner.h' \
-            'LiveContainerSwiftUI/codesign/CodeSigner.m' \
-            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
-            'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
-            'LiveContainerSwiftUI/Utilities/Shared.swift' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppSkeletonBanner.swift' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppListView.swift' \
-            'LiveContainerSwiftUI/Views/LCTabView.swift' \
-            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' | sort)"
-          ACTUAL="$(git -C source status --porcelain --untracked-files=all | sed 's/^...//' | sort)"
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "Unexpected changed files; refusing validation:"
-            printf '%s\n' "$ACTUAL"
-            exit 1
-          fi
-          echo "PASS: baseline patch chain modifies only its reviewed source files."
-
-      # Source-chain preflight exercises the method-bounded BariStore guest registration block.
-      # Source-chain preflight checks strict URL parsing and whitespace-clean Settings output.
-      - name: Validate remaining Strata, JIT, Settings and BariStore host patches
-        run: |
-          set -euo pipefail
-          git clone --no-checkout https://github.com/huzaifahshahid71-ops/Strata.git strata-source
-          git -C strata-source checkout --detach 3221d76e332ceb1330882b4d55fdb6a1bf565cb0
-          git clone --no-checkout https://github.com/StikDebug/StikJIT.git stikjit-source
-          git -C stikjit-source checkout --detach a9ccad90c7a8cb547f77ff338890e6633a65ac43
-
-          # Source-patch validation runs on Linux; Codemagic builds this real XCFramework first.
-          mkdir -p source/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework
-          : > source/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework/StikJIT
-
-          python3 patch-interface-enhancements.py source
-          python3 patch-home-display-performance.py source
-          python3 patch-builtin-jit.py source strata-source stikjit-source
-          python3 patch-memory-support.py source strata-source
-          python3 patch-settings-typecheck.py source
-          python3 patch-jit-launch-mode.py source
-          python3 patch-local-bridge.py source
-          python3 patch-bari-store-host.py source
-          python3 patch-final-home-fixes.py source
-          python3 patch-background-and-grid.py source
-
-          grep -Fq 'private func openBariStoreURL' source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-          grep -Fq 'Label("BariStore", systemImage: "bag")' source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-          grep -Fq 'payload.utf8.count <= 131072' source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-          grep -Fq 'StrataJITLaunchMode' source/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift
-          grep -Fq 'struct StrataLocalBridgeSettingsView: View' source/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift
-          git -C source diff --check
-          echo "PASS: full production patch chain, including the hidden BariStore host installer, applies to the pinned LiveContainer revision."
-
-      - name: Set up Node for BariStore frontend syntax checks
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Validate BariStore memory provisioning patches
-        run: |
-          set -euo pipefail
-          git clone --no-checkout https://github.com/barismd/BariStore.git baristore
-          git -C baristore checkout --detach 435d1963d97401891d337fa59de9188ab06c837b
-          python3 patch-bari-store-source.py baristore
-          python3 patch-bari-store-memory.py baristore
-          python3 patch-bari-liveprocess-memory.py baristore
-          python3 baristore/baristore/validate.py
-          python3 -m py_compile baristore/baristore/app.py baristore/baristore/install.py baristore/baristore/update.py
-          node --check baristore/baristore/page/options.js
-          node --check baristore/baristore/page/store.js
-          node --check baristore/baristore/page/modules.js
-          node --check baristore/baristore/page/mine.js
-          grep -q 'LIVEPROCESS_SUFFIX = "LiveProcess.appex"' baristore/baristore/install.py
-          grep -q 'liveprocess_memory =' baristore/baristore/install.py
-          grep -q 'memory_ids.update(app_id for path, app_id in e.ids.items() if path.endswith(LIVEPROCESS_SUFFIX))' baristore/baristore/install.py
-          git -C baristore diff --check
-          EXPECTED="$(printf '%s\n' \
-            'baristore/app.py' \
-            'baristore/install.py' \
-            'baristore/lang/ru.json' \
-            'baristore/page/mine.js' \
-            'baristore/page/modules.js' \
-            'baristore/page/options.js' \
-            'baristore/page/store.js' \
-            'baristore/state.py' \
-            'baristore/update.py' \
-            'baristore/web.py' | sort)"
-          ACTUAL="$(git -C baristore status --porcelain --untracked-files=all | sed 's/^...//' | sort)"
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "Unexpected BariStore modifications:"
-            printf '%s\n' "$ACTUAL"
-            exit 1
-          fi
-          echo "PASS: BariStore requests and verifies distinct LiveProcess Increased Memory profiles and reapplies all patches after updates."
-
-      - name: Validate the bundled a-Shell BariStore host patch
-        run: |
-          set -euo pipefail
-          git clone --no-checkout https://github.com/holzschu/a-shell.git ashell
-          git -C ashell checkout --detach 65fd19ed689262ebae83abc4cfe86492a6d2c590
-          mkdir -p ashell/Resources_mini
-          printf 'test archive placeholder\n' > ashell/Resources_mini/BariStore-source.tar.gz
-          printf '#!/bin/sh\nexit 0\n' > ashell/Resources_mini/BariStore-install.sh
-          cp patch-bari-store-source.py ashell/Resources_mini/patch-bari-store-source.py
-          cp patch-bari-store-memory.py ashell/Resources_mini/patch-bari-store-memory.py
-          cp patch-bari-liveprocess-memory.py ashell/Resources_mini/patch-bari-liveprocess-memory.py
-          python3 patch-ashell-artifact-download.py ashell
-          grep -Fq 'ThreadPoolExecutor(2)' ashell/ci/build-app.py
-          grep -Fq 'deadline = time.monotonic() + 900' ashell/ci/build-app.py
-          grep -Fq '"--retry-max-time"' ashell/ci/build-app.py
-          grep -Fq 'stderr=subprocess.PIPE' ashell/ci/build-app.py
-          python3 patch-ashell-ios27.py ashell
-          python3 patch-ashell-bari-exec.py ashell
-          git -C ashell diff --check
-          grep -q 'BARISTORE_PATCH_LIVEPROCESS' ashell/Util/CommandEnvironment.swift
-          grep -q 'patch-bari-liveprocess-memory.py in Resources' ashell/a-Shell.xcodeproj/project.pbxproj
-          grep -q 'Resources_mini/patch-bari-liveprocess-memory.py' ashell/a-Shell.xcodeproj/project.pbxproj
-          python3 - ashell <<'PY'
-          from pathlib import Path
-          import subprocess
-          import sys
-          root = Path(sys.argv[1])
-          expected = {
-              "a-Shell/SceneDelegate.swift",
-              "Util/CommandEnvironment.swift",
-              "a-Shell.xcodeproj/project.pbxproj",
-              "Resources_mini/BariStore-source.tar.gz",
-              "Resources_mini/BariStore-install.sh",
-              "Resources_mini/patch-bari-store-source.py",
-              "Resources_mini/patch-bari-store-memory.py",
-              "Resources_mini/patch-bari-liveprocess-memory.py",
-              "ci/build-app.py",
-          }
-          status = subprocess.check_output(
-              ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
-              text=True,
-          )
-          actual = {line[3:] for line in status.splitlines()}
-          if actual != expected:
-              raise SystemExit(f"Unexpected a-Shell source modifications: {sorted(actual)}")
-          PY
-          echo "PASS: a-Shell mini carries the LiveProcess memory patcher, downloader hardening and only reviewed source modifications."
-
-,
-              source,
-          )
-          if not match:
-              raise SystemExit("FAIL: Step 10 reviewed allowlist heredoc is missing or malformed.")
-          entries = [line[10:] for line in match.group(1).splitlines()]
+          source = Path('codemagic.yaml').read_text()
+          start_marker = '          EXPECTED="$(cat <<\\'EXPECTED_SOURCE_FILES\\'\n'
+          end_marker = '\n          EXPECTED_SOURCE_FILES\n          )"'
+          start = source.find(start_marker)
+          if start < 0:
+              raise SystemExit('FAIL: Step 10 reviewed allowlist heredoc is missing.')
+          body_start = start + len(start_marker)
+          end = source.find(end_marker, body_start)
+          if end < 0:
+              raise SystemExit('FAIL: Step 10 reviewed allowlist heredoc terminator is missing.')
+          body = source[body_start:end].splitlines()
+          if not body or any(not line.startswith('          ') for line in body):
+              raise SystemExit('FAIL: Step 10 allowlist paths have invalid YAML indentation.')
+          entries = [line[10:] for line in body]
           if any(not entry for entry in entries):
-              raise SystemExit("FAIL: Step 10 reviewed allowlist contains an empty path.")
+              raise SystemExit('FAIL: Step 10 reviewed allowlist contains an empty path.')
           if len(entries) != len(set(entries)):
-              raise SystemExit("FAIL: Step 10 reviewed allowlist contains duplicate paths.")
+              raise SystemExit('FAIL: Step 10 reviewed allowlist contains duplicate paths.')
           if entries != sorted(entries):
-              raise SystemExit("FAIL: Step 10 reviewed allowlist is not sorted.")
+              raise SystemExit('FAIL: Step 10 reviewed allowlist is not sorted.')
           required = {
-              "LiveContainer.xcodeproj/project.pbxproj",
-              "LiveContainer/Info.plist",
-              "LiveContainer/LCBootstrap.m",
-              "LiveContainer/LivePlugInSupport/LivePlugInServer.h",
-              "LiveContainer/LivePlugInSupport/LivePlugInServer.m",
-              "LiveContainer/StrataProcessMemory.h",
+              'LiveContainer.xcodeproj/project.pbxproj',
+              'LiveContainer/Info.plist',
+              'LiveContainer/LCBootstrap.m',
+              'LiveContainer/LivePlugInSupport/LivePlugInServer.h',
+              'LiveContainer/LivePlugInSupport/LivePlugInServer.m',
+              'LiveContainer/StrataProcessMemory.h',
           }
           missing = required - set(entries)
           if missing:
-              raise SystemExit(f"FAIL: Step 10 omits known Strata/memory patch outputs: {sorted(missing)}")
-          if 'comm -23 <(printf \'%s\\n\' "$ACTUAL"' not in source:
-              raise SystemExit("FAIL: Step 10 must reject unexpected paths without requiring every allowed path to change.")
+              raise SystemExit(f'FAIL: Step 10 omits known Strata/memory patch outputs: {sorted(missing)}')
+          if 'UNEXPECTED="$(comm -23 ' not in source:
+              raise SystemExit('FAIL: Step 10 must reject unexpected source paths.')
           if '[ "$ACTUAL" != "$EXPECTED" ]' in source:
-              raise SystemExit("FAIL: Step 10 still requires exact equality instead of validating the allowlisted subset.")
-          print(f"PASS: Step 10 has {len(entries)} unique, sorted reviewed paths and covers all known Strata/memory patch outputs.")
+              raise SystemExit('FAIL: Step 10 still requires exact equality instead of an allowlisted subset.')
+          print(f'PASS: Step 10 has {len(entries)} unique, sorted reviewed paths and covers all known Strata/memory patch outputs.')
           PY
 
       - name: Validate BariStore host build shell script
