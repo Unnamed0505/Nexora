@@ -177,7 +177,7 @@ private struct LCBackgroundKeepAliveSettingsSection: View {
         }
     }
 }
-""" + "\n")
+""")
 
 # The host app and LiveProcess extension both need the audio background mode.
 for plist in (
