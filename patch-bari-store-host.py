@@ -204,16 +204,12 @@ replace_once(
             errorInfo = "lc.appList.appInfoInitError".loc
             errorShow = true
             return
-        }
-        
-        // patch and sign it''',
+        }''',
     '''        guard let finalNewApp else {
             errorInfo = "lc.appList.appInfoInitError".loc
             errorShow = true
             return nil
-        }
-
-        // patch and sign it''',
+        }''',
     "return an invalid app bundle from optional installer"
 )
 
