@@ -138,7 +138,6 @@ expected = {
     "a-Shell/SceneDelegate.swift",
     "Util/CommandEnvironment.swift",
     "a-Shell.xcodeproj/project.pbxproj",
-    "ci/build-app.py",
     "Resources_mini/BariStore-source.tar.gz",
     "Resources_mini/BariStore-install.sh",
     "Resources_mini/patch-bari-store-source.py",
