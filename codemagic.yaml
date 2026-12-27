@@ -357,6 +357,8 @@ workflows:
                       "Payload/a-Shell-mini.app/a-Shell-mini",
                       "Payload/a-Shell-mini.app/BariStore-source.tar.gz",
                       "Payload/a-Shell-mini.app/BariStore-install.sh",
+                      "Payload/a-Shell-mini.app/patch-bari-store-source.py",
+                      "Payload/a-Shell-mini.app/patch-bari-store-memory.py",
                       "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
                       "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
                       "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
