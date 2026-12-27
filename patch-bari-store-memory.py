@@ -69,11 +69,16 @@ memory_methods = r'''
             profile = portal.profile(team.id, app_id)
             profile_data = install.bundle.profile_plist(profile)
             entitlements = profile_data.get("Entitlements")
-            if not isinstance(entitlements, dict) or entitlements.get(install.INCREASED_MEMORY) is not True:
-                raise TaskError("Apple did not include Increased Memory Limit in the guest app's provisioning profile.")
+            expected_application_id = team.id + "." + identifier
+            expiration = profile_data.get("ExpirationDate")
+            if (not isinstance(entitlements, dict)
+                    or entitlements.get(install.INCREASED_MEMORY) is not True
+                    or entitlements.get("application-identifier") != expected_application_id
+                    or not hasattr(expiration, "timestamp")
+                    or expiration.timestamp() <= time.time()):
+                raise TaskError("Apple did not return a valid, current Increased Memory provisioning profile for this guest App ID.")
 
-            expires_at = profile_data.get("ExpirationDate")
-            expires = int(expires_at.timestamp()) if hasattr(expires_at, "timestamp") else 0
+            expires = int(expiration.timestamp())
             grants = self._lc_memory_grants()
             key = bundle_id.lower()
             row = grants.get(key)
@@ -174,7 +179,7 @@ replace_once(
 
 replace_once(
     store_js,
-    '''      ${toggleRow("opt:increased_memory",t("Increased Memory Limit"),t("More memory for emulators and LiveContainer, where the device supports it."),
+    '''      ${toggleRow("opt:increased_memory",t("Increased Memory Limit"),t("Enabled by default for supported apps. BariStore requests the App ID capability and remembers whether Apple granted it for future updates."),
         o.increased_memory, !S.setup.signed_in && !S.setup.enterprise.some(c=>c.memory && c.expires*1000>Date.now()) && !o.increased_memory, sq("cpu",COLOURS.orange))}''',
     '''      ${toggleRow("opt:increased_memory",t("Increased Memory Limit"),t("Request and save Apple's Increased Memory capability for this app ID. LiveContainer still uses its own process memory limit."),
         o.increased_memory, !S.setup.signed_in && !S.setup.enterprise.some(c=>c.memory && c.expires*1000>Date.now()) && !o.increased_memory, sq("cpu",COLOURS.orange))}''',
@@ -197,9 +202,9 @@ replace_once(
 
 import json as json_module
 ru_data = json_module.loads(ru.read_text())
-ru_data["Request and save Apple's Increased Memory capability for this app ID. LiveContainer still uses its own process memory limit."] = (
-    "Запросить и сохранить у Apple Increased Memory для App ID этого приложения. "
-    "В LiveContainer лимит памяти по-прежнему определяется собственным процессом LiveContainer."
+ru_data["Enabled by default for supported apps. BariStore requests the App ID capability and remembers whether Apple granted it for future updates."] = (
+    "Для поддерживаемых приложений опция включена по умолчанию. BariStore запрашивает Increased Memory для App ID "
+    "и сохраняет подтверждение Apple для последующих обновлений."
 )
 ru.write_text(json_module.dumps(ru_data, ensure_ascii=False, indent=2) + "\n")
 print("PASS: BariStore now requests, profile-verifies and persists the Apple memory capability for LiveContainer handoffs.")
