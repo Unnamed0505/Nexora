@@ -73,6 +73,7 @@ workflows:
             "$CM_BUILD_DIR/patch-bari-liveprocess-memory.py" \
             "$CM_BUILD_DIR/patch-guest-memory-entitlement.py" \
             "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
+            "$CM_BUILD_DIR/patch-ashell-artifact-download.py" \
             "$CM_BUILD_DIR/patch-ashell-ios27.py" \
             "$CM_BUILD_DIR/patch-memory-support.py" \
             "$CM_BUILD_DIR/patch-settings-typecheck.py" \
