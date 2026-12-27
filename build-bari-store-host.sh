@@ -31,6 +31,11 @@ grep -q 'profile_expires.*time.time' "$BARI_DIR/baristore/app.py"
 grep -q 'increased_memory:!!page.opts?.increased_memory && !!S.setup.signed_in' "$BARI_DIR/baristore/page/modules.js"
 grep -q 'increased_memory: !!S.settings.increased_memory && !!S.setup.signed_in' "$BARI_DIR/baristore/page/mine.js"
 grep -q 'memoryAvailable' "$BARI_DIR/baristore/page/store.js"
+grep -q 'if opts.increased_memory and b.dir == main.dir:' "$BARI_DIR/baristore/install.py"
+grep -q 'portal.add_increased_memory(team, app_id)' "$BARI_DIR/baristore/install.py"
+grep -q 'increased_memory = profiles[main.dir][2].get(INCREASED_MEMORY) is True' "$BARI_DIR/baristore/install.py"
+grep -q 'if opts.increased_memory and not increased_memory:' "$BARI_DIR/baristore/install.py"
+grep -q 'wanted_entitlements(opts, entitlements)' "$BARI_DIR/baristore/install.py"
 
 python3 - "$BARI_DIR" <<'PY'
 from pathlib import Path

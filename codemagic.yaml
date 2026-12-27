@@ -173,6 +173,8 @@ workflows:
           grep -q "StrataJITLaunchMode" "$SOURCE_DIR/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift"
           grep -q 'Label("Local Bridge", systemImage: "network")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
+          grep -q 'private var builtInJITSettingsRow' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+          grep -q 'builtInJITSettingsRow' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'Label("BariStore", systemImage: "bag")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'private func openBariStoreURL' "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           grep -q 'payload.hasPrefix("baristore openjit ")' "$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"

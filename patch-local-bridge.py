@@ -156,6 +156,10 @@ for marker in (
 ):
     if marker not in setup_source:
         raise SystemExit(f"Local Bridge preflight: missing {marker}")
+view_start = setup_source.index("struct StrataLocalBridgeSettingsView: View")
+view_source = setup_source[view_start:]
+if "NavigationView {" in view_source or "@Environment(\\.dismiss)" in view_source:
+    raise SystemExit("Local Bridge preflight: destination must use the parent Settings navigation.")
 if 'Section("Local Bridge")' in setup_source:
     raise SystemExit("Local Bridge preflight: obsolete JIT-only section remains.")
 print("Local Bridge Settings screen installed beside SideStore; Clash Mi profile and manual YAML verified.")
