@@ -144,6 +144,7 @@ expected = {
     "Resources_mini/patch-bari-store-source.py",
     "Resources_mini/patch-bari-store-memory.py",
     "Resources_mini/patch-bari-liveprocess-memory.py",
+    "ci/build-app.py",
 }
 status = subprocess.check_output(
     ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
