@@ -100,16 +100,16 @@ private func bariStoreBase64URLPartIsValid(_ value: String) -> Bool {
 }
 
 private func bariStoreValidatedCommand(_ words: [String]) -> String? {
+    let doubleQuote = String(UnicodeScalar(34)!)
+    let installer = "sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore"
+    if words == ["install"] { return installer }
     guard !words.isEmpty, words.count <= 20, words[0] == "baristore" else { return nil }
 
-    let doubleQuote = String(UnicodeScalar(34)!)
     let bootstrap = "if [ -x " + doubleQuote + "$HOME/Documents/bin/baristore" + doubleQuote +
-        " ]; then baristore; else sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore; fi"
+        " ]; then baristore; else " + installer + "; fi"
 
-    if words.count == 1 && words[0] == "baristore" { return bootstrap }
-    if words == ["install"] || words == ["baristore", "install"] {
-        return "sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore"
-    }
+    if words.count == 1 { return bootstrap }
+    if words == ["baristore", "install"] { return installer }
 
     let verb = words[1]
     switch verb {
