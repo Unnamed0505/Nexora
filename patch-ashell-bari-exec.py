@@ -11,6 +11,7 @@ scene = root / "a-Shell/SceneDelegate.swift"
 environment = root / "Util/CommandEnvironment.swift"
 project = root / "a-Shell.xcodeproj/project.pbxproj"
 archive = root / "Resources_mini/BariStore-source.tar.gz"
+installer = root / "Resources_mini/BariStore-install.sh"
 
 
 def replace_once(path: Path, old: str, new: str, label: str) -> None:
@@ -41,10 +42,10 @@ private func bariStoreCommand(for url: URL) -> String? {
     switch host {
     case "baristore":
         guard (components.queryItems ?? []).isEmpty, url.path.isEmpty else { return nil }
-        return "if [ -x \\"$HOME/Documents/bin/baristore\\" ]; then baristore; else curl -fsSL https://barismd.github.io/BariStore/install.sh | sh && baristore; fi"
+        return "if [ -x \\"$HOME/Documents/bin/baristore\\" ]; then baristore; else sh $BARISTORE_INSTALLER && baristore; fi"
     case "install":
         guard (components.queryItems ?? []).isEmpty, url.path.isEmpty else { return nil }
-        return "curl -fsSL https://barismd.github.io/BariStore/install.sh | sh && baristore"
+        return "sh $BARISTORE_INSTALLER && baristore"
     case "exec":
         guard components.queryItems?.count == 1,
               let encoded = components.queryItems?.first(where: { $0.name == "cmd" })?.value,
@@ -171,6 +172,10 @@ replace_once(
     if FileManager.default.isReadableFile(atPath: bariStoreArchive.path) {
         setenv("BARISTORE_TARBALL", bariStoreArchive.absoluteString, 1)
     }
+    let bariStoreInstaller = URL(fileURLWithPath: resourcePath).appendingPathComponent("BariStore-install.sh")
+    if FileManager.default.isReadableFile(atPath: bariStoreInstaller.path) {
+        setenv("BARISTORE_INSTALLER", bariStoreInstaller.path, 1)
+    }
     setenv("COLORTERM", "truecolor", 1) // tell programs that we can display 16-bit colors (required by Python package rich).''',
     "point the BariStore installer at the bundled pinned source archive"
 )
@@ -180,6 +185,7 @@ replace_once(
     project,
     "/* End PBXBuildFile section */",
     '''\t\tA11B570E0000000000000001 /* BariStore-source.tar.gz in Resources */ = {isa = PBXBuildFile; fileRef = A11B570E0000000000000002 /* BariStore-source.tar.gz */; };
+        A11B570E0000000000000003 /* BariStore-install.sh in Resources */ = {isa = PBXBuildFile; fileRef = A11B570E0000000000000004 /* BariStore-install.sh */; };
 /* End PBXBuildFile section */''',
     "add BariStore archive resource build-file entry"
 )
@@ -188,6 +194,7 @@ replace_once(
     project,
     "/* End PBXFileReference section */",
     '''\t\tA11B570E0000000000000002 /* BariStore-source.tar.gz */ = {isa = PBXFileReference; lastKnownFileType = archive.gzip; name = "BariStore-source.tar.gz"; path = "Resources_mini/BariStore-source.tar.gz"; sourceTree = SOURCE_ROOT; };
+        A11B570E0000000000000004 /* BariStore-install.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "BariStore-install.sh"; path = "Resources_mini/BariStore-install.sh"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */''',
     "add BariStore archive resource file reference"
 )
@@ -195,6 +202,8 @@ replace_once(
 replace_once(
     project,
     '''\t\t\t\t229D25C12579369A004A78AC /* bin */,
+\t\t\t\tA11B570E0000000000000002 /* BariStore-source.tar.gz */,
+\t\t\t\tA11B570E0000000000000004 /* BariStore-install.sh */,
 \t\t\t);
 \t\t\tname = Resources_mini;''',
     '''\t\t\t\t229D25C12579369A004A78AC /* bin */,
@@ -218,12 +227,15 @@ replace_once(
 \t\t\tfiles = (
 \t\t\t\t2D38E053FCDE4311A49EFF55 /* Localizable.xcstrings in Resources */,
 \t\t\t\t731431410000000000000004 /* sshStockCommands.plist in Resources */,
-\t\t\t\tA11B570E0000000000000001 /* BariStore-source.tar.gz in Resources */,''',
+\t\t\t\tA11B570E0000000000000001 /* BariStore-source.tar.gz in Resources */,
+\t\t\t\tA11B570E0000000000000003 /* BariStore-install.sh in Resources */,''',
     "copy BariStore source archive into the a-Shell mini app bundle"
 )
 
 if not archive.is_file() or archive.stat().st_size == 0:
     raise SystemExit(f"preflight: pinned BariStore source archive is missing: {archive}")
+if not installer.is_file() or installer.stat().st_size == 0:
+    raise SystemExit(f"preflight: pinned BariStore installer is missing: {installer}")
 
 source = scene.read_text()
 if "private func bariStoreCommand(for url: URL) -> String?" not in source:
@@ -232,12 +244,12 @@ if source.count("bariStoreCommand(for: url)") < 3 or source.count("bariStoreComm
     raise SystemExit("preflight: all a-Shell URL entry points must route through the allowlist")
 if 'command.range(of: #"^baristore(?: [A-Za-z0-9._:/+-]+){0,16}$"#' not in source:
     raise SystemExit("preflight: BariStore CLI allowlist is missing")
-if "BARISTORE_TARBALL" not in environment.read_text():
-    raise SystemExit("preflight: bundled BariStore archive URL is missing")
+if "BARISTORE_TARBALL" not in environment.read_text() or "BARISTORE_INSTALLER" not in environment.read_text():
+    raise SystemExit("preflight: bundled BariStore archive or installer path is missing")
 if "Documents/bin/baristore" not in source:
     raise SystemExit("preflight: first-run BariStore bootstrap is missing")
 project_source = project.read_text()
-for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz"):
+for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz", "BariStore-install.sh in Resources", "Resources_mini/BariStore-install.sh"):
     if marker not in project_source:
         raise SystemExit(f"preflight: a-Shell mini project is missing {marker}")
 print("PASS: cold/warm iPhone and iPad BariStore URLs use the allowlist and embed the pinned source archive.")
