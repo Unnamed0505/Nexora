@@ -41,7 +41,7 @@ def replace_region_once(path: Path, start_marker: str, end_marker: str, replacem
     end = source.index(end_marker, start)
     if end <= start:
         raise SystemExit(f"{label}: invalid source region in {path}")
-    path.write_text(source[:start] + replacement + source[end:])
+    path.write_text(source[:start] + replacement.rstrip("\n") + "\n" + source[end:])
     print(f"Patched {label}")
 
 
@@ -543,6 +543,8 @@ for path, markers in (
     (project, ('BariStoreHost.ipa', 'A-Shell-LICENSE.txt', 'BariStore-THIRD-PARTY-NOTICES.md')),
 ):
     content = path.read_text()
+    if path == app_list and "}    func startInstallFromUrl" in content:
+        raise SystemExit("preflight: BariStore installer replacement joined adjacent Swift declarations.")
     for marker in markers:
         if marker not in content:
             raise SystemExit(f"preflight: {path} is missing {marker}")
