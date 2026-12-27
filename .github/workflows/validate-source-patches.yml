@@ -167,6 +167,10 @@ jobs:
           git clone --no-checkout https://github.com/StikDebug/StikJIT.git stikjit-source
           git -C stikjit-source checkout --detach a9ccad90c7a8cb547f77ff338890e6633a65ac43
 
+          # Source-patch validation runs on Linux; Codemagic builds this real XCFramework first.
+          mkdir -p source/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework
+          : > source/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework/StikJIT
+
           python3 patch-interface-enhancements.py source
           python3 patch-home-display-performance.py source
           python3 patch-builtin-jit.py source strata-source stikjit-source
