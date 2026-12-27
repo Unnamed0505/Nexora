@@ -46,8 +46,13 @@ jobs:
           set -euo pipefail
           bash -n build-bari-store-host.sh
           grep -Fq 'xcodebuild -downloadComponent metalToolchain' build-bari-store-host.sh
-          grep -Fq 'xcrun metal --version' build-bari-store-host.sh
-          echo "PASS: BariStore host build installs and verifies the optional Metal Toolchain before compilation."
+          grep -Fq 'xcrun --sdk macosx --find metal' build-bari-store-host.sh
+          grep -Fq '"$METAL_COMPILER" --version' build-bari-store-host.sh
+          if grep -Fq 'xcrun metal --version' build-bari-store-host.sh; then
+            echo "FAIL: plain xcrun metal resolves to the XcodeDefault stub on Xcode 27.2." >&2
+            exit 1
+          fi
+          echo "PASS: BariStore host build resolves and verifies the real optional Metal compiler through the macOS SDK."
 
       - name: Compile every patch script
         run: |
