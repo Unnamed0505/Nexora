@@ -26,7 +26,7 @@ bootstrap = root / "LiveContainer/LCBootstrap.m"
 replace_once(
     bootstrap,
     '#import "StrataProcessMemory.h"\n',
-    '#import "StrataProcessMemory.h"\n#import <AVFoundation/AVFoundation.h>\n',
+    '#import "StrataProcessMemory.h"\n@import AVFoundation;\n',
     "import AVFoundation for guest background keep-alive"
 )
 
