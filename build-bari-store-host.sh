@@ -29,6 +29,7 @@ grep -q "application-identifier.*expected_application_id" "$BARI_DIR/baristore/a
 grep -q 'def _has_lc_memory_grant(self, bundle_id, team_id):' "$BARI_DIR/baristore/app.py"
 grep -q 'profile_expires.*time.time' "$BARI_DIR/baristore/app.py"
 grep -q 'increased_memory:!!page.opts?.increased_memory && !!S.setup.signed_in' "$BARI_DIR/baristore/page/modules.js"
+grep -q 'increased_memory: !!S.settings.increased_memory && !!S.setup.signed_in' "$BARI_DIR/baristore/page/mine.js"
 grep -q 'memoryAvailable' "$BARI_DIR/baristore/page/store.js"
 
 python3 - "$BARI_DIR" <<'PY'

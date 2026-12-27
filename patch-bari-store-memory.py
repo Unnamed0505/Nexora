@@ -247,7 +247,8 @@ replace_once(
     mine_js,
     '''  const send = ({ key, version, offer }) => actShown("lc_install", { key, version, offer, name });''',
     '''  const send = ({ key, version, offer }) => actShown("lc_install", {
-    key, version, offer, name, increased_memory: !!S.settings.increased_memory
+    key, version, offer, name,
+    increased_memory: !!S.settings.increased_memory && !!S.setup.signed_in
   });''',
     "preserve the default Increased Memory request on LiveContainer guest updates",
 )
