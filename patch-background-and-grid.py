@@ -74,8 +74,7 @@ static void StrataKeepAliveRestoreAudioSession(void) {
 }
 
 static void StrataKeepAliveStart(void) {
-    id keepAlivePreference = [lcSharedDefaults objectForKey:@"StrataKeepGuestAlive"];
-    if (strataKeepAlivePlayer || (keepAlivePreference && ![keepAlivePreference boolValue])) return;
+    if (strataKeepAlivePlayer || ![lcSharedDefaults boolForKey:@"StrataKeepGuestAlive"]) return;
 
     AVAudioSession *session = AVAudioSession.sharedInstance;
     strataSavedCategory = session.category;
@@ -153,8 +152,8 @@ replace_once(
     "start and stop keep-alive with host background transitions"
 )
 
-# Expose the opt-in in Settings. Enabled by default for this build because the
-# requested behavior is to keep an in-process guest running after leaving LC.
+# Expose the same opt-in as Strata. It is disabled by default and can be enabled
+# in Settings; the original Strata build uses the same default.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
@@ -168,7 +167,7 @@ settings.write_text(settings.read_text() + r"""
 
 private struct LCBackgroundKeepAliveSettingsSection: View {
     @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault)
-    private var keepGuestAlive = true
+    private var keepGuestAlive = false
 
     var body: some View {
         Section {
