@@ -289,7 +289,7 @@ replace_once(
 replace_region_once(
     app_list,
     "        finalNewApp.installationDate = Date.now",
-    "\n    }\n    \n    func startInstallFromUrl() async {",
+    "    func startInstallFromUrl() async {",
     '''        if installAsBariStoreHost {
             finalNewApp.isHidden = true
             finalNewApp.isLocked = true
@@ -326,7 +326,8 @@ replace_region_once(
             self.installprogressVisible = false
             return newAppModel
         }
-        return installedModel''',
+        return installedModel
+    }''',
     "register installed guest models before the BariStore launcher starts"
 )
 
