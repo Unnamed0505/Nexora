@@ -23,6 +23,17 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(source.replace(old, new, 1))
     print(f"Patched {label}")
 
+def replace_region_once(path: Path, start_marker: str, end_marker: str, replacement: str, label: str) -> None:
+    source = path.read_text()
+    if source.count(start_marker) != 1 or source.count(end_marker) != 1:
+        raise SystemExit(f"{label}: expected one start and end marker in {path}")
+    start = source.index(start_marker)
+    end = source.index(end_marker, start)
+    if end <= start:
+        raise SystemExit(f"{label}: invalid source region in {path}")
+    path.write_text(source[:start] + replacement + source[end:])
+    print(f"Patched {label}")
+
 
 # Main Settings: SideStore, BariStore and Local Bridge are adjacent launch/configuration entries.
 old_settings_row = '''    @ViewBuilder
@@ -275,55 +286,18 @@ replace_once(
 )
 
 # Replace the fire-and-forget MainActor block with one that returns the model after it is visible to the app list.
-replace_once(
+replace_region_once(
     app_list,
-    '''        if let appToReplace {
-            LCAppModel.copy(fromApp: appToReplace, toAppInfo: finalNewApp)
-        } else {
-            // enable SDK version spoof by defalut
-            finalNewApp.spoofSDKVersion = true
-        }
-        finalNewApp.installationDate = Date.now
-        
-        DispatchQueue.main.async {
-            if let appToReplace {
-                let newAppModel = LCAppModel(appInfo: finalNewApp, delegate: self)
-                
-                if appToReplace.uiIsHidden {
-                    sharedModel.hiddenApps.removeAll { $0 == appToReplace }
-                    sharedModel.hiddenApps.append(newAppModel)
-                } else {
-                    sharedModel.apps.removeAll { $0 == appToReplace }
-                    sharedModel.apps.append(newAppModel)
-                }
-
-            } else {
-                let newAppModel = LCAppModel(appInfo: finalNewApp, delegate: self)
-                sharedModel.apps.append(newAppModel)
-                
-                // add url schemes
-                if let urlSchemes = finalNewApp.urlSchemes(), urlSchemes.count > 0 {
-                    UserDefaults.lcShared().mutableArrayValue(forKey: "LCGuestURLSchemes")
-                        .addObjects(from: urlSchemes as! [Any])
-                }
-            }
-
-            self.installprogressVisible = false
-        }''',
-    '''        if let appToReplace {
-            LCAppModel.copy(fromApp: appToReplace, toAppInfo: finalNewApp)
-        } else {
-            // enable SDK version spoof by defalut
-            finalNewApp.spoofSDKVersion = true
-        }
-        if installAsBariStoreHost {
+    "        finalNewApp.installationDate = Date.now",
+    "\n    }\n    \n    func startInstallFromUrl() async {",
+    '''        if installAsBariStoreHost {
             finalNewApp.isHidden = true
             finalNewApp.isLocked = true
             finalNewApp.info()["LCBariStoreHost"] = true
             finalNewApp.save()
         }
         finalNewApp.installationDate = Date.now
-        
+
         let installedModel = await MainActor.run { () -> LCAppModel in
             let newAppModel = LCAppModel(appInfo: finalNewApp, delegate: self)
             if installAsBariStoreHost {
@@ -343,7 +317,7 @@ replace_once(
             } else {
                 sharedModel.apps.append(newAppModel)
             }
-            
+
             if !installAsBariStoreHost && appToReplace == nil {
                 let existing = UserDefaults.lcShared().stringArray(forKey: "LCGuestURLSchemes") ?? []
                 let incoming = (finalNewApp.urlSchemes() as? [String]) ?? []
