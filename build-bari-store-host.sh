@@ -194,12 +194,10 @@ import sys
 path = Path(sys.argv[1])
 lines = path.read_text(errors="replace").splitlines()
 patterns = [
-    re.compile(r"\\berror:\\s", re.IGNORECASE),
-    re.compile(r"\\bfatal error:", re.IGNORECASE),
     re.compile(r"SwiftCompile|SwiftEmitModule|SwiftDriver", re.IGNORECASE),
     re.compile(r"BUILD FAILED|returned non-zero exit status", re.IGNORECASE),
 ]
-hits = [i for i, line in enumerate(lines) if patterns[0].search(line) or patterns[1].search(line)]
+hits = [i for i, line in enumerate(lines) if "error:" in line.lower()]
 if hits:
     # Show each first-level diagnostic with a small amount of surrounding
     # context. Merge overlapping windows and cap output for readable logs.
@@ -221,7 +219,7 @@ if hits:
 else:
     # Some Swift driver failures omit a source-level 'error:' line. In that
     # case retain the driver/compile failure summary and the final traceback.
-    relevant = [i for i, line in enumerate(lines) if patterns[2].search(line) or patterns[3].search(line)]
+    relevant = [i for i, line in enumerate(lines) if patterns[0].search(line) or patterns[1].search(line)]
     selected = relevant[:30] + list(range(max(0, len(lines) - 35), len(lines)))
     selected = sorted(set(selected))
     for number in selected[:100]:
