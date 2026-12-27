@@ -67,6 +67,10 @@ def disable_unused_mini_extensions() -> None:
             raise SystemExit(f"a-Shell mini extension pruning: missing build phase {phase}")
         block = block.replace(phase, "", 1)
 
+    # Removing dependency entries leaves blank lines in Xcode's tab-indented array.
+    # Normalize whitespace-only lines so git diff --check remains clean.
+    block = "\n".join(line.rstrip(" \t") for line in block.split("\n"))
+
     if any(dependency in block for dependency in worker_dependencies + unused_intent_dependencies):
         raise SystemExit("a-Shell mini extension pruning: an unused extension dependency remains")
     if "Embed Shell Workers" in block or "Embed App Extensions" in block:
