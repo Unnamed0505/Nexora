@@ -159,6 +159,7 @@ jobs:
           echo "PASS: all patches applied and only approved source files changed."
           # Revalidate the render-server switcher preview and animation patch.
 
+      # Source-chain preflight exercises the current BariStore host installer patch.
       - name: Validate remaining Strata, JIT, Settings and BariStore host patches
         run: |
           set -euo pipefail
