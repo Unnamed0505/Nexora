@@ -99,6 +99,8 @@ import sys
 path = Path(sys.argv[1])
 data = plistlib.loads(path.read_bytes())
 data["CFBundleIdentifier"] = "com.kdt.livecontainer.baristorehost"
+# LiveContainer signs guests with its permitted shared groups, not a-Shell's standalone group.
+data["AppGroupIdentifier"] = "group.com.SideStore.SideStore"
 data["ShellWorkerCount"] = 0
 data.pop("INIntentsSupported", None)
 schemes = {
@@ -117,6 +119,10 @@ if [ -d "$MINI_APP/PlugIns" ]; then
   rm -rf "$MINI_APP/PlugIns"
 fi
 test ! -d "$MINI_APP/PlugIns"
+# The Xcode helper deliberately builds unsigned. Keep nested frameworks launchable before LC's
+# guest signer runs (it may not have a user certificate imported yet).
+codesign --force --deep --sign - --timestamp=none "$MINI_APP"
+codesign --verify --deep --strict --verbose=2 "$MINI_APP"
 /usr/libexec/PlistBuddy -c 'Print :ShellWorkerCount' "$MINI_APP/Info.plist" | grep -qx '0'
 /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$MINI_APP/Info.plist" | grep -qx 'com.kdt.livecontainer.baristorehost'
 
