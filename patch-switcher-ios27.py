@@ -119,7 +119,7 @@ replace_once(
 replace_once(
     """        ) * bounds.width
         let side: CGFloat = distance < 0 ? -1 : (distance > 0 ? 1 : 0)
-        let sideOffset = side * inset * progress""",
+        let sideOffset = side * inset""",
     """        ) * bounds.width * progress
         let side: CGFloat = distance < 0 ? -1 : (distance > 0 ? 1 : 0)
         let sideOffset = side * inset""",
