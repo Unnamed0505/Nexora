@@ -9,7 +9,7 @@ does not copy the guest IPA's other entitlements.
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.cwd()
 KEY = "com.apple.developer.kernel.increased-memory-limit"
 
 
