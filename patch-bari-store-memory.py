@@ -71,14 +71,12 @@ memory_methods = r'''
             entitlements = profile_data.get("Entitlements")
             expected_application_id = team.id + "." + identifier
             expiration = profile_data.get("ExpirationDate")
+            expires = install.der.unix(expiration)
             if (not isinstance(entitlements, dict)
                     or entitlements.get(install.INCREASED_MEMORY) is not True
                     or entitlements.get("application-identifier") != expected_application_id
-                    or not hasattr(expiration, "timestamp")
-                    or expiration.timestamp() <= time.time()):
+                    or expires <= int(time.time())):
                 raise TaskError("Apple did not return a valid, current Increased Memory provisioning profile for this guest App ID.")
-
-            expires = int(expiration.timestamp())
             grants = self._lc_memory_grants()
             key = bundle_id.lower()
             row = grants.get(key)
