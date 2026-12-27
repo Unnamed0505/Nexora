@@ -17,6 +17,7 @@ app = root / "baristore/app.py"
 web = root / "baristore/web.py"
 store_js = root / "baristore/page/store.js"
 modules_js = root / "baristore/page/modules.js"
+update_py = root / "baristore/update.py"
 ru = root / "baristore/lang/ru.json"
 
 
@@ -198,6 +199,52 @@ replace_once(
     "keep the explicit memory choice when reviewing LiveContainer handoff modules",
 )
 
+updater_helper = r'''
+def apply_livecontainer_patches(new):
+    """Reapply the bundled LiveContainer integration to each upstream BariStore update."""
+    source = os.environ.get("BARISTORE_PATCH_SOURCE", "")
+    memory = os.environ.get("BARISTORE_PATCH_MEMORY", "")
+    if not source or not memory or not os.path.isfile(source) or not os.path.isfile(memory):
+        raise RuntimeError("The LiveContainer BariStore patch resources are missing; install an updated LiveContainer build.")
+    previous_argv = sys.argv[:]
+    try:
+        for patcher in (source, memory):
+            sys.argv = [patcher, new]
+            try:
+                runpy.run_path(patcher, run_name="__main__")
+            except SystemExit as error:
+                raise RuntimeError("The LiveContainer BariStore update patch failed: %s" % error) from error
+    except Exception as error:
+        raise RuntimeError("The LiveContainer BariStore update patch failed: %s" % error) from error
+    finally:
+        sys.argv = previous_argv
+
+'''
+replace_once(
+    update_py,
+    '''import shutil
+import tarfile''',
+    '''import shutil
+import tarfile
+import runpy
+import sys''',
+    "import the runtime needed to reapply integration patches after self-update",
+)
+replace_once(
+    update_py,
+    '''def key(version):''',
+    updater_helper + '''def key(version):''',
+    "add a safe patch hook to BariStore's self-updater",
+)
+replace_once(
+    update_py,
+    '''        unpack(data, new)
+        with open(os.path.join(new, "baristore", "__init__.py"), encoding="utf-8") as f:''',
+    '''        unpack(data, new)
+        apply_livecontainer_patches(new)
+        with open(os.path.join(new, "baristore", "__init__.py"), encoding="utf-8") as f:''',
+    "reapply LiveContainer patches before validating and installing an upstream update",
+)
 import json as json_module
 ru_data = json_module.loads(ru.read_text())
 ru_data["Enabled by default for supported apps. BariStore requests the App ID capability and remembers whether Apple granted it for future updates."] = (
