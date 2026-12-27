@@ -122,7 +122,7 @@ replace_once(
         let sideOffset = side * inset""",
     """        ) * bounds.width * progress
         let side: CGFloat = distance < 0 ? -1 : (distance > 0 ? 1 : 0)
-        let sideOffset = side * inset""",
+        let sideOffset = side * inset * progress""",
     "fan cards outward from the compact initial stack"
 )
 
@@ -204,6 +204,8 @@ if "SwitcherMotion.entrance.delay(cardDelay)" not in source:
     raise SystemExit("Switcher preflight: per-card entrance timing is missing.")
 if "initialVelocity: normalizedVelocity" not in source:
     raise SystemExit("Switcher preflight: horizontal release velocity is not forwarded.")
+if "let sideOffset = side * inset * progress" not in source:
+    raise SystemExit("Switcher preflight: the surrounding cards must fan out from the compact stack.")
 if "entryScale: entryScale" not in source or "metrics.entryScale" not in source:
     raise SystemExit("Switcher preflight: full-screen-to-card entrance scale is missing.")
 if '.opacity(index == initialDeckPage ? 1 : (isPresented ? 1 : 0))' not in source:
