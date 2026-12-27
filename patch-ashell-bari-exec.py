@@ -118,7 +118,7 @@ replace_once(
 source = scene.read_text()
 for marker in (
     "private func bariStoreCommand(for url: URL) -> String?",
-    "route iPhone ashellmini commands",
+    "if let bariStoreCommand = bariStoreCommand(for: fileURL)",
 ):
     if marker not in source:
         raise SystemExit(f"preflight: missing {marker}")

@@ -233,6 +233,37 @@ replace_once(
     "do not register an unsuccessfully patched BariStore guest"
 )
 
+# A guest's own ashellmini URL arrives here via LiveProcess. Resolve only the marked hidden service
+# app, bypass ordinary custom-scheme hiding prompts for this private control route, and forward into it.
+replace_once(
+    app_list,
+    '''        if urlToOpen.scheme?.lowercased() == "itms-services" {
+            await installFromPlist(urlStr: urlString)
+            return
+        }''',
+    '''        if urlToOpen.scheme?.lowercased() == "ashellmini" {
+            guard let internalBariStore = sharedModel.hiddenApps.first(where: {
+                $0.appInfo.info()["LCBariStoreHost"] as? Bool == true
+            }) else {
+                errorInfo = "The hidden BariStore service guest is not installed."
+                errorShow = true
+                return
+            }
+            do {
+                try await internalBariStore.runApp(multitask: false, urlStr: urlToOpen.url!.absoluteString)
+            } catch {
+                errorInfo = error.localizedDescription
+                errorShow = true
+            }
+            return
+        }
+        if urlToOpen.scheme?.lowercased() == "itms-services" {
+            await installFromPlist(urlStr: urlString)
+            return
+        }''',
+    "forward BariStore guest self-URLs without weakening global hidden-app security"
+)
+
 # Replace the fire-and-forget MainActor block with one that returns the model after it is visible to the app list.
 replace_once(
     app_list,
