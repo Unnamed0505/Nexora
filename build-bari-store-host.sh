@@ -289,7 +289,7 @@ require_file "PythonA cffi backend executable" "$MINI_APP/Frameworks/PythonA_cff
 require_file "PythonA cryptography OpenSSL binding" "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl"
 require_file "PythonA cryptography padding binding" "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding"
 
-# build-app.py extracts the pinned Python resource archives before Xcode copies
+# The upstream manifest's .tar.gz files are build inputs; build-app.py unpacks them into the resource tree before Xcode copies it.
 # Resources_mini/Library into the app bundle. The resulting app must contain the
 # live package tree, not the input .tar.gz files.
 MINI_PYTHON_LIB="$MINI_APP/Library/lib/python3.13"
