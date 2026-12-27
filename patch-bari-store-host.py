@@ -122,6 +122,21 @@ replace_once(
     "return the installed service guest model"
 )
 
+# A-Shell mini is a hidden system guest. Do not match the user's visible/hidden
+# a-Shell mini by bundle identifier: the managed service copy has its own folder.
+replace_once(
+    app_list,
+    '''        var sameBundleIdApp = sharedModel.apps.filter { app in
+            return app.appInfo.bundleIdentifier()! == newAppInfo.bundleIdentifier()
+        }
+        if sameBundleIdApp.count == 0 {''',
+    '''        var sameBundleIdApp = installAsBariStoreHost ? [] : sharedModel.apps.filter { app in
+            return app.appInfo.bundleIdentifier()! == newAppInfo.bundleIdentifier()
+        }
+        if !installAsBariStoreHost && sameBundleIdApp.count == 0 {''',
+    "skip ordinary a-Shell replacement and hidden-app authentication for the private service guest"
+)
+
 # A-Shell mini is a hidden system guest. Do not display a replace-app prompt if the user has normal a-Shell mini installed:
 # put the LC-managed service copy in its own uniquely named folder instead.
 replace_once(
@@ -496,7 +511,7 @@ replace_once(
 for path, markers in (
     (settings, ('Label("BariStore", systemImage: "bag")', "openBariStore()")),
     (tab, ('url.scheme?.lowercased() == "ashellmini"',)),
-    (app_list, ('installAsBariStoreHost: Bool = false', 'LCBariStoreHost', 'validatedBariStoreURL', 'openBariStoreURL')),
+    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'openBariStoreURL')),
     (info_plist, ('<string>ashellmini</string>',)),
     (project, ('BariStoreHost.ipa', 'A-Shell-LICENSE.txt')),
 ):
