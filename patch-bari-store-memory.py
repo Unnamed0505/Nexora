@@ -117,6 +117,15 @@ memory_methods = r'''
             log("livecontainer memory: %s; continuing the IPA handoff" % error)
             return "Apple could not grant Increased Memory for this guest App ID; LiveContainer will still receive the IPA."
 
+    def _lc_memory_attempt(self, bundle_id, name, requested=False):
+        if requested or self._has_lc_memory_grant(bundle_id):
+            return self.try_request_lc_memory(bundle_id, name)
+        return ""
+
+    @staticmethod
+    def _lc_memory_result(result, notice):
+        return result + (" " + notice if notice else "")
+
 '''
 replace_once(
     app,
@@ -136,13 +145,27 @@ replace_once(
             path = modules.for_elsewhere(self, plan, self.fetch(modules.release_of(plan, v)))
             target_id = bundle.peek(path).id
             module_memory = bool(plan.get("changes", {}).get("increased_memory"))
-            if increased_memory or module_memory or self._has_lc_memory_grant(target_id):
-                self.try_request_lc_memory(target_id, app["name"])
-            return self.lc_send(path)
-        if increased_memory or self._has_lc_memory_grant(app["bundle_id"]):
-            self.try_request_lc_memory(app["bundle_id"], app["name"])
+            notice = self._lc_memory_attempt(target_id, app["name"], increased_memory or module_memory)
+            return self._lc_memory_result(self.lc_send(path), notice)
+        notice = self._lc_memory_attempt(app["bundle_id"], app["name"], increased_memory)
         source = next((s for s in store.sources() if s["url"] == v["source_url"]), None)''',
     "request and revalidate the capability for catalog handoffs",
+)
+
+replace_once(
+    app,
+    '''            return "LiveContainer has %s in its Sources now and shows its apps: tap %s there to install it." % (
+                source["name"], app["name"])
+        self.step("Opening LiveContainer")
+        self.open_livecontainer("livecontainer://install?url=" + urllib.parse.quote(v["url"], safe=""))
+        return "LiveContainer downloads and installs %s." % app["name"]''',
+    '''            result = "LiveContainer has %s in its Sources now and shows its apps: tap %s there to install it." % (
+                source["name"], app["name"])
+            return self._lc_memory_result(result, notice)
+        self.step("Opening LiveContainer")
+        self.open_livecontainer("livecontainer://install?url=" + urllib.parse.quote(v["url"], safe=""))
+        return self._lc_memory_result("LiveContainer downloads and installs %s." % app["name"], notice)''',
+    "show the Apple capability result for catalog handoffs",
 )
 
 replace_once(
@@ -159,9 +182,10 @@ replace_once(
         prepared_path = modules.for_elsewhere(self, plan, path) if plan else path
         target_id = bundle.peek(prepared_path).id
         module_memory = bool(plan and plan.get("changes", {}).get("increased_memory"))
-        if increased_memory or module_memory or self._has_lc_memory_grant(target_id):
-            self.try_request_lc_memory(target_id, bundle.peek(prepared_path).name)
-        return self.lc_send(prepared_path)''',
+        notice = self._lc_memory_attempt(
+            target_id, bundle.peek(prepared_path).name, increased_memory or module_memory
+        )
+        return self._lc_memory_result(self.lc_send(prepared_path), notice)''',
     "request and revalidate the capability for added IPA handoffs",
 )
 
