@@ -362,6 +362,10 @@ workflows:
                       "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
                       "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
                       "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
+                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl",
+                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding",
+                      "Payload/a-Shell-mini.app/Frameworks/pythonA.framework/pythonA",
+                      "Payload/a-Shell-mini.app/Frameworks/PythonA_cffi_backend.framework/PythonA_cffi_backend",
                       "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl",
                       "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding",
                   ]
@@ -385,7 +389,7 @@ workflows:
               with open(entitlement_path, "rb") as stream:
                   entitlements = plistlib.load(stream)
               assert entitlements.get("com.apple.developer.kernel.increased-memory-limit") is True, entitlement_path
-          print("PASS: Game Mode, host/LiveProcess memory requests, SideStore MemoryFix, StikJIT and hidden BariStore Python/cryptography guest verified.")
+          print("PASS: Game Mode, host/LiveProcess memory requests, SideStore MemoryFix, StikJIT and both hidden BariStore Python/cryptography interpreter chains verified.")
           PY
 
       - name: Deliver IPA to Telegram
