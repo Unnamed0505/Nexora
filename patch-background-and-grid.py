@@ -396,7 +396,9 @@ for marker in (
     if marker not in bootstrap_text:
         raise SystemExit(f"Background audio preflight: keep-alive implementation is missing: {marker}")
 
-settings_text = settings.read_text()
+# This patch appends a Settings section; retain exactly one final newline.
+settings_text = settings.read_text().rstrip("\\n") + "\\n"
+settings.write_text(settings_text)
 if settings_text.count("private struct LCBackgroundKeepAliveSettingsSection: View") != 1:
     raise SystemExit("Background audio preflight: Settings control is missing or duplicated.")
 if settings_text.count("LCBackgroundKeepAliveSettingsSection()") != 1:
