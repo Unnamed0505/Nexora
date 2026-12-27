@@ -46,9 +46,10 @@ tar -tzf "$WORK/BariStore-source.tar.gz" | grep "BariStore-$BARI_SHA/baristore/c
 echo "Fetching a-Shell mini at $ASHELL_SHA"
 git clone --no-checkout https://github.com/holzschu/a-shell.git "$ASHELL_DIR"
 git -C "$ASHELL_DIR" checkout --detach "$ASHELL_SHA"
-git -C "$ASHELL_DIR" submodule update --init --recursive -- SwiftTerm
+git -C "$ASHELL_DIR" submodule update --init -- SwiftTerm
 mkdir -p "$ASHELL_DIR/Resources_mini"
 cp "$WORK/BariStore-source.tar.gz" "$ASHELL_DIR/Resources_mini/BariStore-source.tar.gz"
+python3 "$ROOT/patch-ashell-ios27.py" "$ASHELL_DIR"
 python3 "$ROOT/patch-ashell-bari-exec.py" "$ASHELL_DIR"
 
 python3 - "$ASHELL_DIR" <<'PY'
@@ -60,6 +61,7 @@ expected = {
     "a-Shell/SceneDelegate.swift",
     "Util/CommandEnvironment.swift",
     "a-Shell.xcodeproj/project.pbxproj",
+    "ci/build-app.py",
     "Resources_mini/BariStore-source.tar.gz",
 }
 status = subprocess.check_output(
