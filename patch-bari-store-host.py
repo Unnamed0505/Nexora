@@ -25,8 +25,18 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 
 def replace_region_once(path: Path, start_marker: str, end_marker: str, replacement: str, label: str) -> None:
     source = path.read_text()
-    if source.count(start_marker) != 1 or source.count(end_marker) != 1:
-        raise SystemExit(f"{label}: expected one start and end marker in {path}")
+    start_count = source.count(start_marker)
+    end_count = source.count(end_marker)
+    if start_count != 1 or end_count != 1:
+        nearby = [
+            line.strip()
+            for line in source.splitlines()
+            if "finalNewApp.installationDate" in line or "func startInstallFromUrl" in line
+        ]
+        raise SystemExit(
+            f"{label}: expected one start and end marker in {path}; "
+            f"start_count={start_count}, end_count={end_count}, nearby={nearby}"
+        )
     start = source.index(start_marker)
     end = source.index(end_marker, start)
     if end <= start:
