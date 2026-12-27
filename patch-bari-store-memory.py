@@ -17,6 +17,7 @@ app = root / "baristore/app.py"
 web = root / "baristore/web.py"
 store_js = root / "baristore/page/store.js"
 modules_js = root / "baristore/page/modules.js"
+mine_js = root / "baristore/page/mine.js"
 update_py = root / "baristore/update.py"
 ru = root / "baristore/lang/ru.json"
 
@@ -241,6 +242,15 @@ replace_once(
     "function freshOpts() {\n  return { remove_extensions: !!S.settings.remove_extensions, increased_memory: !!S.settings.increased_memory,\n           main_profile: mainProfileOn(), watch_app: !!S.settings.watch_app, keep_id: S.settings.keep_id !== false, reuse_id: null, reuse_extensions: false,\n           custom_id: \"\", icon: \"\",\n           icon_url: \"\" };\n}",
     "function freshOpts() {\n  const memoryAvailable = !!S.setup.signed_in || S.setup.enterprise.some(c => c.memory && c.expires * 1000 > Date.now());\n  return { remove_extensions: !!S.settings.remove_extensions, increased_memory: !!S.settings.increased_memory && memoryAvailable,\n           main_profile: mainProfileOn(), watch_app: !!S.settings.watch_app, keep_id: S.settings.keep_id !== false, reuse_id: null, reuse_extensions: false,\n           custom_id: \"\", icon: \"\",\n           icon_url: \"\" };\n}",
     "gate the default memory request on an available Apple or enterprise signer"
+)
+
+replace_once(
+    mine_js,
+    '''  const send = ({ key, version, offer }) => actShown("lc_install", { key, version, offer, name });''',
+    '''  const send = ({ key, version, offer }) => actShown("lc_install", {
+    key, version, offer, name, increased_memory: !!S.settings.increased_memory
+  });''',
+    "preserve the default Increased Memory request on LiveContainer guest updates",
 )
 
 replace_once(
