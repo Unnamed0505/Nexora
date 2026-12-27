@@ -384,14 +384,23 @@ replace_once(
     '''    private func validatedBariStoreURL(_ url: URL) -> URL? {
         guard url.scheme?.lowercased() == "ashellmini",
               url.user == nil, url.password == nil, url.port == nil,
-              url.fragment == nil,
-              let host = url.host?.lowercased(),
-              ["baristore", "install", "exec"].contains(host),
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+              url.fragment == nil else {
             return nil
         }
-        if host == "exec" {
-            guard components.queryItems?.count == 1,
+        let prefix = "ashellmini://"
+        let absolute = url.absoluteString
+        guard absolute.lowercased().hasPrefix(prefix),
+              let payload = String(absolute.dropFirst(prefix.count)).removingPercentEncoding,
+              payload.utf8.count <= 8192,
+              !payload.unicodeScalars.contains(where: { $0.value == 0 || $0.value == 10 || $0.value == 13 }) else {
+            return nil
+        }
+        if payload == "baristore" || payload == "install" {
+            return url
+        }
+        if payload.hasPrefix("exec?") {
+            guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  components.queryItems?.count == 1,
                   let encoded = components.queryItems?.first(where: { $0.name == "cmd" })?.value,
                   let data = Data(base64Encoded: encoded),
                   let command = String(data: data, encoding: .utf8),
@@ -400,7 +409,17 @@ replace_once(
                                 options: .regularExpression) != nil else {
                 return nil
             }
-        } else if !(components.queryItems ?? []).isEmpty || !url.path.isEmpty {
+            return url
+        }
+        let words = payload.split(separator: " ").map(String.init)
+        guard words.count >= 3, words[0] == "baristore", words[1] == "open" else {
+            return nil
+        }
+        let requiredParts: [String: Int] = [
+            "module": 2, "action": 1, "source": 1, "app": 1, "sourceapp": 2,
+            "ipa": 1, "certificate": 2, "jit": 1, "lcjit": 1, "sidestore": 4
+        ]
+        guard let count = requiredParts[words[2]], words.count == count + 3 else {
             return nil
         }
         return url
@@ -533,7 +552,7 @@ print("Added the host Local Network permission description and Remote Pairing Bo
 for path, markers in (
     (settings, ('Label("BariStore", systemImage: "bag")', "openBariStore()")),
     (tab, ('url.scheme?.lowercased() == "ashellmini"',)),
-    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'openBariStoreURL')),
+    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'requiredParts: [String: Int]', '"sidestore": 4', 'openBariStoreURL')),
     (info_plist, ('<string>ashellmini</string>', 'NSLocalNetworkUsageDescription', '_remotepairing._tcp')),
     (project, ('BariStoreHost.ipa', 'A-Shell-LICENSE.txt', 'BariStore-THIRD-PARTY-NOTICES.md')),
 ):

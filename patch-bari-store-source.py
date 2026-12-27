@@ -63,11 +63,38 @@ replace_once(
     "describe Open URL automation behavior accurately"
 )
 
+
+replace_once(
+    "t(\"More memory for emulators and LiveContainer, where the device supports it.\")",
+    "t(\"Enabled by default for supported apps. BariStore requests the App ID capability and remembers whether Apple granted it for future updates.\")",
+    "explain automatic Increased Memory Limit requests"
+)
+
+store_page = root / "baristore/page/store.js"
+store_source = store_page.read_text()
+if store_source.count("t(\"More memory for emulators and LiveContainer, where the device supports it.\")") != 1:
+    raise SystemExit("BariStore per-app memory explanation anchor changed.")
+store_page.write_text(store_source.replace(
+    "t(\"More memory for emulators and LiveContainer, where the device supports it.\")",
+    "t(\"Enabled by default for supported apps. BariStore requests the App ID capability and remembers whether Apple granted it for future updates.\")",
+    1
+))
+
+state_path = root / "baristore/state.py"
+state_source = state_path.read_text()
+old_memory_default = '"increased_memory": False'
+new_memory_default = '"increased_memory": True'
+if state_source.count(old_memory_default) != 1:
+    raise SystemExit("BariStore Increased Memory default anchor changed.")
+state_path.write_text(state_source.replace(old_memory_default, new_memory_default, 1))
+print("Enabled Increased Memory Limit by default for supported new installs; existing saved preferences are preserved.")
+
 source = options.read_text()
 for marker in (
     "const commandURL = (command) => {",
     "ashellmini://exec?cmd=",
     "const runLong = (command) => run(command);",
+    "Enabled by default for supported apps.",
     "Copy this URL, then use an Open URL action in Shortcuts",
     "The URL opens the hidden BariStore guest.",
 ):

@@ -19,13 +19,15 @@ git -C "$BARI_DIR" checkout --detach "$BARI_SHA"
 python3 "$ROOT/patch-bari-store-source.py" "$BARI_DIR"
 python3 "$BARI_DIR/baristore/validate.py"
 node --check "$BARI_DIR/baristore/page/options.js"
+node --check "$BARI_DIR/baristore/page/store.js"
+grep -q '"increased_memory": True' "$BARI_DIR/baristore/state.py"
 
 python3 - "$BARI_DIR" <<'PY'
 from pathlib import Path
 import subprocess
 import sys
 root = Path(sys.argv[1])
-expected = {"baristore/page/options.js"}
+expected = {"baristore/page/options.js", "baristore/page/store.js", "baristore/state.py"}
 status = subprocess.check_output(
     ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
     text=True

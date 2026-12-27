@@ -29,15 +29,34 @@ replace_once(
 
 // LiveContainer opens the hidden a-Shell mini guest through its own registered URL scheme.
 // Only a-Shell's small BariStore command vocabulary is accepted; external URLs cannot run shell text.
+private func bariStoreShellQuote(_ value: String) -> String {
+    let singleQuote = "'"
+    let doubleQuote = String(UnicodeScalar(34)!)
+    let escapedQuote = singleQuote + doubleQuote + singleQuote + doubleQuote + singleQuote
+    return singleQuote + value.replacingOccurrences(of: singleQuote, with: escapedQuote) + singleQuote
+}
+
 private func bariStoreCommand(for url: URL) -> String? {
-    guard url.scheme?.lowercased() == "ashellmini" else { return nil }
-    switch url.host?.lowercased() {
-    case "baristore":
-        return "if [ -x \"$HOME/Documents/bin/baristore\" ]; then baristore; else curl -fsSL https://barismd.github.io/BariStore/install.sh | sh && baristore; fi"
-    case "install":
+    guard url.scheme?.lowercased() == "ashellmini",
+          url.user == nil, url.password == nil, url.port == nil,
+          url.fragment == nil else { return nil }
+    let prefix = "ashellmini://"
+    let absolute = url.absoluteString
+    guard absolute.lowercased().hasPrefix(prefix) else { return nil }
+    let raw = String(absolute.dropFirst(prefix.count))
+    let quote = String(UnicodeScalar(34)!)
+    let bootstrap = "if [ -x " + quote + "$HOME/Documents/bin/baristore" + quote +
+        " ]; then baristore; else curl -fsSL https://barismd.github.io/BariStore/install.sh | sh && baristore; fi"
+
+    if raw == "baristore" {
+        return bootstrap
+    }
+    if raw == "install" {
         return "curl -fsSL https://barismd.github.io/BariStore/install.sh | sh && baristore"
-    case "exec":
+    }
+    if raw.hasPrefix("exec?") {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.queryItems?.count == 1,
               let encoded = components.queryItems?.first(where: { $0.name == "cmd" })?.value,
               let data = Data(base64Encoded: encoded),
               let command = String(data: data, encoding: .utf8),
@@ -46,10 +65,28 @@ private func bariStoreCommand(for url: URL) -> String? {
                             options: .regularExpression) != nil else {
             return nil
         }
-        return command
-    default:
+        return command.split(separator: " ").map(String.init).map(bariStoreShellQuote).joined(separator: " ")
+    }
+    guard let command = raw.removingPercentEncoding,
+          command.utf8.count <= 8192,
+          !command.unicodeScalars.contains(where: { $0.value == 0 || $0.value == 10 || $0.value == 13 }) else {
         return nil
     }
+    let words = command.split(separator: " ").map(String.init)
+    guard words.first == "baristore" else { return nil }
+    if words.count == 1 {
+        return bootstrap
+    }
+    guard words.count >= 3, words[1] == "open" else { return nil }
+    let requiredParts: [String: Int] = [
+        "module": 2, "action": 1, "source": 1, "app": 1, "sourceapp": 2,
+        "ipa": 1, "certificate": 2, "jit": 1, "lcjit": 1, "sidestore": 4
+    ]
+    guard let count = requiredParts[words[2]], words.count == count + 3 else {
+        return nil
+    }
+    // links.py performs final URL, identifier, Base64 and type validation.
+    return words.map(bariStoreShellQuote).joined(separator: " ")
 }
 ''',
     "add constrained BariStore URL command router"
@@ -189,6 +226,8 @@ if "BARISTORE_TARBALL" not in environment.read_text():
     raise SystemExit("preflight: bundled BariStore archive URL is missing")
 if "Documents/bin/baristore" not in source:
     raise SystemExit("preflight: first-run BariStore bootstrap is missing")
+if "bariStoreShellQuote" not in source or '"sidestore": 4' not in source:
+    raise SystemExit("preflight: native BariStore deep links are not safely routed")
 if source.count("if let bariStoreCommand = bariStoreCommand(for: fileURL)") != 2:
     raise SystemExit("preflight: both cold and warm iPhone URL callbacks must use the allowlist")
 project_source = project.read_text()
