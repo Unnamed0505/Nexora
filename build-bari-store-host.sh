@@ -175,7 +175,7 @@ find_real_metal_compiler() {
   )
   for candidate in "${candidates[@]}"; do
     if [ -x "$candidate" ] && [[ "$candidate" == */Metal.xctoolchain/usr/bin/metal ]]; then
-      printf '%s\\n' "$candidate"
+      printf '%s\n' "$candidate"
       return 0
     fi
   done
