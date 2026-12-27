@@ -294,7 +294,7 @@ replace_once(
                     commandSent = commandSent.removingPercentEncoding!
                     // Set working directory to a safer place (also used by URL calls and extension shortcuts):''',
     '''                if var commandSent = fileURL.absoluteString {
-                    if let url = URL(string: fileURL.absoluteString), let bariStoreCommand = bariStoreCommand(for: url) {
+                    if let url = URL(string: commandSent), let bariStoreCommand = bariStoreCommand(for: url) {
                         commandSent = bariStoreCommand
                     } else {
                         let prefix = fileURL.scheme ?? ""
@@ -317,7 +317,7 @@ replace_once(
                             }
                             commandSent = commandSent.removingPercentEncoding!
                             closeAfterCommandTerminates = false''',
-    '''                            if let url = URL(string: fileURL.absoluteString), let bariStoreCommand = bariStoreCommand(for: url) {
+    '''                            if let url = URL(string: commandSent), let bariStoreCommand = bariStoreCommand(for: url) {
                                 commandSent = bariStoreCommand
                             } else {
                                 commandSent.removeFirst((fileURL.scheme ?? "").count + 1)
@@ -341,7 +341,7 @@ replace_once(
                     command = command.removingPercentEncoding!
                     closeAfterCommandTerminates = false''',
     '''                    var command: String
-                    if let url = URL(string: fileURL.absoluteString), let bariStoreCommand = bariStoreCommand(for: url) {
+                    if let url = URL(string: command), let bariStoreCommand = bariStoreCommand(for: url) {
                         command = bariStoreCommand
                     } else {
                         command = fileURL.absoluteString
