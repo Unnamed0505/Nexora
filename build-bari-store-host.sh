@@ -19,7 +19,41 @@ git -C "$BARI_DIR" checkout --detach "$BARI_SHA"
 python3 "$ROOT/patch-bari-store-source.py" "$BARI_DIR"
 python3 "$ROOT/patch-bari-store-memory.py" "$BARI_DIR"
 python3 "$ROOT/patch-bari-liveprocess-memory.py" "$BARI_DIR"
-python3 "$BARI_DIR/baristore/validate.py"
+
+run_check() {
+  local label="$1"
+  shift
+  echo "[CHECK] $label"
+  if "$@"; then
+    echo "[PASS] $label"
+  else
+    local status=$?
+    echo "[FAIL] $label (exit $status)" >&2
+    exit "$status"
+  fi
+}
+
+run_check "BariStore source validator" python3 "$BARI_DIR/baristore/validate.py"
+run_check "BariStore options.js syntax" node --check "$BARI_DIR/baristore/page/options.js"
+run_check "BariStore store.js syntax" node --check "$BARI_DIR/baristore/page/store.js"
+run_check "BariStore modules.js syntax" node --check "$BARI_DIR/baristore/page/modules.js"
+run_check "BariStore mine.js syntax" node --check "$BARI_DIR/baristore/page/mine.js"
+run_check "state.py Increased Memory default" grep -q '"increased_memory": True' "$BARI_DIR/baristore/state.py"
+run_check "guest memory grant persistence" grep -q "livecontainer-memory-grants.json" "$BARI_DIR/baristore/app.py"
+run_check "guest application identifier validation" grep -q "application-identifier.*expected_application_id" "$BARI_DIR/baristore/app.py"
+run_check "guest grant verification method" grep -q 'def _has_lc_memory_grant(self, bundle_id, team_id):' "$BARI_DIR/baristore/app.py"
+run_check "guest profile expiry validation" grep -Fq 'item["profile_expires"] > int(time.time())' "$BARI_DIR/baristore/app.py"
+run_check "catalog handoff memory option" grep -q 'increased_memory:!!page.opts?.increased_memory && !!S.setup.signed_in' "$BARI_DIR/baristore/page/modules.js"
+run_check "installed app update memory option" grep -q 'increased_memory: !!S.settings.increased_memory && !!S.setup.signed_in' "$BARI_DIR/baristore/page/mine.js"
+run_check "store memory availability gate" grep -q 'memoryAvailable' "$BARI_DIR/baristore/page/store.js"
+run_check "LiveProcess profile selection" grep -q 'if opts.increased_memory and (b.dir == main.dir or b.dir.endswith(LIVEPROCESS_SUFFIX)):' "$BARI_DIR/baristore/install.py"
+run_check "Apple Increased Memory capability request" grep -q 'portal.add_increased_memory(team, app_id)' "$BARI_DIR/baristore/install.py"
+run_check "main profile memory verification" grep -q 'increased_memory = profiles[main.dir][2].get(INCREASED_MEMORY) is True' "$BARI_DIR/baristore/install.py"
+run_check "required memory grant enforcement" grep -q 'if opts.increased_memory and not increased_memory:' "$BARI_DIR/baristore/install.py"
+run_check "profile entitlement preservation" grep -q 'wanted_entitlements(opts, entitlements)' "$BARI_DIR/baristore/install.py"
+run_check "LiveProcess suffix declaration" grep -q 'LIVEPROCESS_SUFFIX = "LiveProcess.appex"' "$BARI_DIR/baristore/install.py"
+run_check "LiveProcess memory state" grep -q 'liveprocess_memory =' "$BARI_DIR/baristore/install.py"
+run_check "LiveProcess profile ID persistence" grep -q 'memory_ids.update(app_id for path, app_id in e.ids.items() if path.endswith(LIVEPROCESS_SUFFIX))' "$BARI_DIR/baristore/install.py"
 node --check "$BARI_DIR/baristore/page/options.js"
 node --check "$BARI_DIR/baristore/page/store.js"
 node --check "$BARI_DIR/baristore/page/modules.js"
