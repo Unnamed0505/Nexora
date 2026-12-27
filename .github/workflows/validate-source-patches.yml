@@ -30,6 +30,7 @@ on:
       - patch-bari-liveprocess-memory.py
       - patch-ashell-bari-exec.py
       - patch-ashell-ios27.py
+      - patch-ashell-artifact-download.py
       - build-bari-store-host.sh
       - .github/workflows/validate-source-patches.yml
   workflow_dispatch:
@@ -105,6 +106,7 @@ jobs:
             patch-bari-liveprocess-memory.py \
             patch-ashell-bari-exec.py \
             patch-ashell-ios27.py
+            patch-ashell-artifact-download.py
 
       - name: Fetch the exact upstream source revision
         run: |
@@ -244,6 +246,11 @@ jobs:
           cp patch-bari-store-source.py ashell/Resources_mini/patch-bari-store-source.py
           cp patch-bari-store-memory.py ashell/Resources_mini/patch-bari-store-memory.py
           cp patch-bari-liveprocess-memory.py ashell/Resources_mini/patch-bari-liveprocess-memory.py
+          python3 patch-ashell-artifact-download.py ashell
+          grep -Fq 'ThreadPoolExecutor(2)' ashell/ci/build-app.py
+          grep -Fq 'deadline = time.monotonic() + 900' ashell/ci/build-app.py
+          grep -Fq '"--retry-max-time"' ashell/ci/build-app.py
+          grep -Fq 'stderr=subprocess.PIPE' ashell/ci/build-app.py
           python3 patch-ashell-ios27.py ashell
           python3 patch-ashell-bari-exec.py ashell
           git -C ashell diff --check
