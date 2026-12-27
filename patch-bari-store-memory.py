@@ -109,8 +109,7 @@ memory_methods = r'''
             return identifier
         except TaskError:
             raise
-        except (portal_mod.PortalError, portal_mod.SessionEnded, portal_mod.HeadersUnavailable,
-                install.bundle.BundleError, OSError, ValueError, TypeError) as error:
+        except Exception as error:
             raise TaskError("Apple could not grant or verify Increased Memory Limit for %s: %s"
                             % (bundle_id, error)) from error
 
