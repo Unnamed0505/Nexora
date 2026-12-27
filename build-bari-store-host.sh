@@ -18,6 +18,7 @@ git clone --no-checkout https://github.com/barismd/BariStore.git "$BARI_DIR"
 git -C "$BARI_DIR" checkout --detach "$BARI_SHA"
 python3 "$ROOT/patch-bari-store-source.py" "$BARI_DIR"
 python3 "$ROOT/patch-bari-store-memory.py" "$BARI_DIR"
+python3 "$ROOT/patch-bari-liveprocess-memory.py" "$BARI_DIR"
 python3 "$BARI_DIR/baristore/validate.py"
 node --check "$BARI_DIR/baristore/page/options.js"
 node --check "$BARI_DIR/baristore/page/store.js"
@@ -36,6 +37,10 @@ grep -q 'portal.add_increased_memory(team, app_id)' "$BARI_DIR/baristore/install
 grep -q 'increased_memory = profiles[main.dir][2].get(INCREASED_MEMORY) is True' "$BARI_DIR/baristore/install.py"
 grep -q 'if opts.increased_memory and not increased_memory:' "$BARI_DIR/baristore/install.py"
 grep -q 'wanted_entitlements(opts, entitlements)' "$BARI_DIR/baristore/install.py"
+grep -q 'LIVEPROCESS_SUFFIX = "LiveProcess.appex"' "$BARI_DIR/baristore/install.py"
+grep -q 'b.dir.endswith(LIVEPROCESS_SUFFIX)' "$BARI_DIR/baristore/install.py"
+grep -q 'liveprocess_memory =' "$BARI_DIR/baristore/install.py"
+grep -q 'memory_ids.update(app_id for path, app_id in e.ids.items() if path.endswith(LIVEPROCESS_SUFFIX))' "$BARI_DIR/baristore/install.py"
 
 python3 - "$BARI_DIR" <<'PY'
 from pathlib import Path
@@ -52,6 +57,7 @@ expected = {
     "baristore/web.py",
     "baristore/lang/ru.json",
     "baristore/update.py",
+    "baristore/install.py",
 }
 status = subprocess.check_output(
     ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
@@ -80,12 +86,14 @@ cp "$WORK/BariStore-source.tar.gz" "$ASHELL_DIR/Resources_mini/BariStore-source.
 cp "$BARI_DIR/docs/install.sh" "$ASHELL_DIR/Resources_mini/BariStore-install.sh"
 cp "$ROOT/patch-bari-store-source.py" "$ASHELL_DIR/Resources_mini/patch-bari-store-source.py"
 cp "$ROOT/patch-bari-store-memory.py" "$ASHELL_DIR/Resources_mini/patch-bari-store-memory.py"
+cp "$ROOT/patch-bari-liveprocess-memory.py" "$ASHELL_DIR/Resources_mini/patch-bari-liveprocess-memory.py"
 sh -n "$ASHELL_DIR/Resources_mini/BariStore-install.sh"
 python3 "$ROOT/patch-ashell-ios27.py" "$ASHELL_DIR"
 python3 "$ROOT/patch-ashell-bari-exec.py" "$ASHELL_DIR"
 grep -q 'payload.utf8.count <= 131072' "$ASHELL_DIR/a-Shell/SceneDelegate.swift"
 grep -q 'sidestoreData.utf8.count <= 65536' "$ASHELL_DIR/a-Shell/SceneDelegate.swift"
 grep -q 'Data(base64Encoded: sidestoreData)' "$ASHELL_DIR/a-Shell/SceneDelegate.swift"
+grep -q 'BARISTORE_PATCH_LIVEPROCESS' "$ASHELL_DIR/Util/CommandEnvironment.swift"
 
 python3 - "$ASHELL_DIR" <<'PY'
 from pathlib import Path
@@ -101,6 +109,7 @@ expected = {
     "Resources_mini/BariStore-install.sh",
     "Resources_mini/patch-bari-store-source.py",
     "Resources_mini/patch-bari-store-memory.py",
+    "Resources_mini/patch-bari-liveprocess-memory.py",
 }
 status = subprocess.check_output(
     ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
@@ -121,6 +130,7 @@ test -s "$MINI_APP/BariStore-source.tar.gz"
 test -s "$MINI_APP/BariStore-install.sh"
 test -s "$MINI_APP/patch-bari-store-source.py"
 test -s "$MINI_APP/patch-bari-store-memory.py"
+test -s "$MINI_APP/patch-bari-liveprocess-memory.py"
 test -s "$MINI_APP/Frameworks/ios_system.framework/ios_system"
 test -s "$MINI_APP/Frameworks/Python.framework/Python"
 test -s "$MINI_APP/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend"
@@ -220,6 +230,7 @@ required = [
     "Payload/a-Shell-mini.app/BariStore-install.sh",
     "Payload/a-Shell-mini.app/patch-bari-store-source.py",
     "Payload/a-Shell-mini.app/patch-bari-store-memory.py",
+    "Payload/a-Shell-mini.app/patch-bari-liveprocess-memory.py",
     "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
     "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
     "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
