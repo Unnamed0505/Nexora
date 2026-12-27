@@ -22,6 +22,7 @@ python3 "$BARI_DIR/baristore/validate.py"
 node --check "$BARI_DIR/baristore/page/options.js"
 node --check "$BARI_DIR/baristore/page/store.js"
 node --check "$BARI_DIR/baristore/page/modules.js"
+node --check "$BARI_DIR/baristore/page/mine.js"
 grep -q '"increased_memory": True' "$BARI_DIR/baristore/state.py"
 grep -q "livecontainer-memory-grants.json" "$BARI_DIR/baristore/app.py"
 grep -q "application-identifier.*expected_application_id" "$BARI_DIR/baristore/app.py"
@@ -40,6 +41,7 @@ expected = {
     "baristore/page/store.js",
     "baristore/state.py",
     "baristore/page/modules.js",
+    "baristore/page/mine.js",
     "baristore/app.py",
     "baristore/web.py",
     "baristore/lang/ru.json",
