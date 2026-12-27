@@ -154,6 +154,24 @@ if actual != expected:
 PY
 
 cd "$ASHELL_DIR"
+
+# Xcode 26+ ships Metal as an optional component. SwiftTerm contains a Metal
+# shader target, so install the component in the currently selected Xcode before
+# invoking the a-Shell build. A successful xcrun lookup alone is insufficient:
+# Xcode may return its stub launcher even when the Metal payload is absent.
+echo "Selected Xcode:"
+xcodebuild -version
+echo "Selected developer directory:"
+xcode-select -p
+if xcrun metal --version >/dev/null 2>&1; then
+  echo "Metal Toolchain is already installed and executable."
+else
+  echo "Metal Toolchain is missing; downloading and installing the Xcode component."
+  xcodebuild -downloadComponent metalToolchain
+fi
+echo "Verifying the installed Metal compiler:"
+xcrun metal --version
+
 echo "Building a-Shell mini for iOS device with its pinned Python and cryptography frameworks"
 uv run ci/build-app.py build a-Shell-mini device
 
