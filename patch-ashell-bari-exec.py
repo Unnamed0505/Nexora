@@ -26,6 +26,56 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     print(f"Patched {label}")
 
 
+def disable_unused_mini_extensions() -> None:
+    """Do not build worker/Intent extensions that this hidden host strips and never uses."""
+    source = project.read_text()
+    target_marker = '229D2471257931E4004A78AC /* a-Shell-mini */ = {'
+    start = source.find(target_marker)
+    if start < 0:
+        raise SystemExit("a-Shell mini extension pruning: target anchor is missing")
+    end_marker = "\n\t\t};"
+    end = source.find(end_marker, start)
+    if end < 0:
+        raise SystemExit("a-Shell mini extension pruning: target block is unterminated")
+    end += len(end_marker)
+    block = source[start:end]
+
+    worker_dependencies = (
+        "E119072ED69DB93517DB130D", "AD01960A41E12D8546D60344",
+        "31A01BF362BE8594C88A7461", "42442DC659794242C4C4F078",
+        "0AAC31F15A0DCCDD78983016", "A635836C211C3AB5C85C00A7",
+        "26F687795555A5D88B96304D", "BB6767147D3C4FEA4C3C952B",
+        "C07B3F85C9AAEB628033EA61", "88F36AC8C5832103CAA7195E",
+    )
+    unused_intent_dependencies = (
+        "22178F0B257BBBA6008EB2B4", "22178F0E257BBBA6008EB2B4",
+    )
+    for dependency in worker_dependencies + unused_intent_dependencies:
+        line = f"\t\t\t\t{dependency} /* PBXTargetDependency */,"
+        if block.count(line) != 1:
+            raise SystemExit(
+                "a-Shell mini extension pruning: expected one dependency "
+                f"{dependency} in the mini target"
+            )
+        block = block.replace(line, "", 1)
+
+    for phase in (
+        "612A319DA4E81CC5CF4B62F3 /* Embed Shell Workers */,",
+        "22178EEF257BBB6E008EB2B4 /* Embed App Extensions */,",
+    ):
+        if block.count(phase) != 1:
+            raise SystemExit(f"a-Shell mini extension pruning: missing build phase {phase}")
+        block = block.replace(phase, "", 1)
+
+    if any(dependency in block for dependency in worker_dependencies + unused_intent_dependencies):
+        raise SystemExit("a-Shell mini extension pruning: an unused extension dependency remains")
+    if "Embed Shell Workers" in block or "Embed App Extensions" in block:
+        raise SystemExit("a-Shell mini extension pruning: an unused extension phase remains")
+
+    project.write_text(source[:start] + block + source[end:])
+    print("Removed unused ShellWorker and Intent build dependencies from a-Shell mini.")
+
+
 replace_once(
     scene,
     'private let appGroupID = (Bundle.main.infoDictionary?["AppGroupIdentifier"] as? String) ?? "group.AsheKube.a-Shell"\n',
@@ -416,6 +466,8 @@ replace_once(
     "copy BariStore source archive into the a-Shell mini app bundle"
 )
 
+disable_unused_mini_extensions()
+
 if not archive.is_file() or archive.stat().st_size == 0:
     raise SystemExit(f"preflight: pinned BariStore source archive is missing: {archive}")
 if not installer.is_file() or installer.stat().st_size == 0:
@@ -448,6 +500,15 @@ if any(marker not in environment.read_text() for marker in ("BARISTORE_TARBALL",
 if "Documents/bin/baristore" not in source:
     raise SystemExit("preflight: first-run BariStore bootstrap is missing")
 project_source = project.read_text()
+mini_target_start = project_source.find('229D2471257931E4004A78AC /* a-Shell-mini */ = {')
+mini_target_end = project_source.find("\n\t\t};", mini_target_start)
+if mini_target_start < 0 or mini_target_end < 0:
+    raise SystemExit("preflight: a-Shell mini target block is missing")
+mini_target = project_source[mini_target_start:mini_target_end]
+for marker in ("ShellWorker", "Embed Shell Workers", "Embed App Extensions",
+               "22178F0B257BBBA6008EB2B4", "22178F0E257BBBA6008EB2B4"):
+    if marker in mini_target:
+        raise SystemExit(f"preflight: unused mini extension build entry remains: {marker}")
 for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz", "BariStore-install.sh in Resources", "Resources_mini/BariStore-install.sh", "patch-bari-store-source.py in Resources", "Resources_mini/patch-bari-store-source.py", "patch-bari-store-memory.py in Resources", "Resources_mini/patch-bari-store-memory.py", "patch-bari-liveprocess-memory.py in Resources", "Resources_mini/patch-bari-liveprocess-memory.py"):
     if marker not in project_source:
         raise SystemExit(f"preflight: a-Shell mini project is missing {marker}")
