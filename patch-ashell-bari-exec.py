@@ -9,6 +9,8 @@ if len(sys.argv) != 2:
 root = Path(sys.argv[1]).resolve()
 scene = root / "a-Shell/SceneDelegate.swift"
 environment = root / "Util/CommandEnvironment.swift"
+project = root / "a-Shell.xcodeproj/project.pbxproj"
+archive = root / "Resources_mini/BariStore-source.tar.gz"
 
 
 def replace_once(path: Path, old: str, new: str, label: str) -> None:
@@ -115,6 +117,59 @@ replace_once(
     "point the BariStore installer at the bundled pinned source archive"
 )
 
+
+# Make the pinned BariStore source archive a real a-Shell mini bundle resource.
+# PBXGroup and PBXResourcesBuildPhase must both reference it; otherwise it is
+# present in the checkout but absent from the installed guest's resourcePath.
+replace_once(
+    project,
+    "/* End PBXBuildFile section */",
+    '''\t\tA11B570E0000000000000001 /* BariStore-source.tar.gz in Resources */ = {isa = PBXBuildFile; fileRef = A11B570E0000000000000002 /* BariStore-source.tar.gz */; };
+/* End PBXBuildFile section */''',
+    "add BariStore archive resource build-file entry"
+)
+
+replace_once(
+    project,
+    "/* End PBXFileReference section */",
+    '''\t\tA11B570E0000000000000002 /* BariStore-source.tar.gz */ = {isa = PBXFileReference; lastKnownFileType = archive.gzip; name = "BariStore-source.tar.gz"; path = "Resources_mini/BariStore-source.tar.gz"; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */''',
+    "add BariStore archive resource file reference"
+)
+
+replace_once(
+    project,
+    '''\t\t\t\t229D25C12579369A004A78AC /* bin */,
+\t\t\t);
+\t\t\tname = Resources_mini;''',
+    '''\t\t\t\t229D25C12579369A004A78AC /* bin */,
+\t\t\t\tA11B570E0000000000000002 /* BariStore-source.tar.gz */,
+\t\t\t);
+\t\t\tname = Resources_mini;''',
+    "add BariStore archive to the Resources_mini group"
+)
+
+replace_once(
+    project,
+    '''\t\t229D2488257931E4004A78AC /* Resources */ = {
+\t\t\tisa = PBXResourcesBuildPhase;
+\t\t\tbuildActionMask = 2147483647;
+\t\t\tfiles = (
+\t\t\t\t2D38E053FCDE4311A49EFF55 /* Localizable.xcstrings in Resources */,
+\t\t\t\t731431410000000000000004 /* sshStockCommands.plist in Resources */,''',
+    '''\t\t229D2488257931E4004A78AC /* Resources */ = {
+\t\t\tisa = PBXResourcesBuildPhase;
+\t\t\tbuildActionMask = 2147483647;
+\t\t\tfiles = (
+\t\t\t\t2D38E053FCDE4311A49EFF55 /* Localizable.xcstrings in Resources */,
+\t\t\t\t731431410000000000000004 /* sshStockCommands.plist in Resources */,
+\t\t\t\tA11B570E0000000000000001 /* BariStore-source.tar.gz in Resources */,''',
+    "copy BariStore source archive into the a-Shell mini app bundle"
+)
+
+if not archive.is_file() or archive.stat().st_size == 0:
+    raise SystemExit(f"preflight: pinned BariStore source archive is missing: {archive}")
+
 source = scene.read_text()
 for marker in (
     "private func bariStoreCommand(for url: URL) -> String?",
@@ -126,4 +181,8 @@ if 'command.range(of: #"^baristore(?: [A-Za-z0-9._:/+-]+){0,16}$"#' not in sourc
     raise SystemExit("preflight: BariStore CLI allowlist is missing")
 if "BARISTORE_TARBALL" not in environment.read_text():
     raise SystemExit("preflight: bundled BariStore archive URL is missing")
-print("PASS: a-Shell mini accepts only the BariStore command allowlist and uses the bundled archive.")
+project_source = project.read_text()
+for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz"):
+    if marker not in project_source:
+        raise SystemExit(f"preflight: a-Shell mini project is missing {marker}")
+print("PASS: a-Shell mini accepts only the BariStore command allowlist and embeds the pinned source archive.")
