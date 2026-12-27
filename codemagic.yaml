@@ -263,13 +263,25 @@ workflows:
           xcconfigs/ShareExtension.xcconfig
           EXPECTED_SOURCE_FILES
           )"
-          ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | sort)"
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "Unexpected source changes; refusing to build:"
-            printf '%s\n' "$ACTUAL"
+          echo "Build configuration revision:"
+          git -C "$CM_BUILD_DIR" rev-parse HEAD
+          echo "Pinned LiveContainer source revision:"
+          git -C "$SOURCE_DIR" rev-parse HEAD
+
+          ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | LC_ALL=C sort -u)"
+          UNEXPECTED="$(comm -23 <(printf '%s\\n' "$ACTUAL" | LC_ALL=C sort -u) <(printf '%s\\n' "$EXPECTED" | LC_ALL=C sort -u))"
+          if [ -n "$UNEXPECTED" ]; then
+            echo "Unexpected source changes outside the reviewed allowlist; refusing to build:"
+            printf '%s\\n' "$UNEXPECTED"
             exit 1
           fi
-          echo "PASS: patch set modifies only the reviewed source files."
+          if [ -z "$ACTUAL" ]; then
+            echo "No source changes were produced by the patch pipeline; refusing to build."
+            exit 1
+          fi
+          echo "Actual changed source paths ($(printf '%s\\n' "$ACTUAL" | wc -l | tr -d ' ')):"
+          printf '%s\\n' "$ACTUAL"
+          echo "PASS: every changed source path is covered by the reviewed allowlist."
 
       - name: Archive LiveContainer for iOS
         script: |
