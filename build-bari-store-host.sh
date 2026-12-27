@@ -64,6 +64,8 @@ git -C "$ASHELL_DIR" checkout --detach "$ASHELL_SHA"
 git -C "$ASHELL_DIR" submodule update --init -- SwiftTerm
 mkdir -p "$ASHELL_DIR/Resources_mini"
 cp "$WORK/BariStore-source.tar.gz" "$ASHELL_DIR/Resources_mini/BariStore-source.tar.gz"
+cp "$BARI_DIR/docs/install.sh" "$ASHELL_DIR/Resources_mini/BariStore-install.sh"
+sh -n "$ASHELL_DIR/Resources_mini/BariStore-install.sh"
 python3 "$ROOT/patch-ashell-ios27.py" "$ASHELL_DIR"
 python3 "$ROOT/patch-ashell-bari-exec.py" "$ASHELL_DIR"
 
@@ -78,6 +80,7 @@ expected = {
     "a-Shell.xcodeproj/project.pbxproj",
     "ci/build-app.py",
     "Resources_mini/BariStore-source.tar.gz",
+    "Resources_mini/BariStore-install.sh",
 }
 status = subprocess.check_output(
     ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
@@ -94,6 +97,8 @@ uv run ci/build-app.py build a-Shell-mini device
 
 MINI_APP="$ASHELL_DIR/.build/app/a-Shell-mini-device/Build/Products/Debug-iphoneos/a-Shell-mini.app"
 test -s "$MINI_APP/a-Shell-mini"
+test -s "$MINI_APP/BariStore-source.tar.gz"
+test -s "$MINI_APP/BariStore-install.sh"
 test -s "$MINI_APP/Frameworks/ios_system.framework/ios_system"
 test -s "$MINI_APP/Frameworks/Python.framework/Python"
 test -s "$MINI_APP/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend"
@@ -186,6 +191,7 @@ ipa = sys.argv[1]
 required = [
     "Payload/a-Shell-mini.app/a-Shell-mini",
     "Payload/a-Shell-mini.app/BariStore-source.tar.gz",
+    "Payload/a-Shell-mini.app/BariStore-install.sh",
     "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
     "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
     "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
