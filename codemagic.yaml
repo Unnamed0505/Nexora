@@ -212,10 +212,14 @@ workflows:
           git -C "$SOURCE_DIR" diff --stat
 
           EXPECTED="$(cat <<'EXPECTED_SOURCE_FILES'
+          LiveContainer.xcodeproj/project.pbxproj
+          LiveContainer/Info.plist
+          LiveContainer/LCBootstrap.m
+          LiveContainer/LivePlugInSupport/LivePlugInServer.h
+          LiveContainer/LivePlugInSupport/LivePlugInServer.m
+          LiveContainer/StrataProcessMemory.h
           LiveContainer/StrataProcessMemory.m
           LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift
-          LiveContainerSwiftUI/codesign/CodeSigner.h
-          LiveContainerSwiftUI/codesign/CodeSigner.m
           LiveContainerSwiftUI/Models/LCAppInfo.h
           LiveContainerSwiftUI/Models/LCAppInfo.m
           LiveContainerSwiftUI/Models/LCAppModel.swift
@@ -245,12 +249,14 @@ workflows:
           LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift
           LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           LiveContainerSwiftUI/Views/StrataPairingRecord.swift
+          LiveContainerSwiftUI/codesign/CodeSigner.h
+          LiveContainerSwiftUI/codesign/CodeSigner.m
           LiveProcess/LivePlugIn.m
-          LiveProcess/main.m
           LiveProcess/StrataGuestMemory.h
           LiveProcess/StrataGuestMemory.m
           LiveProcess/StrataJITGuestGate.h
           LiveProcess/StrataJITGuestGate.m
+          LiveProcess/main.m
           Resources/A-Shell-LICENSE.txt
           Resources/A-Shell-THIRD-PARTY-NOTICES.md
           Resources/BariStore-LICENSE.txt
