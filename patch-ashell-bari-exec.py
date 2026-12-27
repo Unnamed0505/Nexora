@@ -83,7 +83,7 @@ def disable_unused_mini_extensions() -> None:
 replace_once(
     scene,
     'private let appGroupID = (Bundle.main.infoDictionary?["AppGroupIdentifier"] as? String) ?? "group.AsheKube.a-Shell"\n',
-    '''private let appGroupID = (Bundle.main.infoDictionary?["AppGroupIdentifier"] as? String) ?? "group.AsheKube.a-Shell"
+    r'''private let appGroupID = (Bundle.main.infoDictionary?["AppGroupIdentifier"] as? String) ?? "group.AsheKube.a-Shell"
 
 // LiveContainer opens the hidden a-Shell mini guest through its own registered URL scheme.
 // The URL can request only BariStore commands; arbitrary shell text is never accepted.
@@ -487,6 +487,8 @@ if source.count("bariStoreCommand(for: url)") < 3 or source.count("bariStoreComm
     raise SystemExit("preflight: all a-Shell URL entry points must route through the allowlist")
 if "private func bariStoreWords" not in source or "private func bariStoreBase64URLPartIsValid" not in source:
     raise SystemExit("preflight: BariStore readable/compact URL parser is missing")
+if 'character == "\\\\"' not in source:
+    raise SystemExit("preflight: Swift command parser lost its escaped-backslash character literals")
 if "private func bariStoreValidatedCommand" not in source or "bariStoreValidatedCommand(words)" not in source:
     raise SystemExit("preflight: canonical links and Shortcuts do not share the safe command validator.")
 if 'items[0].name == "cmd"' not in source or "items.count == 1" not in source:
