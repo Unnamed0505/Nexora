@@ -84,6 +84,8 @@ sh -n "$ASHELL_DIR/Resources_mini/BariStore-install.sh"
 python3 "$ROOT/patch-ashell-ios27.py" "$ASHELL_DIR"
 python3 "$ROOT/patch-ashell-bari-exec.py" "$ASHELL_DIR"
 grep -q 'payload.utf8.count <= 131072' "$ASHELL_DIR/a-Shell/SceneDelegate.swift"
+grep -q 'sidestoreData.utf8.count <= 65536' "$ASHELL_DIR/a-Shell/SceneDelegate.swift"
+grep -q 'Data(base64Encoded: sidestoreData)' "$ASHELL_DIR/a-Shell/SceneDelegate.swift"
 
 python3 - "$ASHELL_DIR" <<'PY'
 from pathlib import Path

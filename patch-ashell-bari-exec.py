@@ -137,7 +137,18 @@ private func bariStoreValidatedCommand(_ words: [String]) -> String? {
             guard (words.count == 6 || words.count == 7),
                   words[3] == "certificate" || words[3] == "pairing",
                   words[4].range(of: #"^[0-9a-f]{16}$"#, options: .regularExpression) != nil,
-                  words[5].contains("data=") else { return nil }
+                  let dataMarker = words[5].range(of: "data=", options: .backwards) else {
+                return nil
+            }
+            let sidestoreData = String(words[5][dataMarker.upperBound...])
+            // BariStore links.py defines HANDED_MOST = 1 << 16 and validates
+            // this Base64 before it uses the SideStore certificate/pairing data.
+            guard !sidestoreData.isEmpty,
+                  sidestoreData.utf8.count <= 65536,
+                  let decodedSideStoreData = Data(base64Encoded: sidestoreData),
+                  !decodedSideStoreData.isEmpty else {
+                return nil
+            }
         } else {
             let expectedParts = [
                 "module": 2, "action": 1, "source": 1, "app": 1, "sourceapp": 2,
@@ -420,6 +431,8 @@ if "payload.utf8.count <= 131072" not in source:
     raise SystemExit("preflight: SideStore certificate/pairing callback limit is too small.")
 if "words.count == 6 || words.count == 7" not in source:
     raise SystemExit("preflight: SideStore callback with optional password is missing")
+if "sidestoreData.utf8.count <= 65536" not in source or "Data(base64Encoded: sidestoreData)" not in source:
+    raise SystemExit("preflight: SideStore Base64 and its 64 KiB handoff limit are not validated")
 if "Consume malformed ashellmini URLs as a no-op" not in source:
     raise SystemExit("preflight: malformed private URLs can still reach the shell handler")
 if any(marker not in environment.read_text() for marker in ("BARISTORE_TARBALL", "BARISTORE_INSTALLER", "BARISTORE_PATCH_SOURCE", "BARISTORE_PATCH_MEMORY")):
