@@ -159,6 +159,7 @@ jobs:
           echo "PASS: baseline patch chain modifies only its reviewed source files."
 
       # Source-chain preflight exercises the method-bounded BariStore guest registration block.
+      # Source-chain preflight checks the exact strict token parsing expression.
       - name: Validate remaining Strata, JIT, Settings and BariStore host patches
         run: |
           set -euo pipefail
