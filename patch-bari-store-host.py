@@ -184,16 +184,18 @@ replace_once(
 )
 replace_once(
     app_list,
-    '''                try fm.removeItem(at: payloadPath)
+    '''            guard let installOptionChosen = await installReplaceAlert.open() else {
+                // user cancelled
+                self.installprogressVisible = false
+                try fm.removeItem(at: payloadPath)
                 return
-            }
-            
-            if let appToReplace''',
-    '''                try fm.removeItem(at: payloadPath)
+            }''',
+    '''            guard let installOptionChosen = await installReplaceAlert.open() else {
+                // user cancelled
+                self.installprogressVisible = false
+                try fm.removeItem(at: payloadPath)
                 return nil
-            }
-            
-            if let appToReplace''',
+            }''',
     "return service installer cancellation without leaving a stale task"
 )
 replace_once(
