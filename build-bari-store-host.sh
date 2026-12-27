@@ -157,20 +157,35 @@ cd "$ASHELL_DIR"
 
 # Xcode 26+ ships Metal as an optional component. SwiftTerm contains a Metal
 # shader target, so install the component in the currently selected Xcode before
-# invoking the a-Shell build. A successful xcrun lookup alone is insufficient:
-# Xcode may return its stub launcher even when the Metal payload is absent.
+# invoking the a-Shell build.
+#
+# Important: on Xcode 27.2, plain "xcrun metal" can resolve to the XcodeDefault
+# stub even after the component has been downloaded. Resolve the real compiler
+# through the macOS SDK, which points into the installed MetalToolchain cryptex.
 echo "Selected Xcode:"
 xcodebuild -version
 echo "Selected developer directory:"
 xcode-select -p
-if xcrun metal --version >/dev/null 2>&1; then
+
+METAL_COMPILER=""
+if METAL_COMPILER="$(xcrun --sdk macosx --find metal 2>/dev/null)" \
+  && [ -x "$METAL_COMPILER" ] \
+  && "$METAL_COMPILER" --version >/dev/null 2>&1; then
   echo "Metal Toolchain is already installed and executable."
 else
-  echo "Metal Toolchain is missing; downloading and installing the Xcode component."
+  echo "Metal Toolchain is missing or not visible through the macOS SDK; downloading the Xcode component."
   xcodebuild -downloadComponent metalToolchain
+  METAL_COMPILER="$(xcrun --sdk macosx --find metal)"
 fi
-echo "Verifying the installed Metal compiler:"
-xcrun metal --version
+
+if [ ! -x "$METAL_COMPILER" ]; then
+  echo "ERROR: the macOS SDK did not resolve an executable Metal compiler: $METAL_COMPILER" >&2
+  exit 1
+fi
+
+echo "Verifying the installed Metal compiler resolved through macOS SDK:"
+echo "Metal compiler path: $METAL_COMPILER"
+"$METAL_COMPILER" --version
 
 echo "Building a-Shell mini for iOS device with its pinned Python and cryptography frameworks"
 ASHELL_BUILD_LOG="$WORK/a-shell-mini-xcodebuild.log"
