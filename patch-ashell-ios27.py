@@ -36,43 +36,55 @@ if "IPHONEOS_DEPLOYMENT_TARGET=15.0" in source:
 # declares 15.0 in project.pbxproj; preserve that setting instead of overriding
 # every dependent target from the xcodebuild command line.
 project_source = project_file.read_text()
-mini_target = re.search(
-    r'(?ms)^\t\t[A-F0-9]{24} /\* a-Shell-mini \*/ = \{\n(.*?)^\t\t\};',
-    project_source,
-)
-if not mini_target:
-    raise SystemExit("a-Shell Xcode 27 preflight: a-Shell-mini target was not found")
+target_marker = "/* a-Shell-mini */ = {"
+target_position = project_source.find(target_marker)
+if target_position < 0 or project_source.find(target_marker, target_position + 1) >= 0:
+    raise SystemExit("a-Shell Xcode 27 preflight: expected one a-Shell-mini target")
+
+target_start = project_source.rfind("\n", 0, target_position) + 1
+target_end = project_source.find("\n\t\t};", target_position)
+if target_end < 0:
+    raise SystemExit("a-Shell Xcode 27 preflight: a-Shell-mini target block is incomplete")
+mini_target = project_source[target_start:target_end]
 
 configuration_list_id = re.search(
     r"buildConfigurationList = ([A-F0-9]{24})",
-    mini_target.group(1),
+    mini_target,
 )
 if not configuration_list_id:
     raise SystemExit("a-Shell Xcode 27 preflight: a-Shell-mini configuration list is missing")
 
 list_id = configuration_list_id.group(1)
-configuration_list = re.search(
-    rf'(?ms)^\t\t{re.escape(list_id)} /\* Build configuration list for PBXNativeTarget "a-Shell-mini" \*/ = \{{\n(.*?)^\t\t\}};',
-    project_source,
+list_marker = (
+    f'{list_id} /* Build configuration list for PBXNativeTarget "a-Shell-mini" */ = {{'
 )
-if not configuration_list:
+list_position = project_source.find(list_marker)
+if list_position < 0:
     raise SystemExit("a-Shell Xcode 27 preflight: could not read a-Shell-mini configurations")
+list_end = project_source.find("\n\t\t};", list_position)
+if list_end < 0:
+    raise SystemExit("a-Shell Xcode 27 preflight: a-Shell-mini configuration list is incomplete")
+configuration_list = project_source[list_position:list_end]
 
 configuration_ids = re.findall(
     r"([A-F0-9]{24}) /\* (?:Debug|Release) \*/",
-    configuration_list.group(1),
+    configuration_list,
 )
-if not configuration_ids:
-    raise SystemExit("a-Shell Xcode 27 preflight: a-Shell-mini build configurations are missing")
+if len(configuration_ids) != 2:
+    raise SystemExit(
+        "a-Shell Xcode 27 preflight: expected Debug and Release a-Shell-mini configurations"
+    )
 
 for configuration_id in configuration_ids:
-    configuration = re.search(
-        rf'(?ms)^\t\t{re.escape(configuration_id)} /\* (?:Debug|Release) \*/ = \{{\n(.*?)^\t\t\}};',
-        project_source,
-    )
-    if not configuration or not re.search(
+    configuration_marker = f"{configuration_id} /* "
+    configuration_position = project_source.find(configuration_marker)
+    configuration_end = project_source.find("\n\t\t};", configuration_position)
+    if configuration_position < 0 or configuration_end < 0:
+        raise SystemExit("a-Shell Xcode 27 preflight: an a-Shell-mini build configuration is incomplete")
+    configuration = project_source[configuration_position:configuration_end]
+    if not re.search(
         r"(?m)^\t+IPHONEOS_DEPLOYMENT_TARGET = 15\.0;",
-        configuration.group(1),
+        configuration,
     ):
         raise SystemExit(
             "a-Shell Xcode 27 preflight: every a-Shell-mini configuration must "
