@@ -46,7 +46,9 @@ jobs:
           set -euo pipefail
           bash -n build-bari-store-host.sh
           grep -Fq 'xcodebuild -downloadComponent metalToolchain' build-bari-store-host.sh
-          grep -Fq 'xcrun --sdk macosx --find metal' build-bari-store-host.sh
+          grep -Fq '/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-*/Metal.xctoolchain/usr/bin/metal' build-bari-store-host.sh
+          grep -Fq 'find_real_metal_compiler' build-bari-store-host.sh
+          grep -Fq 'MetalToolchain was downloaded but its cryptex compiler was not found' build-bari-store-host.sh
           grep -Fq 'MINI_PYTHON_LIB="$MINI_APP/Library/lib/python3.13"' build-bari-store-host.sh
           grep -Fq 'CPython mini standard-library archive' build-bari-store-host.sh
           if grep -Fq '$MINI_APP/Resources_mini/Library/lib/python3.13' build-bari-store-host.sh; then
@@ -58,7 +60,7 @@ jobs:
             echo "FAIL: plain xcrun metal resolves to the XcodeDefault stub on Xcode 27.2." >&2
             exit 1
           fi
-          echo "PASS: BariStore host build resolves and verifies the real optional Metal compiler through the macOS SDK."
+          echo "PASS: BariStore host build locates the real optional Metal compiler in the mounted cryptex, not the XcodeDefault stub."
 
       - name: Compile every patch script
         run: |
