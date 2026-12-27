@@ -364,17 +364,16 @@ replace_once(
 replace_once(
     project,
     '''\t\t\t\t229D25C12579369A004A78AC /* bin */,
-\t\t\t\tA11B570E0000000000000002 /* BariStore-source.tar.gz */,
-\t\t\t\tA11B570E0000000000000004 /* BariStore-install.sh */,
 \t\t\t);
 \t\t\tname = Resources_mini;''',
     '''\t\t\t\t229D25C12579369A004A78AC /* bin */,
 \t\t\t\tA11B570E0000000000000002 /* BariStore-source.tar.gz */,
+\t\t\t\tA11B570E0000000000000004 /* BariStore-install.sh */,
 \t\t\t\tA11B570E0000000000000006 /* patch-bari-store-source.py */,
 \t\t\t\tA11B570E0000000000000008 /* patch-bari-store-memory.py */,
 \t\t\t);
 \t\t\tname = Resources_mini;''',
-    "add BariStore archive to the Resources_mini group"
+    "add all BariStore runtime resources to the Resources_mini group"
 )
 
 replace_once(
