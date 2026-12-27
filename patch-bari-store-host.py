@@ -198,7 +198,12 @@ replace_once(
             errorShow = true
             return nil
         }
-        
+
+        if !installAsBariStoreHost &&
+            (appToReplace?.uiDontSign ?? false || LCUtils.appGroupUserDefault.bool(forKey: "LCDontSignApp")) {
+            finalNewApp.dontSign = true
+        }
+
         // patch and sign it''',
     "return an invalid app bundle from optional installer"
 )
@@ -334,7 +339,7 @@ replace_once(
                 sharedModel.apps.append(newAppModel)
             }
             
-            if installAsBariStoreHost || appToReplace == nil {
+            if !installAsBariStoreHost && appToReplace == nil {
                 let existing = UserDefaults.lcShared().stringArray(forKey: "LCGuestURLSchemes") ?? []
                 let incoming = (finalNewApp.urlSchemes() as? [String]) ?? []
                 UserDefaults.lcShared().set(Array(Set(existing).union(incoming)), forKey: "LCGuestURLSchemes")
