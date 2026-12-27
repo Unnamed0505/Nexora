@@ -168,24 +168,18 @@ replace_once(
 )
 replace_once(
     app_list,
-    '''                    errorShow = true
+    '''                } catch {
+                    errorInfo = error.localizedDescription
+                    errorShow = true
                     self.installprogressVisible = false
                     return
-                }
-            }
-            
-        }
-        
-        if installAsBariStoreHost {''',
-    '''                    errorShow = true
+                }''',
+    '''                } catch {
+                    errorInfo = error.localizedDescription
+                    errorShow = true
                     self.installprogressVisible = false
                     return nil
-                }
-            }
-            
-        }
-        
-        if installAsBariStoreHost {''',
+                }''',
     "return hidden app authentication failure from service installer"
 )
 replace_once(
