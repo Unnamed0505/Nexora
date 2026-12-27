@@ -248,24 +248,48 @@ fi
 echo "a-Shell mini Xcode build completed successfully."
 
 MINI_APP="$ASHELL_DIR/.build/app/a-Shell-mini-device/Build/Products/Debug-iphoneos/a-Shell-mini.app"
-test -s "$MINI_APP/a-Shell-mini"
-test -s "$MINI_APP/BariStore-source.tar.gz"
-test -s "$MINI_APP/BariStore-install.sh"
-test -s "$MINI_APP/patch-bari-store-source.py"
-test -s "$MINI_APP/patch-bari-store-memory.py"
-test -s "$MINI_APP/patch-bari-liveprocess-memory.py"
-test -s "$MINI_APP/Frameworks/ios_system.framework/ios_system"
-test -s "$MINI_APP/Frameworks/Python.framework/Python"
-test -s "$MINI_APP/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend"
-test -s "$MINI_APP/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl"
-test -s "$MINI_APP/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding"
-test -s "$MINI_APP/Frameworks/pythonA.framework/pythonA"
-test -s "$MINI_APP/Frameworks/PythonA_cffi_backend.framework/PythonA_cffi_backend"
-test -s "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl"
-test -s "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding"
-test -s "$MINI_APP/Resources_mini/Library/lib/python3.13/python-mini.tar.gz"
-test -s "$MINI_APP/Resources_mini/Library/lib/python3.13/python-stdlib.tar.gz"
-tar -tzf "$MINI_APP/Resources_mini/Library/lib/python3.13/python-mini.tar.gz" | grep "cryptography/__init__.py" >/dev/null
+
+require_file() {
+  local label="$1"
+  local path="$2"
+  if [ -s "$path" ]; then
+    echo "[PASS] $label"
+  else
+    echo "[FAIL] $label — missing or empty: $path" >&2
+    echo "Available app-bundle entries near the expected path:" >&2
+    ls -la "$(dirname "$path")" 2>&1 | head -n 40 >&2 || true
+    exit 1
+  fi
+}
+
+require_file "a-Shell mini executable" "$MINI_APP/a-Shell-mini"
+require_file "BariStore source archive resource" "$MINI_APP/BariStore-source.tar.gz"
+require_file "BariStore installer resource" "$MINI_APP/BariStore-install.sh"
+require_file "BariStore source self-update patcher" "$MINI_APP/patch-bari-store-source.py"
+require_file "BariStore memory self-update patcher" "$MINI_APP/patch-bari-store-memory.py"
+require_file "BariStore LiveProcess self-update patcher" "$MINI_APP/patch-bari-liveprocess-memory.py"
+require_file "ios_system framework executable" "$MINI_APP/Frameworks/ios_system.framework/ios_system"
+require_file "CPython framework executable" "$MINI_APP/Frameworks/Python.framework/Python"
+require_file "CPython cffi backend executable" "$MINI_APP/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend"
+require_file "CPython cryptography OpenSSL binding" "$MINI_APP/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl"
+require_file "CPython cryptography padding binding" "$MINI_APP/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding"
+require_file "PythonA interpreter executable" "$MINI_APP/Frameworks/pythonA.framework/pythonA"
+require_file "PythonA cffi backend executable" "$MINI_APP/Frameworks/PythonA_cffi_backend.framework/PythonA_cffi_backend"
+require_file "PythonA cryptography OpenSSL binding" "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl"
+require_file "PythonA cryptography padding binding" "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding"
+
+# Resources_mini/Library is a folder resource in the a-Shell mini target.
+# Xcode copies that folder into the app bundle as Library/, not Resources_mini/Library/.
+MINI_PYTHON_LIB="$MINI_APP/Library/lib/python3.13"
+require_file "CPython mini standard-library archive" "$MINI_PYTHON_LIB/python-mini.tar.gz"
+require_file "CPython full standard-library archive" "$MINI_PYTHON_LIB/python-stdlib.tar.gz"
+
+if tar -tzf "$MINI_PYTHON_LIB/python-mini.tar.gz" | grep -F 'cryptography/__init__.py' >/dev/null; then
+  echo "[PASS] CPython mini archive contains cryptography"
+else
+  echo "[FAIL] CPython mini archive is missing cryptography/__init__.py" >&2
+  exit 1
+fi
 
 # The tarball lives in the guest bundle, so BariStore's existing installer can fetch it by file://.
 cp "$WORK/BariStore-source.tar.gz" "$MINI_APP/BariStore-source.tar.gz"
