@@ -37,7 +37,7 @@ if "IPHONEOS_DEPLOYMENT_TARGET=15.0" in source:
 # every dependent target from the xcodebuild command line.
 project_source = project_file.read_text()
 mini_target = re.search(
-    r'(?ms)^\\t\\t[A-F0-9]{24} /\\* a-Shell-mini \\*/ = \\{\\n(.*?)^\\t\\t\\};',
+    r'(?ms)^\t\t[A-F0-9]{24} /\* a-Shell-mini \*/ = \{\n(.*?)^\t\t\};',
     project_source,
 )
 if not mini_target:
@@ -52,14 +52,14 @@ if not configuration_list_id:
 
 list_id = configuration_list_id.group(1)
 configuration_list = re.search(
-    rf'(?ms)^\\t\\t{re.escape(list_id)} /\\* Build configuration list for PBXNativeTarget "a-Shell-mini" \\*/ = \\{{\\n(.*?)^\\t\\t\\}};',
+    rf'(?ms)^\t\t{re.escape(list_id)} /\* Build configuration list for PBXNativeTarget "a-Shell-mini" \*/ = \{{\n(.*?)^\t\t\}};',
     project_source,
 )
 if not configuration_list:
     raise SystemExit("a-Shell Xcode 27 preflight: could not read a-Shell-mini configurations")
 
 configuration_ids = re.findall(
-    r"([A-F0-9]{24}) /\\* (?:Debug|Release) \\*/",
+    r"([A-F0-9]{24}) /\* (?:Debug|Release) \*/",
     configuration_list.group(1),
 )
 if not configuration_ids:
@@ -67,11 +67,11 @@ if not configuration_ids:
 
 for configuration_id in configuration_ids:
     configuration = re.search(
-        rf'(?ms)^\\t\\t{re.escape(configuration_id)} /\\* (?:Debug|Release) \\*/ = \\{{\\n(.*?)^\\t\\t\\}};',
+        rf'(?ms)^\t\t{re.escape(configuration_id)} /\* (?:Debug|Release) \*/ = \{{\n(.*?)^\t\t\}};',
         project_source,
     )
     if not configuration or not re.search(
-        r"(?m)^\\t+IPHONEOS_DEPLOYMENT_TARGET = 15\\.0;",
+        r"(?m)^\t+IPHONEOS_DEPLOYMENT_TARGET = 15\.0;",
         configuration.group(1),
     ):
         raise SystemExit(
