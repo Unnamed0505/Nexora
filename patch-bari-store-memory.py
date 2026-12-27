@@ -108,6 +108,15 @@ memory_methods = r'''
             raise TaskError("Apple could not grant or verify Increased Memory Limit for %s: %s"
                             % (bundle_id, error)) from error
 
+    def try_request_lc_memory(self, bundle_id, name):
+        """An optional Apple capability failure must not stop IPA handoff."""
+        try:
+            self.request_lc_memory(bundle_id, name)
+            return ""
+        except TaskError as error:
+            log("livecontainer memory: %s; continuing the IPA handoff" % error)
+            return "Apple could not grant Increased Memory for this guest App ID; LiveContainer will still receive the IPA."
+
 '''
 replace_once(
     app,
@@ -126,11 +135,12 @@ replace_once(
             # LiveContainer gets the changed IPA from BariStore: the one its source has is not it.
             path = modules.for_elsewhere(self, plan, self.fetch(modules.release_of(plan, v)))
             target_id = bundle.peek(path).id
-            if increased_memory or self._has_lc_memory_grant(target_id):
-                self.request_lc_memory(target_id, app["name"])
+            module_memory = bool(plan.get("changes", {}).get("increased_memory"))
+            if increased_memory or module_memory or self._has_lc_memory_grant(target_id):
+                self.try_request_lc_memory(target_id, app["name"])
             return self.lc_send(path)
         if increased_memory or self._has_lc_memory_grant(app["bundle_id"]):
-            self.request_lc_memory(app["bundle_id"], app["name"])
+            self.try_request_lc_memory(app["bundle_id"], app["name"])
         source = next((s for s in store.sources() if s["url"] == v["source_url"]), None)''',
     "request and revalidate the capability for catalog handoffs",
 )
@@ -148,8 +158,9 @@ replace_once(
     '''        plan = modules.approved(self.modules, review, bundle.peek(path).id)
         prepared_path = modules.for_elsewhere(self, plan, path) if plan else path
         target_id = bundle.peek(prepared_path).id
-        if increased_memory or self._has_lc_memory_grant(target_id):
-            self.request_lc_memory(target_id, bundle.peek(prepared_path).name)
+        module_memory = bool(plan and plan.get("changes", {}).get("increased_memory"))
+        if increased_memory or module_memory or self._has_lc_memory_grant(target_id):
+            self.try_request_lc_memory(target_id, bundle.peek(prepared_path).name)
         return self.lc_send(prepared_path)''',
     "request and revalidate the capability for added IPA handoffs",
 )
@@ -188,8 +199,13 @@ replace_once(
 replace_once(
     modules_js,
     '''function reviewShared(app,then){
-  const o={processors:installSelection(cur())};
-  askWhere(app,()=>reviewModules(app,o,()=>then(o.processors.length?o:{})));
+  const page=cur();
+  const o={processors:installSelection(page),increased_memory:!!page.opts?.increased_memory};
+  askWhere(app,()=>reviewModules(app,o,()=>{
+    const memory=!!(o.increased_memory || o.approval?.changes?.increased_memory);
+    o.increased_memory=memory;
+    then(o.processors.length || memory ? o : {});
+  }));
 }''',
     '''function reviewShared(app,then){
   const page=cur();
