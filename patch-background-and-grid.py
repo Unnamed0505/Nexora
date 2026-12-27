@@ -74,8 +74,8 @@ static void StrataKeepAliveRestoreAudioSession(void) {
 }
 
 static void StrataKeepAliveStart(void) {
-    if (strataKeepAlivePlayer ||
-        ![lcSharedDefaults boolForKey:@"StrataKeepGuestAlive"]) return;
+    id keepAlivePreference = [lcSharedDefaults objectForKey:@"StrataKeepGuestAlive"];
+    if (strataKeepAlivePlayer || (keepAlivePreference && ![keepAlivePreference boolValue])) return;
 
     AVAudioSession *session = AVAudioSession.sharedInstance;
     strataSavedCategory = session.category;
