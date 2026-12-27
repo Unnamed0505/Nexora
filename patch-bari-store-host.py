@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Embed a hidden BariStore a-Shell mini guest and route its URL scheme through LiveContainer."""
 from pathlib import Path
+import plistlib
 import sys
 
 if len(sys.argv) != 2:
@@ -507,12 +508,24 @@ replace_once(
     "embed the hidden BariStore host IPA and attribution documents"
 )
 
+# Pairing uses local-network sockets from the LiveContainer host process. The hidden guest's
+# own NSLocalNetworkUsageDescription is not consulted by iOS when it runs inside LiveContainer.
+host_info = plistlib.loads(info_plist.read_bytes())
+host_info["NSLocalNetworkUsageDescription"] = (
+    "BariStore uses your local network to pair with this device and connect to its developer services."
+)
+bonjour = set(host_info.get("NSBonjourServices", []))
+bonjour.add("_remotepairing._tcp")
+host_info["NSBonjourServices"] = sorted(bonjour)
+info_plist.write_bytes(plistlib.dumps(host_info, fmt=plistlib.FMT_XML, sort_keys=False))
+print("Added the host Local Network permission description and Remote Pairing Bonjour service.")
+
 # Prevent a silent partial integration from being built.
 for path, markers in (
     (settings, ('Label("BariStore", systemImage: "bag")', "openBariStore()")),
     (tab, ('url.scheme?.lowercased() == "ashellmini"',)),
     (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'openBariStoreURL')),
-    (info_plist, ('<string>ashellmini</string>',)),
+    (info_plist, ('<string>ashellmini</string>', 'NSLocalNetworkUsageDescription', '_remotepairing._tcp')),
     (project, ('BariStoreHost.ipa', 'A-Shell-LICENSE.txt', 'BariStore-THIRD-PARTY-NOTICES.md')),
 ):
     content = path.read_text()
