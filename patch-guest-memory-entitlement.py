@@ -45,7 +45,7 @@ def patch() -> None:
 
     replace_once(
         app_info_m,
-        "    NSString *execPath = [NSString stringWithFormat:@"%@/%@", appPath, _infoPlist[@"CFBundleExecutable"]];\n",
+        '    NSString *execPath = [NSString stringWithFormat:@"%@/%@", appPath, _infoPlist[@"CFBundleExecutable"]];\n',
         """    NSString *execPath = [NSString stringWithFormat:@"%@/%@", appPath, _infoPlist[@"CFBundleExecutable"]];
 
     // Read the original signed guest IPA before patchExec changes its Mach-O.
