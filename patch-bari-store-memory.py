@@ -287,9 +287,9 @@ replace_once(
 )
 import json as json_module
 ru_data = json_module.loads(ru.read_text())
-ru_data["Enabled by default for supported apps. BariStore requests the App ID capability and remembers whether Apple granted it for future updates."] = (
-    "Для поддерживаемых приложений опция включена по умолчанию. BariStore запрашивает Increased Memory для App ID "
-    "и сохраняет подтверждение Apple для последующих обновлений."
+ru_data["Request and save Apple's Increased Memory capability for this app ID. LiveContainer still uses its own process memory limit."] = (
+    "Запросить и сохранить у Apple Increased Memory для App ID этого приложения. Это подтверждает возможность для App ID, "
+    "но не увеличивает лимит памяти процесса LiveContainer."
 )
 ru.write_text(json_module.dumps(ru_data, ensure_ascii=False, indent=2) + "\n")
 print("PASS: BariStore now requests, profile-verifies and persists the Apple memory capability for LiveContainer handoffs.")
