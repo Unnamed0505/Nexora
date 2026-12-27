@@ -18,6 +18,7 @@ git clone --no-checkout https://github.com/barismd/BariStore.git "$BARI_DIR"
 git -C "$BARI_DIR" checkout --detach "$BARI_SHA"
 python3 "$ROOT/patch-bari-store-source.py" "$BARI_DIR"
 python3 "$BARI_DIR/baristore/validate.py"
+node --check "$BARI_DIR/baristore/page/options.js"
 
 python3 - "$BARI_DIR" <<'PY'
 from pathlib import Path
@@ -98,7 +99,7 @@ import sys
 
 path = Path(sys.argv[1])
 data = plistlib.loads(path.read_bytes())
-data["CFBundleIdentifier"] = "com.kdt.livecontainer.baristorehost"
+data["CFBundleIdentifier"] = "com.barismd.baristorehost"
 # LiveContainer signs guests with its permitted shared groups, not a-Shell's standalone group.
 data["AppGroupIdentifier"] = "group.com.SideStore.SideStore"
 data["ShellWorkerCount"] = 0
@@ -124,7 +125,7 @@ test ! -d "$MINI_APP/PlugIns"
 codesign --force --deep --sign - --timestamp=none "$MINI_APP"
 codesign --verify --deep --strict --verbose=2 "$MINI_APP"
 /usr/libexec/PlistBuddy -c 'Print :ShellWorkerCount' "$MINI_APP/Info.plist" | grep -qx '0'
-/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$MINI_APP/Info.plist" | grep -qx 'com.kdt.livecontainer.baristorehost'
+/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$MINI_APP/Info.plist" | grep -qx 'com.barismd.baristorehost'
 
 cat > "$WORK/A-Shell-THIRD-PARTY-NOTICES.md" <<'EOF'
 # Embedded a-Shell mini notices
@@ -186,7 +187,7 @@ with zipfile.ZipFile(ipa) as outer:
     if missing:
         raise SystemExit("Nested host IPA is incomplete: " + ", ".join(missing))
     info = plistlib.loads(outer.read("Payload/a-Shell-mini.app/Info.plist"))
-    assert info["CFBundleIdentifier"] == "com.kdt.livecontainer.baristorehost"
+    assert info["CFBundleIdentifier"] == "com.barismd.baristorehost"
     assert info["ShellWorkerCount"] == 0
     assert "INIntentsSupported" not in info
     schemes = {s for row in info.get("CFBundleURLTypes", []) for s in row.get("CFBundleURLSchemes", [])}

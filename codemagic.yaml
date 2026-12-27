@@ -43,7 +43,7 @@ workflows:
       - name: Install build and SideStore packaging tools
         script: |
           set -euo pipefail
-          brew install xcbeautify ldid wget xcodegen uv
+          brew install xcbeautify ldid wget xcodegen uv node
           curl -L --fail --retry 3 \
             -o "$CM_BUILD_DIR/dylibify" \
             https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
