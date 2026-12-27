@@ -122,6 +122,7 @@ cp "$ROOT/patch-bari-store-source.py" "$ASHELL_DIR/Resources_mini/patch-bari-sto
 cp "$ROOT/patch-bari-store-memory.py" "$ASHELL_DIR/Resources_mini/patch-bari-store-memory.py"
 cp "$ROOT/patch-bari-liveprocess-memory.py" "$ASHELL_DIR/Resources_mini/patch-bari-liveprocess-memory.py"
 sh -n "$ASHELL_DIR/Resources_mini/BariStore-install.sh"
+python3 "$ROOT/patch-ashell-artifact-download.py" "$ASHELL_DIR"
 python3 "$ROOT/patch-ashell-ios27.py" "$ASHELL_DIR"
 python3 "$ROOT/patch-ashell-bari-exec.py" "$ASHELL_DIR"
 grep -q 'payload.utf8.count <= 131072' "$ASHELL_DIR/a-Shell/SceneDelegate.swift"
