@@ -130,6 +130,7 @@ workflows:
             "$CM_BUILD_DIR/patch-local-bridge.py" \
             "$CM_BUILD_DIR/patch-bari-store-host.py" \
             "$CM_BUILD_DIR/patch-bari-store-source.py" \
+            "$CM_BUILD_DIR/patch-bari-store-memory.py" \
             "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
             "$CM_BUILD_DIR/patch-ashell-ios27.py" \
             "$CM_BUILD_DIR/patch-memory-support.py" \
@@ -173,6 +174,8 @@ workflows:
           grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
           grep -q 'Label("BariStore", systemImage: "bag")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'private func openBariStoreURL' "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+          grep -q "livecontainer-memory-grants.json" "$CM_BUILD_DIR/baristore-source/baristore/app.py"
+          grep -q "Apple did not return a valid, current Increased Memory provisioning profile" "$CM_BUILD_DIR/baristore-source/baristore/app.py"
           grep -q 'NSLocalNetworkUsageDescription' "$SOURCE_DIR/LiveContainer/Info.plist"
           grep -q '_remotepairing._tcp' "$SOURCE_DIR/LiveContainer/Info.plist"
           grep -q 'BariStoreHost.ipa' "$SOURCE_DIR/LiveContainer.xcodeproj/project.pbxproj"

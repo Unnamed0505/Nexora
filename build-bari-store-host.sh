@@ -17,17 +17,29 @@ echo "Fetching BariStore at $BARI_SHA"
 git clone --no-checkout https://github.com/barismd/BariStore.git "$BARI_DIR"
 git -C "$BARI_DIR" checkout --detach "$BARI_SHA"
 python3 "$ROOT/patch-bari-store-source.py" "$BARI_DIR"
+python3 "$ROOT/patch-bari-store-memory.py" "$BARI_DIR"
 python3 "$BARI_DIR/baristore/validate.py"
 node --check "$BARI_DIR/baristore/page/options.js"
 node --check "$BARI_DIR/baristore/page/store.js"
+node --check "$BARI_DIR/baristore/page/modules.js"
 grep -q '"increased_memory": True' "$BARI_DIR/baristore/state.py"
+grep -q "livecontainer-memory-grants.json" "$BARI_DIR/baristore/app.py"
+grep -q "application-identifier.*expected_application_id" "$BARI_DIR/baristore/app.py"
 
 python3 - "$BARI_DIR" <<'PY'
 from pathlib import Path
 import subprocess
 import sys
 root = Path(sys.argv[1])
-expected = {"baristore/page/options.js", "baristore/page/store.js", "baristore/state.py"}
+expected = {
+    "baristore/page/options.js",
+    "baristore/page/store.js",
+    "baristore/state.py",
+    "baristore/page/modules.js",
+    "baristore/app.py",
+    "baristore/web.py",
+    "baristore/lang/ru.json",
+}
 status = subprocess.check_output(
     ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
     text=True
