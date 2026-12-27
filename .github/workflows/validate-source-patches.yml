@@ -168,6 +168,6 @@ jobs:
           git -C ashell diff --check
           grep -q 'BARISTORE_PATCH_LIVEPROCESS' ashell/Util/CommandEnvironment.swift
           grep -q 'patch-bari-liveprocess-memory.py in Resources' ashell/a-Shell.xcodeproj/project.pbxproj
-          grep -q 'patch-bari-liveprocess-memory.py in Resources_mini' ashell/a-Shell.xcodeproj/project.pbxproj
+          grep -q 'Resources_mini/patch-bari-liveprocess-memory.py' ashell/a-Shell.xcodeproj/project.pbxproj
           echo "PASS: a-Shell mini carries the LiveProcess memory patcher and exports its path to BariStore's self-updater."
 
