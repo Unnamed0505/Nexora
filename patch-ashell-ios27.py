@@ -75,7 +75,7 @@ for configuration_id in configuration_ids:
 
 worker_source = worker_config.read_text()
 if not re.search(
-    r"(?m)^IPHONEOS_DEPLOYMENT_TARGET\\s*=\\s*26\\.0\\s*$",
+    r"(?m)^IPHONEOS_DEPLOYMENT_TARGET\s*=\s*26\.0\s*$",
     worker_source,
 ):
     raise SystemExit(
