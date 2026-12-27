@@ -5,6 +5,7 @@ on:
     branches:
       - grid-app-list
       - strata-deck-adaptation
+      - strata-unified-integration
     paths:
       - patch-app-grid.py
       - patch-home-screen.py
@@ -12,6 +13,10 @@ on:
       - patch-switcher-polish.py
       - patch-strata-deck.py
       - patch-memory-donor.py
+      - patch-guest-memory-entitlement.py
+      - patch-bari-store-source.py
+      - patch-bari-store-memory.py
+      - patch-bari-liveprocess-memory.py
       - .github/workflows/validate-source-patches.yml
   workflow_dispatch:
 
@@ -41,7 +46,11 @@ jobs:
             patch-multitask-switcher.py \
             patch-switcher-polish.py \
             patch-strata-deck.py \
-            patch-memory-donor.py
+            patch-memory-donor.py \
+            patch-guest-memory-entitlement.py \
+            patch-bari-store-source.py \
+            patch-bari-store-memory.py \
+            patch-bari-liveprocess-memory.py
 
       - name: Fetch the exact upstream source revision
         run: |
@@ -59,6 +68,7 @@ jobs:
           python3 patch-switcher-polish.py source
           python3 patch-strata-deck.py source
           python3 patch-memory-donor.py source
+          python3 patch-guest-memory-entitlement.py source
           git -C source diff --check
 
       - name: Verify the exact source edit boundary
@@ -79,7 +89,13 @@ jobs:
             'LiveProcess/LivePlugIn.m' \
             'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
             'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
-            'LiveContainer/LCBootstrap.m' | sort)"
+            'LiveContainer/LCBootstrap.m' \
+            'LiveContainerSwiftUI/Models/LCAppInfo.h' \
+            'LiveContainerSwiftUI/Models/LCAppInfo.m' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.h' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.m' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.h' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.m' | sort)"
           ACTUAL="$(git -C source status --porcelain | sed 's/^...//' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Unexpected changed files; refusing validation:"
@@ -88,3 +104,46 @@ jobs:
           fi
           echo "PASS: all patches applied and only approved source files changed."
           # Revalidate the render-server switcher preview and animation patch.
+
+      - name: Set up Node for BariStore frontend syntax checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate BariStore memory provisioning patches
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/barismd/BariStore.git baristore
+          git -C baristore checkout --detach 435d1963d97401891d337fa59de9188ab06c837b
+          python3 patch-bari-store-source.py baristore
+          python3 patch-bari-store-memory.py baristore
+          python3 patch-bari-liveprocess-memory.py baristore
+          python3 baristore/baristore/validate.py
+          python3 -m py_compile baristore/baristore/app.py baristore/baristore/install.py baristore/baristore/update.py
+          node --check baristore/baristore/page/options.js
+          node --check baristore/baristore/page/store.js
+          node --check baristore/baristore/page/modules.js
+          node --check baristore/baristore/page/mine.js
+          grep -q 'LIVEPROCESS_SUFFIX = "LiveProcess.appex"' baristore/baristore/install.py
+          grep -q 'liveprocess_memory =' baristore/baristore/install.py
+          grep -q 'memory_ids.update(app_id for path, app_id in e.ids.items() if path.endswith(LIVEPROCESS_SUFFIX))' baristore/baristore/install.py
+          git -C baristore diff --check
+          EXPECTED="$(printf '%s\n' \
+            'baristore/app.py' \
+            'baristore/install.py' \
+            'baristore/lang/ru.json' \
+            'baristore/page/mine.js' \
+            'baristore/page/modules.js' \
+            'baristore/page/options.js' \
+            'baristore/page/store.js' \
+            'baristore/state.py' \
+            'baristore/update.py' \
+            'baristore/web.py' | sort)"
+          ACTUAL="$(git -C baristore status --porcelain --untracked-files=all | sed 's/^...//' | sort)"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "Unexpected BariStore modifications:"
+            printf '%s\n' "$ACTUAL"
+            exit 1
+          fi
+          echo "PASS: BariStore requests and verifies distinct LiveProcess Increased Memory profiles and reapplies all patches after updates."
+
