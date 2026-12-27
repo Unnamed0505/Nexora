@@ -114,10 +114,13 @@ workflows:
             "$CM_BUILD_DIR/patch-multitask-switcher.py" \
             "$CM_BUILD_DIR/patch-switcher-polish.py" \
             "$CM_BUILD_DIR/patch-strata-deck.py" \
+            "$CM_BUILD_DIR/patch-switcher-ios27.py" \
             "$CM_BUILD_DIR/patch-memory-donor.py" \
             "$CM_BUILD_DIR/patch-interface-enhancements.py" \
             "$CM_BUILD_DIR/patch-home-display-performance.py" \
             "$CM_BUILD_DIR/patch-builtin-jit.py" \
+            "$CM_BUILD_DIR/patch-jit-launch-mode.py" \
+            "$CM_BUILD_DIR/patch-local-bridge.py" \
             "$CM_BUILD_DIR/patch-memory-support.py" \
             "$CM_BUILD_DIR/patch-settings-typecheck.py" \
             "$CM_BUILD_DIR/patch-final-home-fixes.py" \
@@ -137,15 +140,21 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-multitask-switcher.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-switcher-polish.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-strata-deck.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-switcher-ios27.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-memory-donor.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-interface-enhancements.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-home-display-performance.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-builtin-jit.py" "$SOURCE_DIR" "$CM_BUILD_DIR/strata-source" "$CM_BUILD_DIR/stikjit-source"
           python3 "$CM_BUILD_DIR/patch-memory-support.py" "$SOURCE_DIR" "$CM_BUILD_DIR/strata-source"
           python3 "$CM_BUILD_DIR/patch-settings-typecheck.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-jit-launch-mode.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-local-bridge.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
 
+          grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "StrataJITLaunchMode" "$SOURCE_DIR/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift"
+          grep -q 'Section("Local Bridge")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
           git -C "$SOURCE_DIR" diff --check
           git -C "$SOURCE_DIR" diff --stat
 
