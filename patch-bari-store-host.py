@@ -393,7 +393,7 @@ replace_once(
         let absolute = url.absoluteString
         guard absolute.lowercased().hasPrefix(prefix),
               let payload = String(absolute.dropFirst(prefix.count)).removingPercentEncoding,
-              payload.utf8.count <= 8192,
+              payload.utf8.count <= 131072,
               !payload.unicodeScalars.contains(where: { $0.value == 0 || $0.value == 10 || $0.value == 13 }) else {
             return nil
         }
@@ -575,7 +575,7 @@ print("Added the host Local Network permission description and Remote Pairing Bo
 for path, markers in (
     (settings, ('Label("BariStore", systemImage: "bag")', "openBariStore()")),
     (tab, ('url.scheme?.lowercased() == "ashellmini"',)),
-    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'payload.hasPrefix("baristore openjit ")', 'baristore refresh', 'components.host?.lowercased() == "exec"', 'firstToken.split(separator: ".")', 'openBariStoreURL')),
+    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'payload.hasPrefix("baristore openjit ")', 'baristore refresh', 'payload.utf8.count <= 131072', 'components.host?.lowercased() == "exec"', 'firstToken.split(separator: ".")', 'openBariStoreURL')),
     (info_plist, ('<string>ashellmini</string>', 'NSLocalNetworkUsageDescription', '_remotepairing._tcp')),
     (project, ('BariStoreHost.ipa', 'A-Shell-LICENSE.txt', 'BariStore-THIRD-PARTY-NOTICES.md')),
 ):

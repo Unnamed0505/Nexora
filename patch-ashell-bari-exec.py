@@ -202,7 +202,7 @@ private func bariStoreCommand(for url: URL) -> String? {
     }
 
     guard let payload = encodedPayload.removingPercentEncoding,
-          payload.utf8.count <= 65536,
+          payload.utf8.count <= 131072,
           !payload.unicodeScalars.contains(where: {
               $0.value == 0 || $0.value == 10 || $0.value == 13
           }),
@@ -416,6 +416,8 @@ if "private func bariStoreValidatedCommand" not in source or "bariStoreValidated
     raise SystemExit("preflight: canonical links and Shortcuts do not share the safe command validator.")
 if 'items[0].name == "cmd"' not in source or "items.count == 1" not in source:
     raise SystemExit("preflight: Shortcuts must contain exactly one Base64 command parameter.")
+if "payload.utf8.count <= 131072" not in source:
+    raise SystemExit("preflight: SideStore certificate/pairing callback limit is too small.")
 if "words.count == 6 || words.count == 7" not in source:
     raise SystemExit("preflight: SideStore callback with optional password is missing")
 if "Consume malformed ashellmini URLs as a no-op" not in source:
