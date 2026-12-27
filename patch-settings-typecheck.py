@@ -878,5 +878,10 @@ for modifier in (
     if final_source.count(f".modifier({modifier}(") != 1:
         raise SystemExit(f"Settings preflight: expected exactly one application of {modifier}.")
 
+# Keep exactly one terminal newline; appended helper declarations must not leave
+# a blank line at EOF (git diff --check treats it as an error).
+final_text = settings.read_text()
+settings.write_text(final_text.rstrip("\\n") + "\\n")
+
 print("PASS: Settings Form is decomposed into independent sections; helper views and certificate callback signatures are consistent.")
 
