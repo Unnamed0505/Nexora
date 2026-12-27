@@ -50,6 +50,12 @@ workflows:
           chmod +x "$CM_BUILD_DIR/dylibify"
           sudo mv "$CM_BUILD_DIR/dylibify" /usr/local/bin/dylibify
 
+      - name: Build pinned BariStore a-Shell mini host IPA
+        script: |
+          set -euo pipefail
+          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
+          bash "$CM_BUILD_DIR/build-bari-store-host.sh"
+
       - name: Build SideStore with Increased Memory Limit provisioning fix
         script: |
           set -euo pipefail
@@ -105,12 +111,6 @@ workflows:
             -output "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework"
           test -s "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework/StikJIT"
 
-      - name: Build pinned BariStore a-Shell mini guest
-        script: |
-          set -euo pipefail
-          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
-          bash "$CM_BUILD_DIR/build-bari-store-host.sh"
-
       - name: Validate patch scripts
         script: |
           set -euo pipefail
@@ -128,13 +128,14 @@ workflows:
             "$CM_BUILD_DIR/patch-builtin-jit.py" \
             "$CM_BUILD_DIR/patch-jit-launch-mode.py" \
             "$CM_BUILD_DIR/patch-local-bridge.py" \
+            "$CM_BUILD_DIR/patch-bari-store-host.py" \
+            "$CM_BUILD_DIR/patch-bari-store-source.py" \
+            "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
+            "$CM_BUILD_DIR/patch-ashell-ios27.py" \
             "$CM_BUILD_DIR/patch-memory-support.py" \
             "$CM_BUILD_DIR/patch-settings-typecheck.py" \
             "$CM_BUILD_DIR/patch-final-home-fixes.py" \
             "$CM_BUILD_DIR/patch-background-and-grid.py" \
-            "$CM_BUILD_DIR/patch-bari-store-host.py" \
-            "$CM_BUILD_DIR/patch-bari-store-source.py" \
-            "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -172,9 +173,14 @@ workflows:
           grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
           grep -q 'Label("BariStore", systemImage: "bag")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'private func openBariStoreURL' "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
-          grep -q 'ashellmini' "$SOURCE_DIR/LiveContainer/Info.plist"
+          grep -q 'NSLocalNetworkUsageDescription' "$SOURCE_DIR/LiveContainer/Info.plist"
+          grep -q '_remotepairing._tcp' "$SOURCE_DIR/LiveContainer/Info.plist"
           grep -q 'BariStoreHost.ipa' "$SOURCE_DIR/LiveContainer.xcodeproj/project.pbxproj"
           test -s "$SOURCE_DIR/Resources/BariStoreHost.ipa"
+          test -s "$SOURCE_DIR/Resources/BariStore-LICENSE.txt"
+          test -s "$SOURCE_DIR/Resources/A-Shell-LICENSE.txt"
+          test -s "$SOURCE_DIR/Resources/BariStore-THIRD-PARTY-NOTICES.md"
+          test -s "$SOURCE_DIR/Resources/A-Shell-THIRD-PARTY-NOTICES.md"
           git -C "$SOURCE_DIR" diff --check
           git -C "$SOURCE_DIR" diff --stat
 
@@ -322,15 +328,17 @@ workflows:
           with zipfile.ZipFile(ipa) as archive:
               bad = archive.testzip()
               if bad:
-                  raise SystemExit(f"IPA CRC failure: {bad}")
+                  raise SystemExit("IPA CRC failure: " + bad)
               names = set(archive.namelist())
               missing = [item for item in required if item not in names]
               if missing:
-                  raise SystemExit("Missing IPA components:\\n" + "\\n".join(missing))
+                  raise SystemExit("Missing IPA components: " + ", ".join(missing))
 
               app_info = plistlib.loads(archive.read("Payload/LiveContainer.app/Info.plist"))
-              assert app_info.get("LSSupportsGameMode") is True, "LiveContainer.app is missing LSSupportsGameMode"
-              assert app_info.get("GCSupportsGameMode") is True, "LiveContainer.app is missing GCSupportsGameMode"
+              assert app_info.get("LSSupportsGameMode") is True
+              assert app_info.get("GCSupportsGameMode") is True
+              assert app_info.get("NSLocalNetworkUsageDescription")
+              assert "_remotepairing._tcp" in app_info.get("NSBonjourServices", [])
               helper_path = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/Info.plist"
               helper_info = plistlib.loads(archive.read(helper_path))
               assert helper_info["CFBundleIdentifier"].endswith(".JITHelper")
@@ -340,7 +348,7 @@ workflows:
               with zipfile.ZipFile(io.BytesIO(host_data)) as host:
                   host_bad = host.testzip()
                   if host_bad:
-                      raise SystemExit(f"BariStore host IPA CRC failure: {host_bad}")
+                      raise SystemExit("BariStore host IPA CRC failure: " + host_bad)
                   host_names = set(host.namelist())
                   host_required = [
                       "Payload/a-Shell-mini.app/a-Shell-mini",
@@ -358,7 +366,7 @@ workflows:
                   assert mini_info["CFBundleIdentifier"] == "com.kdt.livecontainer.baristorehost"
                   assert mini_info["ShellWorkerCount"] == 0
                   assert "INIntentsSupported" not in mini_info
-                  schemes = {s for row in mini_info.get("CFBundleURLTypes", []) for s in row.get("CFBundleURLSchemes", [])}
+                  schemes = {scheme for row in mini_info.get("CFBundleURLTypes", []) for scheme in row.get("CFBundleURLSchemes", [])}
                   assert "ashellmini" in schemes
                   assert not any(name.startswith("Payload/a-Shell-mini.app/PlugIns/") for name in host_names)
                   source_tar = host.read("Payload/a-Shell-mini.app/BariStore-source.tar.gz")
@@ -366,11 +374,12 @@ workflows:
                       members = set(source.getnames())
                       assert any(name.endswith("/baristore/validate.py") for name in members)
                       assert any(name.endswith("/baristore/crypto.py") for name in members)
+
           for entitlement_path in (sys.argv[2], sys.argv[3]):
               with open(entitlement_path, "rb") as stream:
                   entitlements = plistlib.load(stream)
-              assert entitlements.get("com.apple.developer.kernel.increased-memory-limit") is True, f"{entitlement_path} lacks Increased Memory Limit"
-          print("PASS: IPA Game Mode, host/LiveProcess memory requests, SideStore MemoryFix, StikJIT, hidden BariStore guest, Python and cryptography frameworks verified.")
+              assert entitlements.get("com.apple.developer.kernel.increased-memory-limit") is True, entitlement_path
+          print("PASS: Game Mode, host/LiveProcess memory requests, SideStore MemoryFix, StikJIT and hidden BariStore Python/cryptography guest verified.")
           PY
 
       - name: Deliver IPA to Telegram
@@ -400,4 +409,6 @@ workflows:
     artifacts:
       - output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa
       - output/sidestore-memoryfix/SideStore-MemoryFix.ipa
+      - output/baristore-host/BariStoreHost.ipa
+      - output/baristore-host/BariStore-source.tar.gz
       - output/build-xcodebuild.log
