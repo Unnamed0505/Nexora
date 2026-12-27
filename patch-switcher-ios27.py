@@ -66,7 +66,7 @@ replace_once(
 
 replace_once(
     ".scaleEffect(isPresented ? 1 : 0.94)\n                        .opacity(isPresented ? 1 : 0)",
-    ".scaleEffect(isPresented ? 1 : 0.92)\n                        .opacity(isPresented ? 1 : 0)\n                        .rotation3DEffect(.degrees(metrics.rotationY), axis: (x: 0, y: 1, z: 0), perspective: 0.72)",
+    ".scaleEffect(metrics.entryScale)\n                        .opacity(index == initialDeckPage ? 1 : (isPresented ? 1 : 0))\n                        .rotation3DEffect(.degrees(metrics.rotationY), axis: (x: 0, y: 1, z: 0), perspective: 0.72)",
     "animate card depth and perspective during switcher entry"
 )
 
@@ -103,7 +103,7 @@ replace_once(
         bounds: CGSize
     ) -> (width: CGFloat, height: CGFloat, offsetX: CGFloat,
           headerOpacity: CGFloat, shadeOpacity: CGFloat,
-          verticalOffset: CGFloat, rotationY: CGFloat) {""",
+          verticalOffset: CGFloat, rotationY: CGFloat, entryScale: CGFloat) {""",
     "expose per-card depth and vertical entrance geometry"
 )
 
@@ -119,7 +119,7 @@ replace_once(
 replace_once(
     """        ) * bounds.width
         let side: CGFloat = distance < 0 ? -1 : (distance > 0 ? 1 : 0)
-        let sideOffset = side * inset""",
+        let sideOffset = side * inset * progress""",
     """        ) * bounds.width * progress
         let side: CGFloat = distance < 0 ? -1 : (distance > 0 ? 1 : 0)
         let sideOffset = side * inset""",
@@ -137,8 +137,11 @@ replace_once(
             headerOpacity: max(0, 1 - magnitude),
             shadeOpacity: min(0.28, magnitude * 0.24)
         )""",
-    """        let scaleX = 1 - depth * 0.008 * progress - (1 - progress) * 0.035
-        let scaleY = 1 - depth * 0.016 * progress - (1 - progress) * 0.030
+    """        let scaleX = 1 - depth * 0.008 * progress
+        let scaleY = 1 - depth * 0.016 * progress
+        let entryScale = index == activePage
+            ? 1 + (1 - progress) * 0.46
+            : 0.88 + progress * 0.12
 
         return (
             width: baseWidth * scaleX,
@@ -147,7 +150,8 @@ replace_once(
             headerOpacity: max(0, 1 - magnitude),
             shadeOpacity: min(0.28, magnitude * 0.24),
             verticalOffset: depth * (1 - progress) * 6,
-            rotationY: -side * (1 - progress) * 4.5
+            rotationY: -side * (1 - progress) * 4.5,
+            entryScale: entryScale
         )""",
     "interpolate scale, vertical depth and perspective across the entrance"
 )
@@ -200,6 +204,10 @@ if "SwitcherMotion.entrance.delay(cardDelay)" not in source:
     raise SystemExit("Switcher preflight: per-card entrance timing is missing.")
 if "initialVelocity: normalizedVelocity" not in source:
     raise SystemExit("Switcher preflight: horizontal release velocity is not forwarded.")
+if "entryScale: entryScale" not in source or "metrics.entryScale" not in source:
+    raise SystemExit("Switcher preflight: full-screen-to-card entrance scale is missing.")
+if '.opacity(index == initialDeckPage ? 1 : (isPresented ? 1 : 0))' not in source:
+    raise SystemExit("Switcher preflight: focused app must remain visible during zoom-out.")
 
 dock.write_text(source)
 print("Installed iOS-style, velocity-aware Strata deck motion.")

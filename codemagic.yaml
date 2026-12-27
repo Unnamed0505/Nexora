@@ -153,6 +153,8 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
 
           grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "entryScale: entryScale" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q 'opacity(index == initialDeckPage ? 1 : (isPresented ? 1 : 0))' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "StrataJITLaunchMode" "$SOURCE_DIR/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift"
           grep -q 'Label("Local Bridge", systemImage: "network")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
