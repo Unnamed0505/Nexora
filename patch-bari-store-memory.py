@@ -113,7 +113,7 @@ memory_methods = r'''
         try:
             self.request_lc_memory(bundle_id, name)
             return ""
-        except TaskError as error:
+        except Exception as error:
             log("livecontainer memory: %s; continuing the IPA handoff" % error)
             return "Apple could not grant Increased Memory for this guest App ID; LiveContainer will still receive the IPA."
 
