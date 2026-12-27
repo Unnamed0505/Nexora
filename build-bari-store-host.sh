@@ -47,6 +47,8 @@ echo "Fetching a-Shell mini at $ASHELL_SHA"
 git clone --no-checkout https://github.com/holzschu/a-shell.git "$ASHELL_DIR"
 git -C "$ASHELL_DIR" checkout --detach "$ASHELL_SHA"
 git -C "$ASHELL_DIR" submodule update --init --recursive -- SwiftTerm
+mkdir -p "$ASHELL_DIR/Resources_mini"
+cp "$WORK/BariStore-source.tar.gz" "$ASHELL_DIR/Resources_mini/BariStore-source.tar.gz"
 python3 "$ROOT/patch-ashell-bari-exec.py" "$ASHELL_DIR"
 
 python3 - "$ASHELL_DIR" <<'PY'
@@ -54,7 +56,12 @@ from pathlib import Path
 import subprocess
 import sys
 root = Path(sys.argv[1])
-expected = {"a-Shell/SceneDelegate.swift", "Util/CommandEnvironment.swift"}
+expected = {
+    "a-Shell/SceneDelegate.swift",
+    "Util/CommandEnvironment.swift",
+    "a-Shell.xcodeproj/project.pbxproj",
+    "Resources_mini/BariStore-source.tar.gz",
+}
 status = subprocess.check_output(
     ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
     text=True
