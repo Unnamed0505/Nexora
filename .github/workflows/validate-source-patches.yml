@@ -6,6 +6,7 @@ on:
       - grid-app-list
       - strata-deck-adaptation
       - strata-unified-integration
+      - strata-home-amoled-grid-speed
     paths:
       - patch-app-grid.py
       - patch-home-screen.py
