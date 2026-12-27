@@ -99,89 +99,118 @@ private func bariStoreBase64URLPartIsValid(_ value: String) -> Bool {
     return true
 }
 
-private func bariStoreCommand(for url: URL) -> String? {
-    guard url.scheme?.lowercased() == "ashellmini" else { return nil }
-    // Consume malformed ashellmini URLs as a no-op; never fall through to a-Shell's general command parser.
-    guard url.user == nil, url.password == nil, url.port == nil, url.fragment == nil else { return "" }
-
-    let prefix = "ashellmini:"
-    let absolute = url.absoluteString
-    guard absolute.lowercased().hasPrefix(prefix) else { return "" }
-    var encodedPayload = String(absolute.dropFirst(prefix.count))
-    if encodedPayload.hasPrefix("//") {
-        encodedPayload.removeFirst(2)
-    }
-    guard let payload = encodedPayload.removingPercentEncoding,
-          payload.utf8.count <= 65536,
-          !payload.unicodeScalars.contains(where: { $0.value == 0 || $0.value == 10 || $0.value == 13 }),
-          let words = bariStoreWords(payload) else {
-        return ""
-    }
+private func bariStoreValidatedCommand(_ words: [String]) -> String? {
+    guard !words.isEmpty, words.count <= 20, words[0] == "baristore" else { return nil }
 
     let doubleQuote = String(UnicodeScalar(34)!)
     let bootstrap = "if [ -x " + doubleQuote + "$HOME/Documents/bin/baristore" + doubleQuote +
         " ]; then baristore; else sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore; fi"
 
-    if words == ["baristore"] { return bootstrap }
-    if words == ["install"] || words == ["baristore", "install"] {
+    if words.count == 1 { return bootstrap }
+    if words == ["baristore", "install"] {
         return "sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore"
     }
 
-    // Compatibility for the earlier private URL bridge format.
-    if encodedPayload.hasPrefix("exec?") {
-        let components = URLComponents(string: "ashellmini://" + encodedPayload)
-        guard let encoded = components?.queryItems?.first(where: { $0.name == "cmd" })?.value,
+    let verb = words[1]
+    switch verb {
+    case "module":
+        guard words.count == 3 || words.count == 4 else { return nil }
+    case "action":
+        guard words.count == 3 else { return nil }
+    case "refresh":
+        guard words.count >= 2, words.count <= 6 else { return nil }
+    case "expiry":
+        guard words.count == 2 || (words.count == 3 && words[2] == "--json") else { return nil }
+    case "update", "log", "--version", "-V":
+        guard words.count == 2 else { return nil }
+    case "openjit":
+        guard words.count == 3 || words.count == 4 || words.count == 5 else { return nil }
+        if words.count > 2 && words[2] == "lc" {
+            guard words.count == 4 || words.count == 5 else { return nil }
+        } else {
+            guard words.count == 3 || words.count == 4 else { return nil }
+        }
+    case "open":
+        guard words.count >= 3 else { return nil }
+        let kind = words[2]
+        if kind == "sidestore" {
+            guard (words.count == 6 || words.count == 7),
+                  words[3] == "certificate" || words[3] == "pairing",
+                  words[4].range(of: #"^[0-9a-f]{16}$"#, options: .regularExpression) != nil,
+                  words[5].contains("data=") else { return nil }
+        } else {
+            let expectedParts = [
+                "module": 2, "action": 1, "source": 1, "app": 1, "sourceapp": 2,
+                "ipa": 1, "certificate": 2, "jit": 1, "lcjit": 1
+            ]
+            let kindParts = kind.split(separator: ".", omittingEmptySubsequences: false)
+            guard let kindName = kindParts.first,
+                  let count = expectedParts[String(kindName)] else { return nil }
+            if kindParts.count > 1 {
+                guard words.count == 3, kindParts.count == count + 1,
+                      kindParts.dropFirst().allSatisfy({
+                          bariStoreBase64URLPartIsValid(String($0))
+                      }) else { return nil }
+            } else {
+                guard words.count == 3 + count else { return nil }
+            }
+        }
+    default:
+        return nil
+    }
+
+    // Shell-quote every reconstructed token. This keeps URL punctuation and
+    // JSON payloads inside one argument when ios_system parses the command.
+    return words.map(bariStoreShellQuote).joined(separator: " ")
+}
+
+private func bariStoreCommand(for url: URL) -> String? {
+    guard url.scheme?.lowercased() == "ashellmini" else { return nil }
+    // Consume malformed private URLs as a no-op; never fall through to a-Shell's
+    // generic URL-to-shell command handler.
+    guard url.user == nil, url.password == nil, url.port == nil,
+          url.fragment == nil else { return "" }
+
+    let prefix = "ashellmini:"
+    let absolute = url.absoluteString
+    guard absolute.lowercased().hasPrefix(prefix) else { return "" }
+    var encodedPayload = String(absolute.dropFirst(prefix.count))
+    if encodedPayload.hasPrefix("//") { encodedPayload.removeFirst(2) }
+
+    // Shortcuts emitted by BariStore use URL-safe Base64 in one cmd query item.
+    if encodedPayload.lowercased().hasPrefix("exec?") {
+        guard let components = URLComponents(string: absolute),
+              components.host?.lowercased() == "exec",
+              components.path.isEmpty,
+              components.fragment == nil,
+              let items = components.queryItems,
+              items.count == 1,
+              items[0].name == "cmd",
+              let encoded = items[0].value,
+              encoded.utf8.count <= 8192,
               let data = Data(base64Encoded: encoded),
               let command = String(data: data, encoding: .utf8),
-              command.utf8.count <= 512,
-              command.range(of: #"^baristore(?: [A-Za-z0-9._:/+-]+){0,16}$"#,
-                            options: .regularExpression) != nil else {
+              command.utf8.count <= 4096,
+              !command.unicodeScalars.contains(where: {
+                  $0.value == 0 || $0.value == 10 || $0.value == 13
+              }),
+              let words = bariStoreWords(command),
+              let safe = bariStoreValidatedCommand(words) else {
             return ""
         }
-        return command
+        return safe
     }
 
-    // BariStore Home Screen shortcuts use the direct module/action form.
-    if words.count >= 2, words[0] == "baristore",
-       words[1] == "module" || words[1] == "action" {
-        if words[1] == "module" {
-            guard words.count == 3 || words.count == 4 else { return "" }
-        } else {
-            guard words.count == 3 else { return "" }
-        }
-        return words.map(bariStoreShellQuote).joined(separator: " ")
+    guard let payload = encodedPayload.removingPercentEncoding,
+          payload.utf8.count <= 65536,
+          !payload.unicodeScalars.contains(where: {
+              $0.value == 0 || $0.value == 10 || $0.value == 13
+          }),
+          let words = bariStoreWords(payload),
+          let safe = bariStoreValidatedCommand(words) else {
+        return ""
     }
-
-    guard words.count >= 3, words[0] == "baristore", words[1] == "open" else { return "" }
-    let kind = words[2]
-
-    // SideStore returns certificate/pairing data with an optional password. links.py pads a missing value.
-    if kind == "sidestore" {
-        guard words.count == 6 || words.count == 7,
-              words[3] == "certificate" || words[3] == "pairing",
-              words[4].range(of: #"^[0-9a-f]{16}$"#, options: .regularExpression) != nil,
-              words[5].contains("data=") else {
-            return ""
-        }
-        return words.map(bariStoreShellQuote).joined(separator: " ")
-    }
-
-    let expectedParts = [
-        "module": 2, "action": 1, "source": 1, "app": 1, "sourceapp": 2,
-        "ipa": 1, "certificate": 2, "jit": 1, "lcjit": 1
-    ]
-    let kindParts = kind.split(separator: ".", omittingEmptySubsequences: false)
-    guard let kindName = kindParts.first, let count = expectedParts[String(kindName)] else { return "" }
-
-    if kindParts.count > 1 {
-        guard words.count == 3, kindParts.count == count + 1,
-              kindParts.dropFirst().allSatisfy({ bariStoreBase64URLPartIsValid(String($0)) }) else {
-            return ""
-        }
-    } else {
-        guard words.count == 3 + count else { return "" }
-    }
-    return words.map(bariStoreShellQuote).joined(separator: " ")
+    return safe
 }
 ''',
     "add constrained BariStore URL command router"
@@ -384,6 +413,10 @@ if source.count("bariStoreCommand(for: url)") < 3 or source.count("bariStoreComm
     raise SystemExit("preflight: all a-Shell URL entry points must route through the allowlist")
 if "private func bariStoreWords" not in source or "private func bariStoreBase64URLPartIsValid" not in source:
     raise SystemExit("preflight: BariStore readable/compact URL parser is missing")
+if "private func bariStoreValidatedCommand" not in source or "bariStoreValidatedCommand(words)" not in source:
+    raise SystemExit("preflight: canonical links and Shortcuts do not share the safe command validator.")
+if 'items[0].name == "cmd"' not in source or "items.count == 1" not in source:
+    raise SystemExit("preflight: Shortcuts must contain exactly one Base64 command parameter.")
 if "words.count == 6 || words.count == 7" not in source:
     raise SystemExit("preflight: SideStore callback with optional password is missing")
 if "Consume malformed ashellmini URLs as a no-op" not in source:
