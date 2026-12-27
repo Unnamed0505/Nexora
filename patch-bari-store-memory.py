@@ -125,17 +125,16 @@ memory_methods = r'''
     def _lc_memory_attempt(self, bundle_id, name, requested=False):
         if requested:
             return self.try_request_lc_memory(bundle_id, name)
-        if not self.signed_in():
-            return ""
         try:
+            if not self.signed_in():
+                return ""
             apple = self.apple()
             team = self.team_checked(apple)
+            if self._has_lc_memory_grant(bundle_id, team.id):
+                return self.try_request_lc_memory(bundle_id, name)
         except Exception as error:
             log("livecontainer memory: could not check the current Apple Team for %s: %s"
                 % (bundle_id, type(error).__name__))
-            return ""
-        if self._has_lc_memory_grant(bundle_id, team.id):
-            return self.try_request_lc_memory(bundle_id, name)
         return ""
 
     @staticmethod
