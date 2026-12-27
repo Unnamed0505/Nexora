@@ -18,117 +18,176 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     print(f"Patched {label}: {path.relative_to(root)}")
 
 
-# 1. Preserve the frontmost guest scene while LiveContainer itself enters background.
-# AppSceneViewController already has this lifecycle switch for PiP. On modern
-# UISceneHostingController it keeps the guest scene foreground; on the legacy path
-# it suppresses host-background notifications to that guest while LC is away.
-dock = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+# 1. Port Strata's optional background audio keep-alive.
+# The audio session belongs to the in-process guest. A zero-volume, mixable audio
+# stream keeps that process eligible for the iOS background audio execution mode
+# while preserving the guest's own category/mode/options for restoration.
+bootstrap = root / "LiveContainer/LCBootstrap.m"
+replace_once(
+    bootstrap,
+    '#import "StrataProcessMemory.h"\n',
+    '#import "StrataProcessMemory.h"\n#import <AVFoundation/AVFoundation.h>\n',
+    "import AVFoundation for guest background keep-alive"
+)
+
+keep_alive_functions = r"""
+// Optional background keep-alive, matching Strata's proven in-process guest path.
+// The silent stream is mixable and zero-volume, so guest audio remains audible.
+static AVAudioPlayer *strataKeepAlivePlayer;
+static AVAudioSessionCategory strataSavedCategory;
+static AVAudioSessionMode strataSavedMode;
+static AVAudioSessionCategoryOptions strataSavedOptions;
+static BOOL strataKeepAliveSessionActive = NO;
+
+static NSData *StrataSilentWAV(void) {
+    const uint32_t rate = 8000, samples = 8000, dataSize = samples * 2;
+    NSMutableData *data = [NSMutableData dataWithCapacity:44 + dataSize];
+    uint32_t chunk = 36 + dataSize, fmtSize = 16, byteRate = rate * 2;
+    uint16_t pcm = 1, channels = 1, align = 2, bits = 16;
+    [data appendBytes:"RIFF" length:4];
+    [data appendBytes:&chunk length:4];
+    [data appendBytes:"WAVEfmt " length:8];
+    [data appendBytes:&fmtSize length:4];
+    [data appendBytes:&pcm length:2];
+    [data appendBytes:&channels length:2];
+    [data appendBytes:&rate length:4];
+    [data appendBytes:&byteRate length:4];
+    [data appendBytes:&align length:2];
+    [data appendBytes:&bits length:2];
+    [data appendBytes:"data" length:4];
+    [data appendBytes:&dataSize length:4];
+    [data increaseLengthBy:dataSize];
+    return data;
+}
+
+static void StrataKeepAliveRestoreAudioSession(void) {
+    if (!strataKeepAliveSessionActive) return;
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    NSError *restoreError = nil;
+    if (![session setCategory:strataSavedCategory
+                        mode:(strataSavedMode ?: AVAudioSessionModeDefault)
+                     options:strataSavedOptions
+                       error:&restoreError]) {
+        NSLog(@"[LCBackgroundAudio] failed to restore guest audio session: %@", restoreError);
+    }
+    strataKeepAliveSessionActive = NO;
+}
+
+static void StrataKeepAliveStart(void) {
+    if (strataKeepAlivePlayer ||
+        ![lcSharedDefaults boolForKey:@"StrataKeepGuestAlive"]) return;
+
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    strataSavedCategory = session.category;
+    strataSavedMode = session.mode;
+    strataSavedOptions = session.categoryOptions;
+
+    NSError *error = nil;
+    if (![session setCategory:AVAudioSessionCategoryPlayback
+                         mode:AVAudioSessionModeDefault
+                      options:AVAudioSessionCategoryOptionMixWithOthers
+                        error:&error] ||
+        ![session setActive:YES error:&error]) {
+        NSLog(@"[LCBackgroundAudio] could not activate keep-alive audio session: %@", error);
+        return;
+    }
+    strataKeepAliveSessionActive = YES;
+
+    strataKeepAlivePlayer = [[AVAudioPlayer alloc] initWithData:StrataSilentWAV() error:&error];
+    strataKeepAlivePlayer.numberOfLoops = -1;
+    strataKeepAlivePlayer.volume = 0.0;
+    if (!strataKeepAlivePlayer || ![strataKeepAlivePlayer play]) {
+        NSLog(@"[LCBackgroundAudio] silent keep-alive playback failed: %@", error);
+        [strataKeepAlivePlayer stop];
+        strataKeepAlivePlayer = nil;
+        StrataKeepAliveRestoreAudioSession();
+        return;
+    }
+
+    NSLog(@"[LCBackgroundAudio] silent mixable keep-alive started");
+}
+
+static void StrataKeepAliveStop(void) {
+    if (strataKeepAlivePlayer) {
+        [strataKeepAlivePlayer stop];
+        strataKeepAlivePlayer = nil;
+    }
+    StrataKeepAliveRestoreAudioSession();
+    NSLog(@"[LCBackgroundAudio] keep-alive stopped; guest audio session restored");
+}
+"""
 
 replace_once(
-    dock,
-    """    private var isObservingLifecycle = false
-    private let tripleTapWindows = NSHashTable<UIWindow>.weakObjects()""",
-    """    private var isObservingLifecycle = false
-    private var backgroundGuestUUID: String?
-    private let tripleTapWindows = NSHashTable<UIWindow>.weakObjects()""",
-    "remember the guest that was active before LiveContainer backgrounding"
+    bootstrap,
+    "\nint LiveContainerMain(int argc, char *argv[]) {",
+    "\n" + keep_alive_functions + "\nint LiveContainerMain(int argc, char *argv[]) {",
+    "add Strata silent audio keep-alive implementation"
 )
 
 replace_once(
-    dock,
-    """            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(applicationDidBecomeActive(_:)),
-                name: UIApplication.didBecomeActiveNotification,
-                object: nil
-            )
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(deviceOrientationChanged(_:)),""",
-    """            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(applicationDidBecomeActive(_:)),
-                name: UIApplication.didBecomeActiveNotification,
-                object: nil
-            )
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(hostWillResignActive(_:)),
-                name: UIApplication.willResignActiveNotification,
-                object: nil
-            )
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(hostWillEnterForeground(_:)),
-                name: UIApplication.willEnterForegroundNotification,
-                object: nil
-            )
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(deviceOrientationChanged(_:)),""",
-    "observe real host background and foreground transitions"
+    bootstrap,
+    """    NSSetUncaughtExceptionHandler(&exceptionHandler);
+    if (selectedApp || isSideStore) {""",
+    """    NSSetUncaughtExceptionHandler(&exceptionHandler);
+
+    // In-process guests share LiveContainer's audio session. Keep them eligible
+    // for background audio execution while the host is away, then restore their
+    // original audio category when LiveContainer returns. LiveProcess guests use
+    // their own process-level audio session and the extension's audio background mode.
+    if (!isLiveProcess && selectedApp && !isSideStore) {
+        [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification
+                                                         object:nil
+                                                          queue:nil
+                                                     usingBlock:^(NSNotification *note) {
+            StrataKeepAliveStart();
+        }];
+        [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillEnterForegroundNotification
+                                                         object:nil
+                                                          queue:nil
+                                                     usingBlock:^(NSNotification *note) {
+            StrataKeepAliveStop();
+        }];
+    }
+
+    if (selectedApp || isSideStore) {""",
+    "start and stop keep-alive with host background transitions"
 )
 
+# Expose the opt-in in Settings. Enabled by default for this build because the
+# requested behavior is to keep an in-process guest running after leaving LC.
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
-    dock,
-    """    @objc private func applicationDidBecomeActive(_ notification: Notification) {
-        LCTripleTapFileLogger.importGuestLog()
-        installForActiveScene()
-    }
-
-    @objc private func deviceOrientationChanged(_ notification: Notification) {""",
-    """    @objc private func hostWillResignActive(_ notification: Notification) {
-        let manager = MultitaskDockManager.shared
-        let foregroundApp = manager.windowHostingView.subviews.reversed().compactMap { topView in
-            manager.apps.first(where: { $0.view === topView })
-        }.first(where: { app in
-            guard let view = app.view else { return false }
-            return !view.isHidden && view.alpha > 0.1
-        })
-
-        guard let app = foregroundApp,
-              let decorated = app.view?._viewDelegate() as? DecoratedAppSceneViewController else {
-            backgroundGuestUUID = nil
-            NSLog("[LCBackground] no visible guest to preserve")
-            return
-        }
-
-        backgroundGuestUUID = app.appUUID
-        decorated.appSceneVC.setBackgroundNotificationEnabled(false)
-        NSLog("[LCBackground] preserved foreground scene for %@ (%@)", app.appName, app.appUUID)
-    }
-
-    @objc private func hostWillEnterForeground(_ notification: Notification) {
-        guard let uuid = backgroundGuestUUID,
-              let app = MultitaskDockManager.shared.apps.first(where: { $0.appUUID == uuid }),
-              let decorated = app.view?._viewDelegate() as? DecoratedAppSceneViewController else {
-            return
-        }
-
-        decorated.appSceneVC.setBackgroundNotificationEnabled(true)
-        NSLog("[LCBackground] restored guest lifecycle notifications for %@ (%@)", app.appName, uuid)
-    }
-
-    @objc private func applicationDidBecomeActive(_ notification: Notification) {
-        LCTripleTapFileLogger.importGuestLog()
-        installForActiveScene()
-
-        guard let uuid = backgroundGuestUUID else { return }
-        backgroundGuestUUID = nil
-        if let app = MultitaskDockManager.shared.apps.first(where: { $0.appUUID == uuid }),
-           let decorated = app.view?._viewDelegate() as? DecoratedAppSceneViewController {
-            decorated.appSceneVC.setBackgroundNotificationEnabled(true)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-            guard UIApplication.shared.applicationState == .active else { return }
-            let restored = MultitaskDockManager.shared.bringMultitaskViewToFront(uuid: uuid)
-            NSLog("[LCBackground] restored guest %@ after host activation: %@", uuid, restored ? "yes" : "no")
-        }
-    }
-
-    @objc private func deviceOrientationChanged(_ notification: Notification) {""",
-    "restore the last foreground guest after LiveContainer becomes active"
+    settings,
+    "                multitaskSettingsSection\n",
+    "                multitaskSettingsSection\n                LCBackgroundKeepAliveSettingsSection()\n",
+    "add the background audio keep-alive Settings section"
 )
+if "private struct LCBackgroundKeepAliveSettingsSection: View" in settings.read_text():
+    raise SystemExit("Background audio Settings helper already exists; refusing duplicate append.")
+settings.write_text(settings.read_text() + r"""
+
+private struct LCBackgroundKeepAliveSettingsSection: View {
+    @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault)
+    private var keepGuestAlive = true
+
+    var body: some View {
+        Section {
+            Toggle("Keep running app alive in the background", isOn: $keepGuestAlive)
+        } footer: {
+            Text("Uses silent, mixed background audio to keep an in-process guest running while LiveContainer is away. This uses more battery. iOS may still terminate an app under memory pressure.")
+        }
+    }
+}
+""" + "\n")
+
+# The host app and LiveProcess extension both need the audio background mode.
+for plist in (
+    root / "LiveContainer/Info.plist",
+    root / "LiveProcess/Info.plist",
+):
+    plist_text = plist.read_text()
+    if "<key>UIBackgroundModes</key>" not in plist_text or "<string>audio</string>" not in plist_text:
+        raise SystemExit(f"Background audio preflight: audio UIBackgroundMode is missing from {plist}")
 
 # 2. Derive row count from the measured viewport and actual tile height.
 app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
@@ -324,15 +383,29 @@ if ".background {" not in final_list or "targetIndex: min(pageIndex * appPageCap
 if "static var bannerHeight: CGFloat" not in banner.read_text():
     raise SystemExit("Final preflight: tile height is not linked to icon scale.")
 
-dock_text = dock.read_text()
+bootstrap_text = bootstrap.read_text()
 for marker in (
-    "hostWillResignActive(_:)",
-    "hostWillEnterForeground(_:)",
-    "setBackgroundNotificationEnabled(false)",
-    "setBackgroundNotificationEnabled(true)",
-    "restored guest %@ after host activation",
+    "AVAudioSessionCategoryPlayback",
+    "AVAudioSessionCategoryOptionMixWithOthers",
+    "strataKeepAlivePlayer.volume = 0.0",
+    "StrataKeepAliveStart();",
+    "StrataKeepAliveStop();",
+    "StrataKeepGuestAlive",
+    "UIApplicationDidEnterBackgroundNotification",
+    "UIApplicationWillEnterForegroundNotification",
 ):
-    if marker not in dock_text:
-        raise SystemExit(f"Final preflight: background lifecycle handling is missing: {marker}")
+    if marker not in bootstrap_text:
+        raise SystemExit(f"Background audio preflight: keep-alive implementation is missing: {marker}")
 
-print("PASS: guest foreground restoration, smooth page selection, adaptive rows, scaled tiles, and full-area drops.")
+settings_text = settings.read_text()
+if settings_text.count("private struct LCBackgroundKeepAliveSettingsSection: View") != 1:
+    raise SystemExit("Background audio preflight: Settings control is missing or duplicated.")
+if settings_text.count("LCBackgroundKeepAliveSettingsSection()") != 1:
+    raise SystemExit("Background audio preflight: Settings control is not wired into the main Form.")
+
+for relative in ("LiveContainer/Info.plist", "LiveProcess/Info.plist"):
+    plist_text = (root / relative).read_text()
+    if "<key>UIBackgroundModes</key>" not in plist_text or "<string>audio</string>" not in plist_text:
+        raise SystemExit(f"Background audio preflight: {relative} does not declare the audio background mode.")
+
+print("PASS: Strata audio keep-alive, guest audio-session restoration, smooth page selection, adaptive rows, scaled tiles, and full-area drops.")
