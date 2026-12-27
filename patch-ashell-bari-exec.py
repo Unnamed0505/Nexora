@@ -340,11 +340,10 @@ replace_once(
                     }
                     command = command.removingPercentEncoding!
                     closeAfterCommandTerminates = false''',
-    '''                    var command: String
-                    if let url = URL(string: command), let bariStoreCommand = bariStoreCommand(for: url) {
+    '''                    var command = fileURL.absoluteString
+                    if let bariStoreCommand = bariStoreCommand(for: fileURL) {
                         command = bariStoreCommand
                     } else {
-                        command = fileURL.absoluteString
                         command.removeFirst((fileURL.scheme ?? "").count + 1)
                         if (command.hasPrefix("//")) {
                             command.removeFirst("//".count)
@@ -501,6 +500,10 @@ if "sidestoreData.utf8.count <= 65536" not in source or "Data(base64Encoded: sid
     raise SystemExit("preflight: SideStore Base64 and its 64 KiB handoff limit are not validated")
 if "Consume malformed ashellmini URLs as a no-op" not in source:
     raise SystemExit("preflight: malformed private URLs can still reach the shell handler")
+if "if let url = URL(string: command)" in source:
+    raise SystemExit("preflight: cold-launch URL router reads an uninitialized command variable")
+if "var command = fileURL.absoluteString\n                    if let bariStoreCommand = bariStoreCommand(for: fileURL)" not in source:
+    raise SystemExit("preflight: iPhone cold-launch URL router must initialize its command before routing")
 if any(marker not in environment.read_text() for marker in ("BARISTORE_TARBALL", "BARISTORE_INSTALLER", "BARISTORE_PATCH_SOURCE", "BARISTORE_PATCH_MEMORY", "BARISTORE_PATCH_LIVEPROCESS")):
     raise SystemExit("preflight: bundled BariStore archive, installer or self-update patcher path is missing")
 if "Documents/bin/baristore" not in source:
