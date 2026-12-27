@@ -41,6 +41,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Validate BariStore host build shell script
+        run: |
+          set -euo pipefail
+          bash -n build-bari-store-host.sh
+          grep -Fq 'xcodebuild -downloadComponent metalToolchain' build-bari-store-host.sh
+          grep -Fq 'xcrun metal --version' build-bari-store-host.sh
+          echo "PASS: BariStore host build installs and verifies the optional Metal Toolchain before compilation."
+
       - name: Compile every patch script
         run: |
           set -euo pipefail
