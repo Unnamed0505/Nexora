@@ -35,12 +35,17 @@ memory_methods = r'''
         value = state.read_json(state.path("livecontainer-memory-grants.json"), keep=False)
         return value if isinstance(value, dict) else {}
 
-    def _has_lc_memory_grant(self, bundle_id):
+    def _has_lc_memory_grant(self, bundle_id, team_id):
         row = self._lc_memory_grants().get(str(bundle_id or "").lower())
         teams = row.get("teams") if isinstance(row, dict) else None
-        return isinstance(teams, dict) and any(
-            isinstance(item, dict) and item.get("granted") is True
-            for item in teams.values()
+        item = teams.get(str(team_id or "")) if isinstance(teams, dict) else None
+        expected_id = install.new_identifier(str(bundle_id or ""), str(team_id or ""))
+        return (
+            isinstance(item, dict)
+            and item.get("granted") is True
+            and item.get("app_id") == expected_id
+            and isinstance(item.get("profile_expires"), int)
+            and item["profile_expires"] > int(time.time())
         )
 
     def request_lc_memory(self, bundle_id, name):
@@ -118,7 +123,18 @@ memory_methods = r'''
             return "Apple could not grant Increased Memory for this guest App ID; LiveContainer will still receive the IPA."
 
     def _lc_memory_attempt(self, bundle_id, name, requested=False):
-        if requested or self._has_lc_memory_grant(bundle_id):
+        if requested:
+            return self.try_request_lc_memory(bundle_id, name)
+        if not self.signed_in():
+            return ""
+        try:
+            apple = self.apple()
+            team = self.team_checked(apple)
+        except Exception as error:
+            log("livecontainer memory: could not check the current Apple Team for %s: %s"
+                % (bundle_id, type(error).__name__))
+            return ""
+        if self._has_lc_memory_grant(bundle_id, team.id):
             return self.try_request_lc_memory(bundle_id, name)
         return ""
 
@@ -221,25 +237,27 @@ replace_once(
 )
 
 replace_once(
+    store_js,
+    "function freshOpts() {\n  return { remove_extensions: !!S.settings.remove_extensions, increased_memory: !!S.settings.increased_memory,\n           main_profile: mainProfileOn(), watch_app: !!S.settings.watch_app, keep_id: S.settings.keep_id !== false, reuse_id: null, reuse_extensions: false,\n           custom_id: \"\", icon: \"\",\n           icon_url: \"\" };\n}",
+    "function freshOpts() {\n  const memoryAvailable = !!S.setup.signed_in || S.setup.enterprise.some(c => c.memory && c.expires * 1000 > Date.now());\n  return { remove_extensions: !!S.settings.remove_extensions, increased_memory: !!S.settings.increased_memory && memoryAvailable,\n           main_profile: mainProfileOn(), watch_app: !!S.settings.watch_app, keep_id: S.settings.keep_id !== false, reuse_id: null, reuse_extensions: false,\n           custom_id: \"\", icon: \"\",\n           icon_url: \"\" };\n}",
+    "gate the default memory request on an available Apple or enterprise signer"
+)
+
+replace_once(
     modules_js,
     '''function reviewShared(app,then){
-  const page=cur();
-  const o={processors:installSelection(page),increased_memory:!!page.opts?.increased_memory};
-  askWhere(app,()=>reviewModules(app,o,()=>{
-    const memory=!!(o.increased_memory || o.approval?.changes?.increased_memory);
-    o.increased_memory=memory;
-    then(o.processors.length || memory ? o : {});
-  }));
+  const o={processors:installSelection(cur())};
+  askWhere(app,()=>reviewModules(app,o,()=>then(o.processors.length?o:{})));
 }''',
     '''function reviewShared(app,then){
   const page=cur();
-  const o={processors:installSelection(page),increased_memory:!!page.opts?.increased_memory};
+  const o={processors:installSelection(page),increased_memory:!!page.opts?.increased_memory && !!S.setup.signed_in};
   askWhere(app,()=>reviewModules(app,o,()=>{
     o.increased_memory=!!(o.increased_memory || o.approval?.changes?.increased_memory);
     then(o.processors.length || o.increased_memory ? o : {});
   }));
 }''',
-    "keep the explicit memory choice when reviewing LiveContainer handoff modules",
+    "wire page and module Increased Memory requests into LiveContainer handoff review",
 )
 
 updater_helper = r'''

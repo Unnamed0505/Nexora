@@ -411,16 +411,26 @@ replace_once(
             }
             return url
         }
-        let words = payload.split(separator: " ").map(String.init)
-        guard words.count >= 3, words[0] == "baristore", words[1] == "open" else {
-            return nil
+        if payload.hasPrefix("baristore module ") || payload.hasPrefix("baristore action ") {
+            return url
         }
+        guard payload.hasPrefix("baristore open ") else { return nil }
+        let remainder = String(payload.dropFirst("baristore open ".count))
+        guard let firstToken = remainder.split(whereSeparator: { $0.isWhitespace }).first else { return nil }
+        if firstToken == "sidestore" {
+            return url
+        }
+        let kindParts = firstToken.split(separator: ".", omittingEmptySubsequences: false)
         let requiredParts: [String: Int] = [
             "module": 2, "action": 1, "source": 1, "app": 1, "sourceapp": 2,
-            "ipa": 1, "certificate": 2, "jit": 1, "lcjit": 1, "sidestore": 4
+            "ipa": 1, "certificate": 2, "jit": 1, "lcjit": 1
         ]
-        guard let count = requiredParts[words[2]], words.count == count + 3 else {
-            return nil
+        guard let kind = kindParts.first, let count = requiredParts[String(kind)] else { return nil }
+        if kindParts.count > 1 {
+            guard kindParts.count == count + 1,
+                  kindParts.dropFirst().allSatisfy({ !$0.isEmpty && $0.allSatisfy {
+                      $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-")
+                  } }) else { return nil }
         }
         return url
     }
@@ -552,7 +562,7 @@ print("Added the host Local Network permission description and Remote Pairing Bo
 for path, markers in (
     (settings, ('Label("BariStore", systemImage: "bag")', "openBariStore()")),
     (tab, ('url.scheme?.lowercased() == "ashellmini"',)),
-    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'requiredParts: [String: Int]', '"sidestore": 4', 'openBariStoreURL')),
+    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'payload.hasPrefix("baristore open ")', 'firstToken.split(separator: ".")', 'openBariStoreURL')),
     (info_plist, ('<string>ashellmini</string>', 'NSLocalNetworkUsageDescription', '_remotepairing._tcp')),
     (project, ('BariStoreHost.ipa', 'A-Shell-LICENSE.txt', 'BariStore-THIRD-PARTY-NOTICES.md')),
 ):
