@@ -259,7 +259,7 @@ workflows:
           Vendor/StikJIT/LICENSE
           Vendor/StikJIT/UPSTREAM.txt
           xcconfigs/ShareExtension.xcconfig
-        EXPECTED_SOURCE_FILES
+          EXPECTED_SOURCE_FILES
           )"
           ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
