@@ -124,7 +124,7 @@ memory_methods = r'''
 
     @staticmethod
     def _lc_memory_result(result, notice):
-        return result + (" " + notice if notice else "")
+        return result + (" " + texts.tr(notice) if notice else "")
 
 '''
 replace_once(
@@ -234,7 +234,10 @@ replace_once(
     '''function reviewShared(app,then){
   const page=cur();
   const o={processors:installSelection(page),increased_memory:!!page.opts?.increased_memory};
-  askWhere(app,()=>reviewModules(app,o,()=>then(o.processors.length||o.increased_memory?o:{})));
+  askWhere(app,()=>reviewModules(app,o,()=>{
+    o.increased_memory=!!(o.increased_memory || o.approval?.changes?.increased_memory);
+    then(o.processors.length || o.increased_memory ? o : {});
+  }));
 }''',
     "keep the explicit memory choice when reviewing LiveContainer handoff modules",
 )
@@ -290,6 +293,9 @@ ru_data = json_module.loads(ru.read_text())
 ru_data["Request and save Apple's Increased Memory capability for this app ID. LiveContainer still uses its own process memory limit."] = (
     "Запросить и сохранить у Apple Increased Memory для App ID этого приложения. Это подтверждает возможность для App ID, "
     "но не увеличивает лимит памяти процесса LiveContainer."
+)
+ru_data["Apple could not grant Increased Memory for this guest App ID; LiveContainer will still receive the IPA."] = (
+    "Apple не смогла выдать Increased Memory для App ID этого приложения. IPA всё равно будет передан в LiveContainer."
 )
 ru.write_text(json_module.dumps(ru_data, ensure_ascii=False, indent=2) + "\n")
 print("PASS: BariStore now requests, profile-verifies and persists the Apple memory capability for LiveContainer handoffs.")
