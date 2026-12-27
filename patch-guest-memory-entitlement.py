@@ -182,7 +182,7 @@ static void signFiles(NSArray<NSURL *> *files, NSData *data, NSString *password,
         "            NSError *fileError = signFile(url, parameters);\n",
         """            NSDictionary *fileParameters = baseParameters;
             if (memoryEntitlements && mainExecutableURL &&
-                [url.standardizedFileURL.path isEqualToString:mainExecutableURL.standardizedFileURL.path]) {
+                [url.standardizedURL.path isEqualToString:mainExecutableURL.standardizedURL.path]) {
                 NSMutableDictionary *withMemory = [baseParameters mutableCopy];
                 withMemory[(__bridge id)kSecCodeSignerEntitlements] = memoryEntitlements;
                 fileParameters = withMemory;
