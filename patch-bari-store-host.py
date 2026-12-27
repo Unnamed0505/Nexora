@@ -230,26 +230,16 @@ replace_once(
 # If this is the embedded host, fail closed if LiveContainer could not patch/sign its executable.
 replace_once(
     app_list,
-    '''        if let signError {
-            if signSuccess {
-                errorInfo = "\\("lc.appList.signSuccessWithError".loc)\\n\\n\\(signError)"
-            } else {
-                errorInfo = signError.loc
-            }
-            errorShow = true
-        }''',
-    '''        if let signError {
-            if signSuccess {
-                errorInfo = "\\("lc.appList.signSuccessWithError".loc)\\n\\n\\(signError)"
-            } else {
-                errorInfo = signError.loc
-            }
-            errorShow = true
-        }
-        if installAsBariStoreHost && !signSuccess {
+    '''        if let appToReplace {
+            LCAppModel.copy(fromApp: appToReplace, toAppInfo: finalNewApp)
+        } else {''',
+    '''        if installAsBariStoreHost && !signSuccess {
             try? fm.removeItem(at: outputFolder)
             throw signError ?? "LiveContainer could not sign the embedded BariStore host."
-        }''',
+        }
+        if let appToReplace {
+            LCAppModel.copy(fromApp: appToReplace, toAppInfo: finalNewApp)
+        } else {''',
     "do not register an unsuccessfully patched BariStore guest"
 )
 
