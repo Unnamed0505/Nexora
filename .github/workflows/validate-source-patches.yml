@@ -47,6 +47,12 @@ jobs:
           bash -n build-bari-store-host.sh
           grep -Fq 'xcodebuild -downloadComponent metalToolchain' build-bari-store-host.sh
           grep -Fq 'xcrun --sdk macosx --find metal' build-bari-store-host.sh
+          grep -Fq 'MINI_PYTHON_LIB="$MINI_APP/Library/lib/python3.13"' build-bari-store-host.sh
+          grep -Fq 'CPython mini standard-library archive' build-bari-store-host.sh
+          if grep -Fq '$MINI_APP/Resources_mini/Library/lib/python3.13' build-bari-store-host.sh; then
+            echo "FAIL: a-Shell mini Library folder is copied to the app bundle root, not Resources_mini/." >&2
+            exit 1
+          fi
           grep -Fq '"$METAL_COMPILER" --version' build-bari-store-host.sh
           if grep -Fq 'xcrun metal --version' build-bari-store-host.sh; then
             echo "FAIL: plain xcrun metal resolves to the XcodeDefault stub on Xcode 27.2." >&2
