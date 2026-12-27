@@ -215,13 +215,22 @@ replace_once(
             return nil
         }
 
-        if !installAsBariStoreHost &&
-            (appToReplace?.uiDontSign ?? false || LCUtils.appGroupUserDefault.bool(forKey: "LCDontSignApp")) {
-            finalNewApp.dontSign = true
-        }
-
         // patch and sign it''',
     "return an invalid app bundle from optional installer"
+)
+
+# Keep the existing per-app/global DontSign behavior for ordinary guests, but
+# require the hidden BariStore runtime itself to go through the LC signer.
+replace_once(
+    app_list,
+    '''            if appToReplace?.uiDontSign ?? false || LCUtils.appGroupUserDefault.bool(forKey: "LCDontSignApp") {
+                finalNewApp.dontSign = true
+            }''',
+    '''            if !installAsBariStoreHost &&
+                (appToReplace?.uiDontSign ?? false || LCUtils.appGroupUserDefault.bool(forKey: "LCDontSignApp")) {
+                finalNewApp.dontSign = true
+            }''',
+    "force signature processing for the BariStore service guest"
 )
 
 # If this is the embedded host, fail closed if LiveContainer could not patch/sign its executable.
