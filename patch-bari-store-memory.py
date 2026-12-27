@@ -274,11 +274,13 @@ def apply_livecontainer_patches(new):
     """Reapply the bundled LiveContainer integration to each upstream BariStore update."""
     source = os.environ.get("BARISTORE_PATCH_SOURCE", "")
     memory = os.environ.get("BARISTORE_PATCH_MEMORY", "")
-    if not source or not memory or not os.path.isfile(source) or not os.path.isfile(memory):
-        raise RuntimeError("The LiveContainer BariStore patch resources are missing; install an updated LiveContainer build.")
+    liveprocess = os.environ.get("BARISTORE_PATCH_LIVEPROCESS", "")
+    patchers = (source, memory, liveprocess)
+    if not all(path and os.path.isfile(path) for path in patchers):
+        raise RuntimeError("The LiveContainer BariStore source, memory and LiveProcess patch resources are required; install an updated LiveContainer build.")
     previous_argv = sys.argv[:]
     try:
-        for patcher in (source, memory):
+        for patcher in patchers:
             sys.argv = [patcher, new]
             try:
                 runpy.run_path(patcher, run_name="__main__")
