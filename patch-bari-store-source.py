@@ -35,7 +35,7 @@ replace_once(
     for (const byte of bytes) binary += String.fromCharCode(byte);
     return "ashellmini://exec?cmd=" + encodeURIComponent(btoa(binary));
   };
-  const run = (command) => step("<b>Open URL</b>", cmd(commandURL(command)) + t("Open URL in Shortcuts."));
+  const run = (command) => step("<b>Open URL</b>", cmd(commandURL(command)) + t("Copy this URL, then use an Open URL action in Shortcuts and paste it into the URL field."));
   const long = false;
   const runLong = (command) => run(command);''',
     "replace a-Shell Execute Command and Execute Long Command Shortcuts with Open URL"
@@ -68,6 +68,7 @@ for marker in (
     "const commandURL = (command) => {",
     "ashellmini://exec?cmd=",
     "const runLong = (command) => run(command);",
+    "Copy this URL, then use an Open URL action in Shortcuts",
     "The URL opens the hidden BariStore guest.",
 ):
     if marker not in source:
