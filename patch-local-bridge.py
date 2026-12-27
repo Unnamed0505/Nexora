@@ -20,7 +20,8 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     print(f"Patched {label}")
 
 
-old_launcher = """    private var sideStoreLauncherSection: some View {
+old_launcher = """    @ViewBuilder
+    private var sideStoreLauncherSection: some View {
         if UserDefaults.sideStoreExist() {
             Section {
                 Button {
@@ -31,7 +32,8 @@ old_launcher = """    private var sideStoreLauncherSection: some View {
             }
         }
     }"""
-new_launcher = """    private var sideStoreLauncherSection: some View {
+new_launcher = """    @ViewBuilder
+    private var sideStoreLauncherSection: some View {
         Section {
             if UserDefaults.sideStoreExist() {
                 Button {

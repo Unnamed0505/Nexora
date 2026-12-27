@@ -25,7 +25,8 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 
 
 # Main Settings: SideStore, BariStore and Local Bridge are adjacent launch/configuration entries.
-old_settings_row = '''    private var sideStoreLauncherSection: some View {
+old_settings_row = '''    @ViewBuilder
+    private var sideStoreLauncherSection: some View {
         Section {
             if UserDefaults.sideStoreExist() {
                 Button {
@@ -41,7 +42,8 @@ old_settings_row = '''    private var sideStoreLauncherSection: some View {
             }
         }
     }'''
-new_settings_row = '''    private var sideStoreLauncherSection: some View {
+new_settings_row = '''    @ViewBuilder
+    private var sideStoreLauncherSection: some View {
         Section {
             if UserDefaults.sideStoreExist() {
                 Button {
