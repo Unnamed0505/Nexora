@@ -1,6 +1,6 @@
 workflows:
   livecontainer-strata-deck:
-    name: LiveContainer — Strata Deck + Built-in JIT + SideStore
+    name: LiveContainer — Strata Deck + Built-in JIT + SideStore + BariStore
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -43,7 +43,7 @@ workflows:
       - name: Install build and SideStore packaging tools
         script: |
           set -euo pipefail
-          brew install xcbeautify ldid wget xcodegen
+          brew install xcbeautify ldid wget xcodegen uv
           curl -L --fail --retry 3 \
             -o "$CM_BUILD_DIR/dylibify" \
             https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
@@ -105,9 +105,16 @@ workflows:
             -output "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework"
           test -s "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework/StikJIT"
 
+      - name: Build pinned BariStore a-Shell mini guest
+        script: |
+          set -euo pipefail
+          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
+          bash "$CM_BUILD_DIR/build-bari-store-host.sh"
+
       - name: Validate patch scripts
         script: |
           set -euo pipefail
+          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
           python3 -m py_compile \
             "$CM_BUILD_DIR/patch-app-grid.py" \
             "$CM_BUILD_DIR/patch-home-screen.py" \
@@ -125,6 +132,9 @@ workflows:
             "$CM_BUILD_DIR/patch-settings-typecheck.py" \
             "$CM_BUILD_DIR/patch-final-home-fixes.py" \
             "$CM_BUILD_DIR/patch-background-and-grid.py" \
+            "$CM_BUILD_DIR/patch-bari-store-host.py" \
+            "$CM_BUILD_DIR/patch-bari-store-source.py" \
+            "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -149,6 +159,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-settings-typecheck.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-jit-launch-mode.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-local-bridge.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-bari-store-host.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
 
@@ -159,6 +170,11 @@ workflows:
           grep -q "StrataJITLaunchMode" "$SOURCE_DIR/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift"
           grep -q 'Label("Local Bridge", systemImage: "network")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
+          grep -q 'Label("BariStore", systemImage: "bag")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+          grep -q 'private func openBariStoreURL' "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+          grep -q 'ashellmini' "$SOURCE_DIR/LiveContainer/Info.plist"
+          grep -q 'BariStoreHost.ipa' "$SOURCE_DIR/LiveContainer.xcodeproj/project.pbxproj"
+          test -s "$SOURCE_DIR/Resources/BariStoreHost.ipa"
           git -C "$SOURCE_DIR" diff --check
           git -C "$SOURCE_DIR" diff --stat
 
@@ -210,6 +226,11 @@ workflows:
             'LiveProcess/StrataGuestMemory.h' \
             'LiveProcess/StrataGuestMemory.m' \
             'LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift' \
+            'Resources/BariStoreHost.ipa' \
+            'Resources/BariStore-LICENSE.txt' \
+            'Resources/A-Shell-LICENSE.txt' \
+            'Resources/BariStore-THIRD-PARTY-NOTICES.md' \
+            'Resources/A-Shell-THIRD-PARTY-NOTICES.md' \
              | sort)"
           ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
@@ -274,8 +295,10 @@ workflows:
         script: |
           set -euo pipefail
           python3 - "$CM_BUILD_DIR/output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa" "$CM_BUILD_DIR/LiveContainer/entitlements.xml" "$CM_BUILD_DIR/LiveContainer/LiveProcess/LiveProcess.entitlements" <<'PY'
+          import io
           import plistlib
           import sys
+          import tarfile
           import zipfile
 
           ipa = sys.argv[1]
@@ -289,6 +312,11 @@ workflows:
               "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/Frameworks/StikJIT.framework/StikJIT",
               "Payload/LiveContainer.app/PlugIns/JITHelper.appex/ShareExtension",
               "Payload/LiveContainer.app/PlugIns/JITHelper.appex/Frameworks/StikJIT.framework/StikJIT",
+              "Payload/LiveContainer.app/BariStoreHost.ipa",
+              "Payload/LiveContainer.app/BariStore/Legal/BariStore-LICENSE.txt",
+              "Payload/LiveContainer.app/BariStore/Legal/A-Shell-LICENSE.txt",
+              "Payload/LiveContainer.app/BariStore/Legal/BariStore-THIRD-PARTY-NOTICES.md",
+              "Payload/LiveContainer.app/BariStore/Legal/A-Shell-THIRD-PARTY-NOTICES.md",
           ]
 
           with zipfile.ZipFile(ipa) as archive:
@@ -307,11 +335,42 @@ workflows:
               helper_info = plistlib.loads(archive.read(helper_path))
               assert helper_info["CFBundleIdentifier"].endswith(".JITHelper")
               assert helper_info["NSExtension"]["NSExtensionPrincipalClass"] == "StrataJITRequestHandler"
+
+              host_data = archive.read("Payload/LiveContainer.app/BariStoreHost.ipa")
+              with zipfile.ZipFile(io.BytesIO(host_data)) as host:
+                  host_bad = host.testzip()
+                  if host_bad:
+                      raise SystemExit(f"BariStore host IPA CRC failure: {host_bad}")
+                  host_names = set(host.namelist())
+                  host_required = [
+                      "Payload/a-Shell-mini.app/a-Shell-mini",
+                      "Payload/a-Shell-mini.app/BariStore-source.tar.gz",
+                      "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
+                      "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
+                      "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
+                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl",
+                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding",
+                  ]
+                  missing_host = [item for item in host_required if item not in host_names]
+                  if missing_host:
+                      raise SystemExit("BariStore host is missing: " + ", ".join(missing_host))
+                  mini_info = plistlib.loads(host.read("Payload/a-Shell-mini.app/Info.plist"))
+                  assert mini_info["CFBundleIdentifier"] == "com.kdt.livecontainer.baristorehost"
+                  assert mini_info["ShellWorkerCount"] == 0
+                  assert "INIntentsSupported" not in mini_info
+                  schemes = {s for row in mini_info.get("CFBundleURLTypes", []) for s in row.get("CFBundleURLSchemes", [])}
+                  assert "ashellmini" in schemes
+                  assert not any(name.startswith("Payload/a-Shell-mini.app/PlugIns/") for name in host_names)
+                  source_tar = host.read("Payload/a-Shell-mini.app/BariStore-source.tar.gz")
+                  with tarfile.open(fileobj=io.BytesIO(source_tar), mode="r:gz") as source:
+                      members = set(source.getnames())
+                      assert any(name.endswith("/baristore/validate.py") for name in members)
+                      assert any(name.endswith("/baristore/crypto.py") for name in members)
           for entitlement_path in (sys.argv[2], sys.argv[3]):
               with open(entitlement_path, "rb") as stream:
                   entitlements = plistlib.load(stream)
               assert entitlements.get("com.apple.developer.kernel.increased-memory-limit") is True, f"{entitlement_path} lacks Increased Memory Limit"
-          print("PASS: IPA Game Mode declarations, host and LiveProcess memory entitlement requests, SideStore and Built-in JIT verified.")
+          print("PASS: IPA Game Mode, host/LiveProcess memory requests, SideStore MemoryFix, StikJIT, hidden BariStore guest, Python and cryptography frameworks verified.")
           PY
 
       - name: Deliver IPA to Telegram
