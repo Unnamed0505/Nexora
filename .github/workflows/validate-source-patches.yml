@@ -134,7 +134,13 @@ jobs:
             'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
             'LiveProcess/LivePlugIn.m' \
             'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
+            'LiveContainerSwiftUI/Models/LCAppInfo.h' \
+            'LiveContainerSwiftUI/Models/LCAppInfo.m' \
             'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.h' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.m' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.h' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.m' \
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
             'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
             'LiveContainerSwiftUI/Utilities/Shared.swift' \
