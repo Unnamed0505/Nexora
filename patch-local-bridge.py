@@ -58,13 +58,13 @@ replace_once(
 )
 
 setup_source = setup.read_text()
-if "private struct StrataLocalBridgeSettingsView: View" in setup_source:
+if "struct StrataLocalBridgeSettingsView: View" in setup_source:
     raise SystemExit("Local Bridge Settings view already exists; refusing duplicate append.")
 
 bridge_view = r'''
 
 
-private struct StrataLocalBridgeSettingsView: View {
+struct StrataLocalBridgeSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var statusMessage = ""
 
@@ -154,7 +154,7 @@ for marker in (
     if settings_source.count(marker) != 1:
         raise SystemExit(f"Local Bridge preflight: expected exactly one Settings marker: {marker}")
 for marker in (
-    "private struct StrataLocalBridgeSettingsView: View",
+    "struct StrataLocalBridgeSettingsView: View",
     "clashmi://install-config?url=https%3A%2F%2Fbarismd.github.io%2FBariStore%2Floopback.yaml&name=BariStore",
     "https://barismd.github.io/BariStore/loopback.yaml",
     "loopback-address:",

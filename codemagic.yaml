@@ -155,7 +155,7 @@ workflows:
           grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "StrataJITLaunchMode" "$SOURCE_DIR/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift"
           grep -q 'Label("Local Bridge", systemImage: "network")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-          grep -q 'private struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
+          grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
           git -C "$SOURCE_DIR" diff --check
           git -C "$SOURCE_DIR" diff --stat
 
