@@ -237,9 +237,7 @@ replace_once(
                 errorInfo = signError.loc
             }
             errorShow = true
-        }
-        
-        if let appToReplace {''',
+        }''',
     '''        if let signError {
             if signSuccess {
                 errorInfo = "\\("lc.appList.signSuccessWithError".loc)\\n\\n\\(signError)"
@@ -251,9 +249,7 @@ replace_once(
         if installAsBariStoreHost && !signSuccess {
             try? fm.removeItem(at: outputFolder)
             throw signError ?? "LiveContainer could not sign the embedded BariStore host."
-        }
-        
-        if let appToReplace {''',
+        }''',
     "do not register an unsuccessfully patched BariStore guest"
 )
 
