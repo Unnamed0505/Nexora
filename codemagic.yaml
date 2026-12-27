@@ -211,6 +211,12 @@ workflows:
           git -C "$SOURCE_DIR" diff --stat
 
           EXPECTED="$(printf '%s\n' \
+            'LiveContainer.xcodeproj/project.pbxproj' \
+            'LiveContainer/Info.plist' \
+            'LiveContainer/LCBootstrap.m' \
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
+            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
             'LiveContainerSwiftUI/Models/LCAppInfo.h' \
             'LiveContainerSwiftUI/Models/LCAppInfo.m' \
             'LiveContainerSwiftUI/Models/LCAppModel.swift' \
@@ -220,9 +226,6 @@ workflows:
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h' \
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
             'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/StrataGuestAcknowledgement.h' \
-            'LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift' \
-            'LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift' \
             'LiveContainerSwiftUI/Utilities/LCUtils.h' \
             'LiveContainerSwiftUI/Utilities/LCUtils.m' \
             'LiveContainerSwiftUI/Utilities/Shared.swift' \
@@ -232,31 +235,13 @@ workflows:
             'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppSkeletonBanner.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppListView.swift' \
             'LiveContainerSwiftUI/Views/LCTabView.swift' \
-            'LiveContainerSwiftUI/Views/LiveBoardBuiltInJIT.swift' \
-            'LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift' \
             'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
-            'LiveContainerSwiftUI/Views/StrataJITHandoff.swift' \
-            'LiveContainerSwiftUI/Views/StrataJITScriptPolicy.swift' \
-            'LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift' \
-            'LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift' \
-            'LiveContainerSwiftUI/Views/StrataPairingRecord.swift' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.h' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.m' \
             'LiveProcess/LivePlugIn.m' \
-            'LiveProcess/StrataGuestMemory.h' \
-            'LiveProcess/StrataGuestMemory.m' \
-            'LiveProcess/StrataJITGuestGate.h' \
-            'LiveProcess/StrataJITGuestGate.m' \
             'LiveProcess/main.m' \
-            'Resources/A-Shell-LICENSE.txt' \
-            'Resources/A-Shell-THIRD-PARTY-NOTICES.md' \
-            'Resources/BariStore-LICENSE.txt' \
-            'Resources/BariStore-THIRD-PARTY-NOTICES.md' \
-            'Resources/BariStoreHost.ipa' \
             'ShareExtension/EXExtensionContextImplementationHook.m' \
-            'ShareExtension/StrataJITScriptSafety.swift' \
-            'ShareExtension/StrataJITWorker.swift' \
-            'Vendor/StikJIT/LICENSE' \
-            'Vendor/StikJIT/UPSTREAM.txt' \
-            'xcconfigs/ShareExtension.xcconfig' | sort)
+            'xcconfigs/ShareExtension.xcconfig' | sort)"
           ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Unexpected source changes; refusing to build:"
