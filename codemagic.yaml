@@ -70,6 +70,8 @@ workflows:
             "$CM_BUILD_DIR/patch-bari-store-host.py" \
             "$CM_BUILD_DIR/patch-bari-store-source.py" \
             "$CM_BUILD_DIR/patch-bari-store-memory.py" \
+            "$CM_BUILD_DIR/patch-bari-liveprocess-memory.py" \
+            "$CM_BUILD_DIR/patch-guest-memory-entitlement.py" \
             "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
             "$CM_BUILD_DIR/patch-ashell-ios27.py" \
             "$CM_BUILD_DIR/patch-memory-support.py" \
@@ -159,6 +161,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-home-display-performance.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-builtin-jit.py" "$SOURCE_DIR" "$CM_BUILD_DIR/strata-source" "$CM_BUILD_DIR/stikjit-source"
           python3 "$CM_BUILD_DIR/patch-memory-support.py" "$SOURCE_DIR" "$CM_BUILD_DIR/strata-source"
+          python3 "$CM_BUILD_DIR/patch-guest-memory-entitlement.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-settings-typecheck.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-jit-launch-mode.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-local-bridge.py" "$SOURCE_DIR"
@@ -175,6 +178,11 @@ workflows:
           grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
           grep -q 'private var builtInJITSettingsRow' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'builtInJITSettingsRow' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+          grep -q 'guestIncreasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/Models/LCAppInfo.h"
+          grep -q 'LCGuestIncreasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/Models/LCAppInfo.m"
+          grep -q 'increasedMemory:(BOOL)increasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/Utilities/LCUtils.h"
+          grep -q 'increasedMemory:(BOOL)increasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/codesign/CodeSigner.h"
+          grep -q 'kSecCodeSignerEntitlements' "$SOURCE_DIR/LiveContainerSwiftUI/codesign/CodeSigner.m"
           grep -q 'Label("BariStore", systemImage: "bag")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'private func openBariStoreURL' "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           grep -q 'payload.hasPrefix("baristore openjit ")' "$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
@@ -187,6 +195,10 @@ workflows:
           grep -q 'Data(base64Encoded: sidestoreData)' "$CM_BUILD_DIR/ashell-source/a-Shell/SceneDelegate.swift"
           grep -q "livecontainer-memory-grants.json" "$CM_BUILD_DIR/baristore-source/baristore/app.py"
           grep -q "Apple did not return a valid, current Increased Memory provisioning profile" "$CM_BUILD_DIR/baristore-source/baristore/app.py"
+          grep -q 'LIVEPROCESS_SUFFIX = "LiveProcess.appex"' "$CM_BUILD_DIR/baristore-source/baristore/install.py"
+          grep -q 'liveprocess_memory =' "$CM_BUILD_DIR/baristore-source/baristore/install.py"
+          grep -q 'memory_ids.update(app_id for path, app_id in e.ids.items() if path.endswith(LIVEPROCESS_SUFFIX))' "$CM_BUILD_DIR/baristore-source/baristore/install.py"
+          grep -q 'BARISTORE_PATCH_LIVEPROCESS' "$CM_BUILD_DIR/ashell-source/Util/CommandEnvironment.swift"
           grep -q 'NSLocalNetworkUsageDescription' "$SOURCE_DIR/LiveContainer/Info.plist"
           grep -q '_remotepairing._tcp' "$SOURCE_DIR/LiveContainer/Info.plist"
           grep -q 'BariStoreHost.ipa' "$SOURCE_DIR/LiveContainer.xcodeproj/project.pbxproj"
@@ -246,6 +258,12 @@ workflows:
             'LiveProcess/StrataGuestMemory.h' \
             'LiveProcess/StrataGuestMemory.m' \
             'LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift' \
+            'LiveContainerSwiftUI/Models/LCAppInfo.h' \
+            'LiveContainerSwiftUI/Models/LCAppInfo.m' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.h' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.m' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.h' \
+            'LiveContainerSwiftUI/codesign/CodeSigner.m' \
             'Resources/BariStoreHost.ipa' \
             'Resources/BariStore-LICENSE.txt' \
             'Resources/A-Shell-LICENSE.txt' \
@@ -370,6 +388,7 @@ workflows:
                       "Payload/a-Shell-mini.app/BariStore-install.sh",
                       "Payload/a-Shell-mini.app/patch-bari-store-source.py",
                       "Payload/a-Shell-mini.app/patch-bari-store-memory.py",
+                      "Payload/a-Shell-mini.app/patch-bari-liveprocess-memory.py",
                       "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
                       "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
                       "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
@@ -400,7 +419,7 @@ workflows:
               with open(entitlement_path, "rb") as stream:
                   entitlements = plistlib.load(stream)
               assert entitlements.get("com.apple.developer.kernel.increased-memory-limit") is True, entitlement_path
-          print("PASS: Game Mode, host/LiveProcess memory requests, SideStore MemoryFix, StikJIT and both hidden BariStore Python/cryptography interpreter chains verified.")
+          print("PASS: Game Mode, host/LiveProcess memory requests, guest re-sign entitlement preservation, SideStore MemoryFix, StikJIT and embedded BariStore runtime verified.")
           PY
 
       - name: Deliver IPA to Telegram
