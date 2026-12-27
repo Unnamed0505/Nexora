@@ -117,20 +117,9 @@ replace_once(
 )
 
 replace_once(
-    '''                    if JITEnabler == .BuiltIn {
-                        if #available(iOS 17.4, *) {
-                            NavigationLink {
-                                LiveBoardJITSetup()
-                            } label: {
-                                Label("Built-in JIT setup", systemImage: "cpu")
-                            }
-                        } else {
-                            Label("Built-in JIT requires iOS 17.4 or later.", systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.secondary)
-                        }
-                    }''',
     '''                    builtInJITSettingsRow''',
-    "extract Built-in JIT setup row"
+    '''                    builtInJITSettingsRow''',
+    "verify Built-in JIT Settings helper is connected to its provider section"
 )
 
 replace_once(
