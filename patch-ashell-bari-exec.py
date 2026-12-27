@@ -57,12 +57,17 @@ private func bariStoreCommand(for url: URL) -> String? {
 
 replace_once(
     scene,
-    '''                    var command = fileURL.absoluteString
-                    command.removeFirst((fileURL.scheme ?? "").count + 1)
-                    if (command.hasPrefix("//")) {
-                        command.removeFirst("//".count)
+    '''                    var command: String
+                    if let bariStoreCommand = bariStoreCommand(for: fileURL) {
+                        command = bariStoreCommand
+                    } else {
+                        command = fileURL.absoluteString
+                        command.removeFirst((fileURL.scheme ?? "").count + 1)
+                        if (command.hasPrefix("//")) {
+                            command.removeFirst("//".count)
+                        }
+                        command = command.removingPercentEncoding!
                     }
-                    command = command.removingPercentEncoding!
                     commandQueue.async {''',
     '''                    var command: String
                     if let bariStoreCommand = bariStoreCommand(for: fileURL) {
@@ -174,6 +179,7 @@ source = scene.read_text()
 for marker in (
     "private func bariStoreCommand(for url: URL) -> String?",
     "if let bariStoreCommand = bariStoreCommand(for: fileURL)",
+    "func scene(_ scene: UIScene, openURLContexts: Set<UIOpenURLContext>)",
 ):
     if marker not in source:
         raise SystemExit(f"preflight: missing {marker}")
@@ -183,6 +189,8 @@ if "BARISTORE_TARBALL" not in environment.read_text():
     raise SystemExit("preflight: bundled BariStore archive URL is missing")
 if "Documents/bin/baristore" not in source:
     raise SystemExit("preflight: first-run BariStore bootstrap is missing")
+if source.count("if let bariStoreCommand = bariStoreCommand(for: fileURL)") != 2:
+    raise SystemExit("preflight: both cold and warm iPhone URL callbacks must use the allowlist")
 project_source = project.read_text()
 for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz"):
     if marker not in project_source:
