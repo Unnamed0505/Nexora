@@ -211,7 +211,6 @@ workflows:
           git -C "$SOURCE_DIR" diff --stat
 
           EXPECTED="$(cat <<'EXPECTED_SOURCE_FILES'
-          LiveContainerSwiftUI/Models/LCAppInfo.h
           LiveContainerSwiftUI/Models/LCAppInfo.m
           LiveContainerSwiftUI/Models/LCAppModel.swift
           LiveContainerSwiftUI/Models/LCStorageManagementModel.swift
