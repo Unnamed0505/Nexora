@@ -122,6 +122,7 @@ jobs:
           python3 patch-switcher-polish.py source
           python3 patch-strata-deck.py source
           python3 patch-memory-donor.py source
+          python3 patch-guest-memory-entitlement.py source
           git -C source diff --check
 
       - name: Verify the exact source edit boundary
@@ -170,7 +171,6 @@ jobs:
           python3 patch-home-display-performance.py source
           python3 patch-builtin-jit.py source strata-source stikjit-source
           python3 patch-memory-support.py source strata-source
-          python3 patch-guest-memory-entitlement.py source
           python3 patch-settings-typecheck.py source
           python3 patch-jit-launch-mode.py source
           python3 patch-local-bridge.py source
