@@ -17,6 +17,9 @@ on:
       - patch-bari-store-source.py
       - patch-bari-store-memory.py
       - patch-bari-liveprocess-memory.py
+      - patch-ashell-bari-exec.py
+      - patch-ashell-ios27.py
+      - build-bari-store-host.sh
       - .github/workflows/validate-source-patches.yml
   workflow_dispatch:
 
@@ -50,7 +53,9 @@ jobs:
             patch-guest-memory-entitlement.py \
             patch-bari-store-source.py \
             patch-bari-store-memory.py \
-            patch-bari-liveprocess-memory.py
+            patch-bari-liveprocess-memory.py \
+            patch-ashell-bari-exec.py \
+            patch-ashell-ios27.py
 
       - name: Fetch the exact upstream source revision
         run: |
@@ -146,4 +151,23 @@ jobs:
             exit 1
           fi
           echo "PASS: BariStore requests and verifies distinct LiveProcess Increased Memory profiles and reapplies all patches after updates."
+
+      - name: Validate the bundled a-Shell BariStore host patch
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/holzschu/a-shell.git ashell
+          git -C ashell checkout --detach 65fd19ed689262ebae83abc4cfe86492a6d2c590
+          mkdir -p ashell/Resources_mini
+          printf 'test archive placeholder\n' > ashell/Resources_mini/BariStore-source.tar.gz
+          printf '#!/bin/sh\nexit 0\n' > ashell/Resources_mini/BariStore-install.sh
+          cp patch-bari-store-source.py ashell/Resources_mini/patch-bari-store-source.py
+          cp patch-bari-store-memory.py ashell/Resources_mini/patch-bari-store-memory.py
+          cp patch-bari-liveprocess-memory.py ashell/Resources_mini/patch-bari-liveprocess-memory.py
+          python3 patch-ashell-ios27.py ashell
+          python3 patch-ashell-bari-exec.py ashell
+          git -C ashell diff --check
+          grep -q 'BARISTORE_PATCH_LIVEPROCESS' ashell/Util/CommandEnvironment.swift
+          grep -q 'patch-bari-liveprocess-memory.py in Resources' ashell/a-Shell.xcodeproj/project.pbxproj
+          grep -q 'patch-bari-liveprocess-memory.py in Resources_mini' ashell/a-Shell.xcodeproj/project.pbxproj
+          echo "PASS: a-Shell mini carries the LiveProcess memory patcher and exports its path to BariStore's self-updater."
 
