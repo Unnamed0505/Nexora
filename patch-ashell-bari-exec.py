@@ -106,8 +106,8 @@ private func bariStoreValidatedCommand(_ words: [String]) -> String? {
     let bootstrap = "if [ -x " + doubleQuote + "$HOME/Documents/bin/baristore" + doubleQuote +
         " ]; then baristore; else sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore; fi"
 
-    if words.count == 1 { return bootstrap }
-    if words == ["baristore", "install"] {
+    if words.count == 1 && words[0] == "baristore" { return bootstrap }
+    if words == ["install"] || words == ["baristore", "install"] {
         return "sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore"
     }
 
