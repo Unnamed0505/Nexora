@@ -14,6 +14,7 @@ archive = root / "Resources_mini/BariStore-source.tar.gz"
 installer = root / "Resources_mini/BariStore-install.sh"
 patch_source = root / "Resources_mini/patch-bari-store-source.py"
 patch_memory = root / "Resources_mini/patch-bari-store-memory.py"
+patch_liveprocess = root / "Resources_mini/patch-bari-liveprocess-memory.py"
 
 
 def replace_once(path: Path, old: str, new: str, label: str) -> None:
@@ -340,10 +341,13 @@ replace_once(
     }
     let bariStorePatchSource = URL(fileURLWithPath: resourcePath).appendingPathComponent("patch-bari-store-source.py")
     let bariStorePatchMemory = URL(fileURLWithPath: resourcePath).appendingPathComponent("patch-bari-store-memory.py")
+    let bariStorePatchLiveProcess = URL(fileURLWithPath: resourcePath).appendingPathComponent("patch-bari-liveprocess-memory.py")
     if FileManager.default.isReadableFile(atPath: bariStorePatchSource.path),
-       FileManager.default.isReadableFile(atPath: bariStorePatchMemory.path) {
+       FileManager.default.isReadableFile(atPath: bariStorePatchMemory.path),
+       FileManager.default.isReadableFile(atPath: bariStorePatchLiveProcess.path) {
         setenv("BARISTORE_PATCH_SOURCE", bariStorePatchSource.path, 1)
         setenv("BARISTORE_PATCH_MEMORY", bariStorePatchMemory.path, 1)
+        setenv("BARISTORE_PATCH_LIVEPROCESS", bariStorePatchLiveProcess.path, 1)
     }
     setenv("COLORTERM", "truecolor", 1) // tell programs that we can display 16-bit colors (required by Python package rich).''',
     "point the BariStore installer at the bundled pinned source archive"
@@ -357,6 +361,7 @@ replace_once(
         A11B570E0000000000000003 /* BariStore-install.sh in Resources */ = {isa = PBXBuildFile; fileRef = A11B570E0000000000000004 /* BariStore-install.sh */; };
         A11B570E0000000000000005 /* patch-bari-store-source.py in Resources */ = {isa = PBXBuildFile; fileRef = A11B570E0000000000000006 /* patch-bari-store-source.py */; };
         A11B570E0000000000000007 /* patch-bari-store-memory.py in Resources */ = {isa = PBXBuildFile; fileRef = A11B570E0000000000000008 /* patch-bari-store-memory.py */; };
+        A11B570E0000000000000009 /* patch-bari-liveprocess-memory.py in Resources */ = {isa = PBXBuildFile; fileRef = A11B570E000000000000000A /* patch-bari-liveprocess-memory.py */; };
 /* End PBXBuildFile section */''',
     "add BariStore archive resource build-file entry"
 )
@@ -368,6 +373,7 @@ replace_once(
         A11B570E0000000000000004 /* BariStore-install.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "BariStore-install.sh"; path = "Resources_mini/BariStore-install.sh"; sourceTree = SOURCE_ROOT; };
         A11B570E0000000000000006 /* patch-bari-store-source.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; name = "patch-bari-store-source.py"; path = "Resources_mini/patch-bari-store-source.py"; sourceTree = SOURCE_ROOT; };
         A11B570E0000000000000008 /* patch-bari-store-memory.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; name = "patch-bari-store-memory.py"; path = "Resources_mini/patch-bari-store-memory.py"; sourceTree = SOURCE_ROOT; };
+        A11B570E000000000000000A /* patch-bari-liveprocess-memory.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; name = "patch-bari-liveprocess-memory.py"; path = "Resources_mini/patch-bari-liveprocess-memory.py"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */''',
     "add BariStore archive resource file reference"
 )
@@ -382,6 +388,7 @@ replace_once(
 \t\t\t\tA11B570E0000000000000004 /* BariStore-install.sh */,
 \t\t\t\tA11B570E0000000000000006 /* patch-bari-store-source.py */,
 \t\t\t\tA11B570E0000000000000008 /* patch-bari-store-memory.py */,
+\t\t\t\tA11B570E000000000000000A /* patch-bari-liveprocess-memory.py */,
 \t\t\t);
 \t\t\tname = Resources_mini;''',
     "add all BariStore runtime resources to the Resources_mini group"
@@ -404,7 +411,8 @@ replace_once(
 \t\t\t\tA11B570E0000000000000001 /* BariStore-source.tar.gz in Resources */,
 \t\t\t\tA11B570E0000000000000003 /* BariStore-install.sh in Resources */,
 \t\t\t\tA11B570E0000000000000005 /* patch-bari-store-source.py in Resources */,
-\t\t\t\tA11B570E0000000000000007 /* patch-bari-store-memory.py in Resources */,''',
+\t\t\t\tA11B570E0000000000000007 /* patch-bari-store-memory.py in Resources */,
+\t\t\t\tA11B570E0000000000000009 /* patch-bari-liveprocess-memory.py in Resources */,''',
     "copy BariStore source archive into the a-Shell mini app bundle"
 )
 
@@ -412,7 +420,7 @@ if not archive.is_file() or archive.stat().st_size == 0:
     raise SystemExit(f"preflight: pinned BariStore source archive is missing: {archive}")
 if not installer.is_file() or installer.stat().st_size == 0:
     raise SystemExit(f"preflight: pinned BariStore installer is missing: {installer}")
-for patcher in (patch_source, patch_memory):
+for patcher in (patch_source, patch_memory, patch_liveprocess):
     if not patcher.is_file() or patcher.stat().st_size == 0:
         raise SystemExit(f"preflight: BariStore self-update patcher is missing: {patcher}")
 
@@ -435,12 +443,12 @@ if "sidestoreData.utf8.count <= 65536" not in source or "Data(base64Encoded: sid
     raise SystemExit("preflight: SideStore Base64 and its 64 KiB handoff limit are not validated")
 if "Consume malformed ashellmini URLs as a no-op" not in source:
     raise SystemExit("preflight: malformed private URLs can still reach the shell handler")
-if any(marker not in environment.read_text() for marker in ("BARISTORE_TARBALL", "BARISTORE_INSTALLER", "BARISTORE_PATCH_SOURCE", "BARISTORE_PATCH_MEMORY")):
+if any(marker not in environment.read_text() for marker in ("BARISTORE_TARBALL", "BARISTORE_INSTALLER", "BARISTORE_PATCH_SOURCE", "BARISTORE_PATCH_MEMORY", "BARISTORE_PATCH_LIVEPROCESS")):
     raise SystemExit("preflight: bundled BariStore archive, installer or self-update patcher path is missing")
 if "Documents/bin/baristore" not in source:
     raise SystemExit("preflight: first-run BariStore bootstrap is missing")
 project_source = project.read_text()
-for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz", "BariStore-install.sh in Resources", "Resources_mini/BariStore-install.sh", "patch-bari-store-source.py in Resources", "Resources_mini/patch-bari-store-source.py", "patch-bari-store-memory.py in Resources", "Resources_mini/patch-bari-store-memory.py"):
+for marker in ("BariStore-source.tar.gz in Resources", "Resources_mini/BariStore-source.tar.gz", "BariStore-install.sh in Resources", "Resources_mini/BariStore-install.sh", "patch-bari-store-source.py in Resources", "Resources_mini/patch-bari-store-source.py", "patch-bari-store-memory.py in Resources", "Resources_mini/patch-bari-store-memory.py", "patch-bari-liveprocess-memory.py in Resources", "Resources_mini/patch-bari-liveprocess-memory.py"):
     if marker not in project_source:
         raise SystemExit(f"preflight: a-Shell mini project is missing {marker}")
 print("PASS: BariStore URLs use the allowlist; pinned source, installer and self-update patchers are bundled.")
