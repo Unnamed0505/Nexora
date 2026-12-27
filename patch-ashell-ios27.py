@@ -66,20 +66,22 @@ if list_end < 0:
     raise SystemExit("a-Shell Xcode 27 preflight: a-Shell-mini configuration list is incomplete")
 configuration_list = project_source[list_position:list_end]
 
-configuration_ids = re.findall(
-    r"([A-F0-9]{24}) /\* (?:Debug|Release) \*/",
+configuration_entries = re.findall(
+    r"([A-F0-9]{24}) /\* (Debug|Release) \*/",
     configuration_list,
 )
-if len(configuration_ids) != 2:
+if sorted(name for _, name in configuration_entries) != ["Debug", "Release"]:
     raise SystemExit(
         "a-Shell Xcode 27 preflight: expected Debug and Release a-Shell-mini configurations"
     )
 
-for configuration_id in configuration_ids:
-    configuration_marker = f"{configuration_id} /* "
+for configuration_id, configuration_name in configuration_entries:
+    configuration_marker = f"{configuration_id} /* {configuration_name} */ = {{"
     configuration_position = project_source.find(configuration_marker)
+    if configuration_position < 0:
+        raise SystemExit("a-Shell Xcode 27 preflight: an a-Shell-mini build configuration is missing")
     configuration_end = project_source.find("\n\t\t};", configuration_position)
-    if configuration_position < 0 or configuration_end < 0:
+    if configuration_end < 0:
         raise SystemExit("a-Shell Xcode 27 preflight: an a-Shell-mini build configuration is incomplete")
     configuration = project_source[configuration_position:configuration_end]
     if not re.search(
