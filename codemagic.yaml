@@ -50,6 +50,39 @@ workflows:
           chmod +x "$CM_BUILD_DIR/dylibify"
           sudo mv "$CM_BUILD_DIR/dylibify" /usr/local/bin/dylibify
 
+      - name: Validate patch scripts
+        script: |
+          set -euo pipefail
+          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
+          python3 -m py_compile \
+            "$CM_BUILD_DIR/patch-app-grid.py" \
+            "$CM_BUILD_DIR/patch-home-screen.py" \
+            "$CM_BUILD_DIR/patch-multitask-switcher.py" \
+            "$CM_BUILD_DIR/patch-switcher-polish.py" \
+            "$CM_BUILD_DIR/patch-strata-deck.py" \
+            "$CM_BUILD_DIR/patch-switcher-ios27.py" \
+            "$CM_BUILD_DIR/patch-memory-donor.py" \
+            "$CM_BUILD_DIR/patch-interface-enhancements.py" \
+            "$CM_BUILD_DIR/patch-home-display-performance.py" \
+            "$CM_BUILD_DIR/patch-builtin-jit.py" \
+            "$CM_BUILD_DIR/patch-jit-launch-mode.py" \
+            "$CM_BUILD_DIR/patch-local-bridge.py" \
+            "$CM_BUILD_DIR/patch-bari-store-host.py" \
+            "$CM_BUILD_DIR/patch-bari-store-source.py" \
+            "$CM_BUILD_DIR/patch-bari-store-memory.py" \
+            "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
+            "$CM_BUILD_DIR/patch-ashell-ios27.py" \
+            "$CM_BUILD_DIR/patch-memory-support.py" \
+            "$CM_BUILD_DIR/patch-settings-typecheck.py" \
+            "$CM_BUILD_DIR/patch-final-home-fixes.py" \
+            "$CM_BUILD_DIR/patch-background-and-grid.py" \
+            "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
+            "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
+            "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
+            "$CM_BUILD_DIR/package-standalone-sidestore.py" \
+            "$CM_BUILD_DIR/embed-jit-helper.py"
+
+
       - name: Build pinned BariStore a-Shell mini host IPA
         script: |
           set -euo pipefail
@@ -110,38 +143,6 @@ workflows:
             -framework build/StikJIT-iOS.xcarchive/Products/Library/Frameworks/StikJIT.framework \
             -output "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework"
           test -s "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework/StikJIT"
-
-      - name: Validate patch scripts
-        script: |
-          set -euo pipefail
-          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
-          python3 -m py_compile \
-            "$CM_BUILD_DIR/patch-app-grid.py" \
-            "$CM_BUILD_DIR/patch-home-screen.py" \
-            "$CM_BUILD_DIR/patch-multitask-switcher.py" \
-            "$CM_BUILD_DIR/patch-switcher-polish.py" \
-            "$CM_BUILD_DIR/patch-strata-deck.py" \
-            "$CM_BUILD_DIR/patch-switcher-ios27.py" \
-            "$CM_BUILD_DIR/patch-memory-donor.py" \
-            "$CM_BUILD_DIR/patch-interface-enhancements.py" \
-            "$CM_BUILD_DIR/patch-home-display-performance.py" \
-            "$CM_BUILD_DIR/patch-builtin-jit.py" \
-            "$CM_BUILD_DIR/patch-jit-launch-mode.py" \
-            "$CM_BUILD_DIR/patch-local-bridge.py" \
-            "$CM_BUILD_DIR/patch-bari-store-host.py" \
-            "$CM_BUILD_DIR/patch-bari-store-source.py" \
-            "$CM_BUILD_DIR/patch-bari-store-memory.py" \
-            "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
-            "$CM_BUILD_DIR/patch-ashell-ios27.py" \
-            "$CM_BUILD_DIR/patch-memory-support.py" \
-            "$CM_BUILD_DIR/patch-settings-typecheck.py" \
-            "$CM_BUILD_DIR/patch-final-home-fixes.py" \
-            "$CM_BUILD_DIR/patch-background-and-grid.py" \
-            "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
-            "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
-            "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
-            "$CM_BUILD_DIR/package-standalone-sidestore.py" \
-            "$CM_BUILD_DIR/embed-jit-helper.py"
 
       - name: Apply source patches and validate the reviewed file set
         script: |
