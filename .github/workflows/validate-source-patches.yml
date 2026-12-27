@@ -60,7 +60,7 @@ jobs:
           from pathlib import Path
 
           source = Path('codemagic.yaml').read_text()
-          start_marker = '          EXPECTED="$(cat <<\\'EXPECTED_SOURCE_FILES\\'\n'
+          start_marker = "          EXPECTED=\"$(cat <<'EXPECTED_SOURCE_FILES'\n"
           end_marker = '\n          EXPECTED_SOURCE_FILES\n          )"'
           start = source.find(start_marker)
           if start < 0:
