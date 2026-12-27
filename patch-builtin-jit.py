@@ -523,18 +523,7 @@ replace_once(
                     } label: {
                         Text("lc.settings.jitEnabler".loc)
                     }
-                    if JITEnabler == .BuiltIn {
-                        if #available(iOS 17.4, *) {
-                            NavigationLink {
-                                LiveBoardJITSetup()
-                            } label: {
-                                Label("Built-in JIT setup", systemImage: "cpu")
-                            }
-                        } else {
-                            Label("Built-in JIT requires iOS 17.4 or later.", systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    builtInJITSettingsRow
 
                 } header: {''',
     "expose Built-in JIT pairing and preparation controls in Settings"
