@@ -83,8 +83,8 @@ test -s "$MINI_APP/a-Shell-mini"
 test -s "$MINI_APP/Frameworks/ios_system.framework/ios_system"
 test -s "$MINI_APP/Frameworks/Python.framework/Python"
 test -s "$MINI_APP/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend"
-test -s "$MINI_APP/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl"
-test -s "$MINI_APP/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding"
+test -s "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl"
+test -s "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding"
 test -s "$MINI_APP/Resources_mini/Library/lib/python3.13/python-mini.tar.gz"
 test -s "$MINI_APP/Resources_mini/Library/lib/python3.13/python-stdlib.tar.gz"
 tar -tzf "$MINI_APP/Resources_mini/Library/lib/python3.13/python-mini.tar.gz" | grep "cryptography/__init__.py" >/dev/null
@@ -175,8 +175,8 @@ required = [
     "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
     "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
     "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
-    "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl",
-    "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding",
+    "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl",
+    "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding",
 ]
 with zipfile.ZipFile(ipa) as outer:
     bad = outer.testzip()

@@ -356,14 +356,14 @@ workflows:
                       "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
                       "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
                       "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
-                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl",
-                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding",
+                      "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl",
+                      "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding",
                   ]
                   missing_host = [item for item in host_required if item not in host_names]
                   if missing_host:
                       raise SystemExit("BariStore host is missing: " + ", ".join(missing_host))
                   mini_info = plistlib.loads(host.read("Payload/a-Shell-mini.app/Info.plist"))
-                  assert mini_info["CFBundleIdentifier"] == "com.kdt.livecontainer.baristorehost"
+                  assert mini_info["CFBundleIdentifier"] == "com.barismd.baristorehost"
                   assert mini_info["ShellWorkerCount"] == 0
                   assert "INIntentsSupported" not in mini_info
                   schemes = {scheme for row in mini_info.get("CFBundleURLTypes", []) for scheme in row.get("CFBundleURLSchemes", [])}
