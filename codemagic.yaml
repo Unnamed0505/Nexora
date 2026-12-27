@@ -453,10 +453,15 @@ workflows:
             exit 1
           fi
 
-          curl --fail-with-body --silent --show-error --max-time 300 \
+          # Telegram Bot API rejects documents above its upload limit with HTTP 413.
+          # Keep the IPA as a Codemagic artifact even when Telegram cannot accept it.
+          if ! curl --fail-with-body --silent --show-error --max-time 300 \
             -F "chat_id=6718645649" \
             -F "document=@${IPA};type=application/octet-stream;filename=LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa" \
-            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument"
+            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument"; then
+            echo "WARNING: Telegram upload failed (possibly HTTP 413). The IPA remains available in Codemagic Artifacts."
+            exit 0
+          fi
 
     artifacts:
       - output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa
