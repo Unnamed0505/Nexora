@@ -400,18 +400,29 @@ replace_once(
         }
         if payload.hasPrefix("exec?") {
             guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  components.host?.lowercased() == "exec",
+                  components.path.isEmpty,
                   components.queryItems?.count == 1,
                   let encoded = components.queryItems?.first(where: { $0.name == "cmd" })?.value,
+                  encoded.utf8.count <= 8192,
                   let data = Data(base64Encoded: encoded),
                   let command = String(data: data, encoding: .utf8),
-                  command.utf8.count <= 512,
-                  command.range(of: #"^baristore(?: [A-Za-z0-9._:/+-]+){0,16}$"#,
-                                options: .regularExpression) != nil else {
+                  command.utf8.count <= 4096,
+                  !command.unicodeScalars.contains(where: {
+                      $0.value == 0 || $0.value == 10 || $0.value == 13
+                  }) else {
                 return nil
             }
+            // The hidden guest applies the canonical BariStore command allowlist.
             return url
         }
-        if payload.hasPrefix("baristore module ") || payload.hasPrefix("baristore action ") {
+        if payload.hasPrefix("baristore module ") ||
+           payload.hasPrefix("baristore action ") ||
+           payload.hasPrefix("baristore openjit ") {
+            return url
+        }
+        if ["baristore refresh", "baristore update", "baristore log",
+            "baristore expiry", "baristore expiry --json"].contains(payload) {
             return url
         }
         guard payload.hasPrefix("baristore open ") else { return nil }
@@ -562,7 +573,7 @@ print("Added the host Local Network permission description and Remote Pairing Bo
 for path, markers in (
     (settings, ('Label("BariStore", systemImage: "bag")', "openBariStore()")),
     (tab, ('url.scheme?.lowercased() == "ashellmini"',)),
-    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'payload.hasPrefix("baristore open ")', 'firstToken.split(separator: ".")', 'openBariStoreURL')),
+    (app_list, ('installAsBariStoreHost: Bool = false', 'installAsBariStoreHost ? []', 'LCBariStoreHost', 'validatedBariStoreURL', 'payload.hasPrefix("baristore openjit ")', 'baristore refresh', 'components.host?.lowercased() == "exec"', 'firstToken.split(separator: ".")', 'openBariStoreURL')),
     (info_plist, ('<string>ashellmini</string>', 'NSLocalNetworkUsageDescription', '_remotepairing._tcp')),
     (project, ('BariStoreHost.ipa', 'A-Shell-LICENSE.txt', 'BariStore-THIRD-PARTY-NOTICES.md')),
 ):
