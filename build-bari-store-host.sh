@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$CM_BUILD_DIR"
+LC_SOURCE="$ROOT/LiveContainer"
+BARI_DIR="$ROOT/baristore-source"
+ASHELL_DIR="$ROOT/ashell-source"
+WORK="$ROOT/output/baristore-host"
+RESOURCES="$LC_SOURCE/Resources"
+
+BARI_SHA="435d1963d97401891d337fa59de9188ab06c837b"
+ASHELL_SHA="65fd19ed689262ebae83abc4cfe86492a6d2c590"
+
+mkdir -p "$WORK" "$RESOURCES"
+
+echo "Fetching BariStore at $BARI_SHA"
+git clone --no-checkout https://github.com/barismd/BariStore.git "$BARI_DIR"
+git -C "$BARI_DIR" checkout --detach "$BARI_SHA"
+python3 "$ROOT/patch-bari-store-source.py" "$BARI_DIR"
+python3 "$BARI_DIR/baristore/validate.py"
+
+python3 - "$BARI_DIR" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+root = Path(sys.argv[1])
+expected = {"baristore/page/options.js"}
+status = subprocess.check_output(
+    ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+    text=True
+)
+actual = {line[3:] for line in status.splitlines()}
+if actual != expected:
+    raise SystemExit(f"Unexpected BariStore source modifications: {sorted(actual)}")
+PY
+
+TARBALL_ROOT="$WORK/tar-root/BariStore-$BARI_SHA"
+mkdir -p "$TARBALL_ROOT"
+ditto "$BARI_DIR/baristore" "$TARBALL_ROOT/baristore"
+cp "$BARI_DIR/LICENSE" "$TARBALL_ROOT/LICENSE"
+tar -czf "$WORK/BariStore-source.tar.gz" -C "$WORK/tar-root" "BariStore-$BARI_SHA"
+test -s "$WORK/BariStore-source.tar.gz"
+tar -tzf "$WORK/BariStore-source.tar.gz" | grep "BariStore-$BARI_SHA/baristore/validate.py" >/dev/null
+tar -tzf "$WORK/BariStore-source.tar.gz" | grep "BariStore-$BARI_SHA/baristore/crypto.py" >/dev/null
+
+echo "Fetching a-Shell mini at $ASHELL_SHA"
+git clone --no-checkout https://github.com/holzschu/a-shell.git "$ASHELL_DIR"
+git -C "$ASHELL_DIR" checkout --detach "$ASHELL_SHA"
+git -C "$ASHELL_DIR" submodule update --init --recursive -- SwiftTerm
+python3 "$ROOT/patch-ashell-bari-exec.py" "$ASHELL_DIR"
+
+python3 - "$ASHELL_DIR" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+root = Path(sys.argv[1])
+expected = {"a-Shell/SceneDelegate.swift", "Util/CommandEnvironment.swift"}
+status = subprocess.check_output(
+    ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+    text=True
+)
+actual = {line[3:] for line in status.splitlines()}
+if actual != expected:
+    raise SystemExit(f"Unexpected a-Shell source modifications: {sorted(actual)}")
+PY
+
+cd "$ASHELL_DIR"
+echo "Building a-Shell mini for iOS device with its pinned Python and cryptography frameworks"
+uv run ci/build-app.py build a-Shell-mini device
+
+MINI_APP="$ASHELL_DIR/.build/app/a-Shell-mini-device/Build/Products/Debug-iphoneos/a-Shell-mini.app"
+test -s "$MINI_APP/a-Shell-mini"
+test -s "$MINI_APP/Frameworks/ios_system.framework/ios_system"
+test -s "$MINI_APP/Frameworks/Python.framework/Python"
+test -s "$MINI_APP/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend"
+test -s "$MINI_APP/Resources_mini/Library/lib/python3.13/python-mini.tar.gz"
+test -s "$MINI_APP/Resources_mini/Library/lib/python3.13/python-stdlib.tar.gz"
+tar -tzf "$MINI_APP/Resources_mini/Library/lib/python3.13/python-mini.tar.gz" | grep "cryptography/__init__.py" >/dev/null
+
+# The tarball lives in the guest bundle, so BariStore's existing installer can fetch it by file://.
+cp "$WORK/BariStore-source.tar.gz" "$MINI_APP/BariStore-source.tar.gz"
+
+python3 - "$MINI_APP/Info.plist" <<'PY'
+from pathlib import Path
+import plistlib
+import sys
+
+path = Path(sys.argv[1])
+data = plistlib.loads(path.read_bytes())
+data["CFBundleIdentifier"] = "com.kdt.livecontainer.baristorehost"
+data["ShellWorkerCount"] = 0
+data.pop("INIntentsSupported", None)
+schemes = {
+    scheme
+    for item in data.get("CFBundleURLTypes", [])
+    for scheme in item.get("CFBundleURLSchemes", [])
+}
+if "ashellmini" not in schemes:
+    raise SystemExit("a-Shell mini does not register its ashellmini URL scheme")
+path.write_bytes(plistlib.dumps(data, fmt=plistlib.FMT_XML, sort_keys=False))
+PY
+
+# LiveContainer removes guest PlugIns. The embedded host uses a strict URL command route
+# and Shortcuts' system Open URL action instead of a-Shell Intent/Worker extensions.
+if [ -d "$MINI_APP/PlugIns" ]; then
+  rm -rf "$MINI_APP/PlugIns"
+fi
+test ! -d "$MINI_APP/PlugIns"
+/usr/libexec/PlistBuddy -c 'Print :ShellWorkerCount' "$MINI_APP/Info.plist" | grep -qx '0'
+/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$MINI_APP/Info.plist" | grep -qx 'com.kdt.livecontainer.baristorehost'
+
+cat > "$WORK/A-Shell-THIRD-PARTY-NOTICES.md" <<'EOF'
+# Embedded a-Shell mini notices
+
+This hidden service guest is built from holzschu/a-shell revision
+65fd19ed689262ebae83abc4cfe86492a6d2c590. The a-Shell source license is
+included as A-Shell-LICENSE.txt (BSD 3-Clause).
+
+The mini runtime includes CPython 3.13 and the native extension frameworks
+pinned by the a-Shell xcfs/frameworks.json manifest at that revision.
+BariStore's own THIRD_PARTY_NOTICES.md identifies the a-Shell cryptography
+dependency as Apache-2.0 OR BSD-3-Clause. The corresponding upstream source
+and framework pins remain in the a-Shell repository and its manifest; this
+notice does not replace the licenses of those individual components.
+
+Upstream source: https://github.com/holzschu/a-shell
+CPython: https://github.com/holzschu/cpython
+Cryptography: https://github.com/pyca/cryptography
+EOF
+
+cp "$BARI_DIR/LICENSE" "$RESOURCES/BariStore-LICENSE.txt"
+cp "$ASHELL_DIR/LICENSE" "$RESOURCES/A-Shell-LICENSE.txt"
+cp "$BARI_DIR/THIRD_PARTY_NOTICES.md" "$RESOURCES/BariStore-THIRD-PARTY-NOTICES.md"
+cp "$WORK/A-Shell-THIRD-PARTY-NOTICES.md" "$RESOURCES/A-Shell-THIRD-PARTY-NOTICES.md"
+
+rm -rf "$WORK/ipa"
+mkdir -p "$WORK/ipa/Payload"
+ditto "$MINI_APP" "$WORK/ipa/Payload/a-Shell-mini.app"
+(
+  cd "$WORK/ipa"
+  /usr/bin/zip -qry "$WORK/BariStoreHost.ipa" Payload
+)
+test -s "$WORK/BariStoreHost.ipa"
+cp "$WORK/BariStoreHost.ipa" "$RESOURCES/BariStoreHost.ipa"
+
+python3 - "$WORK/BariStoreHost.ipa" <<'PY'
+import io
+import plistlib
+import tarfile
+import sys
+import zipfile
+
+ipa = sys.argv[1]
+required = [
+    "Payload/a-Shell-mini.app/a-Shell-mini",
+    "Payload/a-Shell-mini.app/BariStore-source.tar.gz",
+    "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
+    "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
+    "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
+]
+with zipfile.ZipFile(ipa) as outer:
+    bad = outer.testzip()
+    if bad:
+        raise SystemExit(f"Nested BariStore host IPA CRC failure: {bad}")
+    names = set(outer.namelist())
+    missing = [item for item in required if item not in names]
+    if missing:
+        raise SystemExit("Nested host IPA is incomplete: " + ", ".join(missing))
+    info = plistlib.loads(outer.read("Payload/a-Shell-mini.app/Info.plist"))
+    assert info["CFBundleIdentifier"] == "com.kdt.livecontainer.baristorehost"
+    assert info["ShellWorkerCount"] == 0
+    assert "INIntentsSupported" not in info
+    schemes = {s for row in info.get("CFBundleURLTypes", []) for s in row.get("CFBundleURLSchemes", [])}
+    assert "ashellmini" in schemes
+    assert not any(n.startswith("Payload/a-Shell-mini.app/PlugIns/") for n in names)
+    data = outer.read("Payload/a-Shell-mini.app/BariStore-source.tar.gz")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as source:
+        members = set(source.getnames())
+        assert any(n.endswith("/baristore/validate.py") for n in members)
+        assert any(n.endswith("/baristore/crypto.py") for n in members)
+print("PASS: hidden a-Shell mini IPA contains Python, cryptography, ios_system and the pinned BariStore source archive.")
+PY
+
+echo "BariStore host IPA: $WORK/BariStoreHost.ipa"
+echo "a-Shell mini runtime build and nested IPA verification completed."
