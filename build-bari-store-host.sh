@@ -173,7 +173,66 @@ echo "Verifying the installed Metal compiler:"
 xcrun metal --version
 
 echo "Building a-Shell mini for iOS device with its pinned Python and cryptography frameworks"
-uv run ci/build-app.py build a-Shell-mini device
+ASHELL_BUILD_LOG="$WORK/a-shell-mini-xcodebuild.log"
+rm -f "$ASHELL_BUILD_LOG"
+
+# Keep the verbose Xcode output available for diagnosis, but do not force the
+# user to inspect thousands of lines in Codemagic. On failure, print only the
+# first real compiler diagnostics with nearby source context.
+set +e
+uv run ci/build-app.py build a-Shell-mini device >"$ASHELL_BUILD_LOG" 2>&1
+ASHELL_BUILD_STATUS=$?
+set -e
+
+if [ "$ASHELL_BUILD_STATUS" -ne 0 ]; then
+  echo "a-Shell mini build failed (exit $ASHELL_BUILD_STATUS). Extracting compiler diagnostics:"
+  python3 - "$ASHELL_BUILD_LOG" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+lines = path.read_text(errors="replace").splitlines()
+patterns = [
+    re.compile(r"\\berror:\\s", re.IGNORECASE),
+    re.compile(r"\\bfatal error:", re.IGNORECASE),
+    re.compile(r"SwiftCompile|SwiftEmitModule|SwiftDriver", re.IGNORECASE),
+    re.compile(r"BUILD FAILED|returned non-zero exit status", re.IGNORECASE),
+]
+hits = [i for i, line in enumerate(lines) if patterns[0].search(line) or patterns[1].search(line)]
+if hits:
+    # Show each first-level diagnostic with a small amount of surrounding
+    # context. Merge overlapping windows and cap output for readable logs.
+    windows = []
+    for hit in hits[:12]:
+        start, end = max(0, hit - 5), min(len(lines), hit + 9)
+        if windows and start <= windows[-1][1]:
+            windows[-1] = (windows[-1][0], max(windows[-1][1], end))
+        else:
+            windows.append((start, end))
+    emitted = 0
+    for start, end in windows:
+        if emitted >= 180:
+            break
+        print(f"--- Xcode diagnostic lines {start + 1}-{end} ---")
+        for number in range(start, min(end, start + 180 - emitted)):
+            print(f"{number + 1}: {lines[number]}")
+            emitted += 1
+else:
+    # Some Swift driver failures omit a source-level 'error:' line. In that
+    # case retain the driver/compile failure summary and the final traceback.
+    relevant = [i for i, line in enumerate(lines) if patterns[2].search(line) or patterns[3].search(line)]
+    selected = relevant[:30] + list(range(max(0, len(lines) - 35), len(lines)))
+    selected = sorted(set(selected))
+    for number in selected[:100]:
+        print(f"{number + 1}: {lines[number]}")
+
+print(f"Full Xcode log retained at: {path}")
+PY
+  exit "$ASHELL_BUILD_STATUS"
+fi
+
+echo "a-Shell mini Xcode build completed successfully."
 
 MINI_APP="$ASHELL_DIR/.build/app/a-Shell-mini-device/Build/Products/Debug-iphoneos/a-Shell-mini.app"
 test -s "$MINI_APP/a-Shell-mini"
