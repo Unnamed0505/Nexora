@@ -289,18 +289,15 @@ require_file "PythonA cffi backend executable" "$MINI_APP/Frameworks/PythonA_cff
 require_file "PythonA cryptography OpenSSL binding" "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl"
 require_file "PythonA cryptography padding binding" "$MINI_APP/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding"
 
-# Resources_mini/Library is a folder resource in the a-Shell mini target.
-# Xcode copies that folder into the app bundle as Library/, not Resources_mini/Library/.
+# build-app.py extracts the pinned Python resource archives before Xcode copies
+# Resources_mini/Library into the app bundle. The resulting app must contain the
+# live package tree, not the input .tar.gz files.
 MINI_PYTHON_LIB="$MINI_APP/Library/lib/python3.13"
-require_file "CPython mini standard-library archive" "$MINI_PYTHON_LIB/python-mini.tar.gz"
-require_file "CPython full standard-library archive" "$MINI_PYTHON_LIB/python-stdlib.tar.gz"
-
-if tar -tzf "$MINI_PYTHON_LIB/python-mini.tar.gz" | grep -F 'cryptography/__init__.py' >/dev/null; then
-  echo "[PASS] CPython mini archive contains cryptography"
-else
-  echo "[FAIL] CPython mini archive is missing cryptography/__init__.py" >&2
-  exit 1
-fi
+require_file "CPython standard-library encodings package" "$MINI_PYTHON_LIB/encodings/__init__.py"
+require_file "CPython iOS sysconfig data" "$MINI_PYTHON_LIB/_sysconfigdata__ios_arm64-iphoneos.py"
+require_file "BariStore cryptography Python package" "$MINI_PYTHON_LIB/site-packages/cryptography/__init__.py"
+run_check "CPython standard-library packaging check" sh "$ASHELL_DIR/scripts/python-stdlib-tests.sh" --check "$MINI_APP"
+run_check "CPython bytecode packaging check" sh "$ASHELL_DIR/scripts/python-bytecode.sh" --check "$MINI_APP"
 
 # The tarball lives in the guest bundle, so BariStore's existing installer can fetch it by file://.
 cp "$WORK/BariStore-source.tar.gz" "$MINI_APP/BariStore-source.tar.gz"
