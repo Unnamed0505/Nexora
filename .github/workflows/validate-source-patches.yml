@@ -129,37 +129,29 @@ jobs:
         run: |
           set -euo pipefail
           EXPECTED="$(printf '%s\n' \
+            'LiveContainer/LCBootstrap.m' \
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
+            'LiveProcess/LivePlugIn.m' \
+            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
+            'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
+            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
+            'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
+            'LiveContainerSwiftUI/Utilities/Shared.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppSkeletonBanner.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppListView.swift' \
             'LiveContainerSwiftUI/Views/LCTabView.swift' \
-            'LiveContainerSwiftUI/Utilities/Shared.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
-            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
-            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
-            'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
-            'LiveProcess/LivePlugIn.m' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
-            'LiveContainer/LCBootstrap.m' \
-            'LiveContainerSwiftUI/Models/LCAppInfo.h' \
-            'LiveContainerSwiftUI/Models/LCAppInfo.m' \
-            'LiveContainerSwiftUI/Utilities/LCUtils.h' \
-            'LiveContainerSwiftUI/Utilities/LCUtils.m' \
-            'LiveContainerSwiftUI/codesign/CodeSigner.h' \
-            'LiveContainerSwiftUI/codesign/CodeSigner.m' | sort)"
-          ACTUAL="$(git -C source status --porcelain | sed 's/^...//' | sort)"
+            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' | sort)"
+          ACTUAL="$(git -C source status --porcelain --untracked-files=all | sed 's/^...//' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Unexpected changed files; refusing validation:"
             printf '%s\n' "$ACTUAL"
             exit 1
           fi
-          echo "PASS: all patches applied and only approved source files changed."
-          # Revalidate the render-server switcher preview and animation patch.
+          echo "PASS: baseline patch chain modifies only its reviewed source files."
 
-      # Source-chain preflight exercises the current BariStore host installer patch, including early exits and signer failure handling.
       - name: Validate remaining Strata, JIT, Settings and BariStore host patches
         run: |
           set -euo pipefail
