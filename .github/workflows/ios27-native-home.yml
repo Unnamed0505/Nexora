@@ -56,12 +56,20 @@ jobs:
           test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
           echo "Verified clean LiveContainer source: $actual"
 
-      - name: Apply only the requested iOS 27 changes
+      - name: Add Built-in JIT to the clean LiveContainer source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f tools/patch-builtin-jit.py
+          python3 tools/patch-builtin-jit.py source
+
+      - name: Apply only the requested iOS 27 Home and Switcher changes
         shell: bash
         run: |
           set -euo pipefail
           test -f tools/apply-ios27-native-home.py
           python3 tools/apply-ios27-native-home.py --source source
+          git -C source diff --check
 
       - name: Select Xcode 27.2
         uses: maxim-lobanov/setup-xcode@v1
@@ -87,6 +95,13 @@ jobs:
             -destination "generic/platform=iOS" \
             -arch arm64 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-xcodebuild.log | xcbeautify
+
+      - name: Embed the Built-in JIT helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 source/Scripts/embed-builtin-jit-helper.py \
+            "$LC_ARCHIVE_PATH/Products/Applications/LiveContainer.app"
 
       - name: Package a clean IPA without store integrations
         shell: bash
@@ -138,6 +153,37 @@ jobs:
             echo "::error::A third-party store component was found in the IPA"
             exit 1
           fi
+          python3 - "$IPA" <<'PY'
+          import plistlib, sys, zipfile
+          path = sys.argv[1]
+          with zipfile.ZipFile(path) as archive:
+              names = set(archive.namelist())
+              app_info_path = "Payload/LiveContainer.app/Info.plist"
+              helper_info_path = "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/Info.plist"
+              for required in (
+                  app_info_path,
+                  "Payload/LiveContainer.app/PlugIns/LiveProcess.appex/Info.plist",
+                  "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/Info.plist",
+                  "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex/Info.plist",
+                  helper_info_path,
+              ):
+                  if required not in names:
+                      raise SystemExit("Required LiveContainer component missing: " + required)
+              app = plistlib.loads(archive.read(app_info_path))
+              helper = plistlib.loads(archive.read(helper_info_path))
+              if helper.get("CFBundleIdentifier") != app["CFBundleIdentifier"] + ".JITHelper":
+                  raise SystemExit("Built-in JIT helper bundle identifier mismatch")
+              extension = helper.get("NSExtension", {})
+              if extension.get("NSExtensionPrincipalClass") != "LCBuiltInJITRequestHandler":
+                  raise SystemExit("Built-in JIT helper request handler missing")
+              executable = helper.get("CFBundleExecutable")
+              executable_path = "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/" + str(executable)
+              if not executable or executable_path not in names:
+                  raise SystemExit("Built-in JIT helper executable missing")
+              if app.get("CFBundleIdentifier") != "com.kdt.livecontainer":
+                  raise SystemExit("Unexpected LiveContainer bundle identifier")
+          print("PASS: clean LiveContainer bundle, built-in JIT helper and all standard extensions")
+          PY
           echo "Clean IPA verified: $(shasum -a 256 "$IPA")"
 
       - name: Upload build diagnostics
