@@ -169,7 +169,7 @@ remove_dock_guard(
 )
 remove_dock_guard(
     "    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {",
-    "    private func collapsedDockHeight(for width: CGFloat) -> CGFloat {",
+    "    @objc public func cacheCurrentForegroundSwitcherPreview() {",
     "register every virtual guest in the new switcher",
 )
 
