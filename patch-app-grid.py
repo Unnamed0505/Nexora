@@ -501,6 +501,63 @@ replace_once(
     "remove duplicate double-tap recognizer"
 )
 
+
+# The legacy Run control stays as the hit target for a single-tap launch, but
+# becomes visually transparent so the icon itself is what users see.
+replace_once(
+    banner,
+    """    private var progress = 0.0
+
+    override var intrinsicContentSize: CGSize {""",
+    """    private var progress = 0.0
+    private var iconOnlyPresentation = false
+
+    func useIconOnlyPresentation() {
+        iconOnlyPresentation = true
+        titleLabel.isHidden = true
+        baseLayer.backgroundColor = UIColor.clear.cgColor
+        progressCircleLayer.isHidden = true
+        layer.cornerRadius = 0
+    }
+
+    override var intrinsicContentSize: CGSize {""",
+    "transparent icon launch hit target"
+)
+
+replace_once(
+    banner,
+    """        addSubview(runControl)
+
+        NSLayoutConstraint.activate([""",
+    """        addSubview(runControl)
+        runControl.useIconOnlyPresentation()
+
+        NSLayoutConstraint.activate([""",
+    "use the transparent icon launch surface"
+)
+
+replace_once(
+    banner,
+    """        baseLayer.backgroundColor = color.withAlphaComponent(isSigning ? 0.2 : 1).cgColor
+        progressCircleLayer.backgroundColor = color.cgColor
+        progressCircleLayer.isHidden = !isSigning
+        titleLabel.isHidden = isSigning""",
+    """        baseLayer.backgroundColor = iconOnlyPresentation
+            ? UIColor.clear.cgColor
+            : color.withAlphaComponent(isSigning ? 0.2 : 1).cgColor
+        progressCircleLayer.backgroundColor = color.cgColor
+        progressCircleLayer.isHidden = iconOnlyPresentation || !isSigning
+        titleLabel.isHidden = iconOnlyPresentation || isSigning""",
+    "keep the launch hit target visually clear after updates"
+)
+
+replace_once(
+    banner,
+    "        badgeStack.isHidden = sharedBadge.isHidden && jitBadge.isHidden && lockBadge.isHidden && bit32Badge.isHidden",
+    "        badgeStack.isHidden = true",
+    "remove internal status badges from iOS Home Screen icons"
+)
+
 print('App grid and Settings patch completed. Built-in SideStore integration remains intact; only its launcher location changed.')
 
 # UI-only patch: preserve the upstream app model and SideStore implementation unchanged.
