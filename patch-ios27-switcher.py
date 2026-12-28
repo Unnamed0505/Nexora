@@ -94,7 +94,7 @@ replace_once(
     """    @objc private func returnToHome() {
         let manager = MultitaskDockManager.shared
         manager.dismissAppSwitcher()
-        manager.minimizeAllWindows()
+        manager.minimizeForegroundWindowForHome()
     }
 
     @objc private func openSwitcher(_ gesture: UILongPressGestureRecognizer) {
