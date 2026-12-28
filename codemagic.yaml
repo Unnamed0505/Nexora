@@ -160,13 +160,17 @@ workflows:
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
           python3 - <<'PY'
           from pathlib import Path
+          guest = Path("source/LiveProcess/LivePlugIn.m").read_text()
           dock = Path("source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift").read_text()
           checks = {
-              "three-finger gesture does not cancel guest touches": "tap.cancelsTouchesInView = false",
+              "guest three-finger recognizer does not cancel app touches": "gesture.cancelsTouchesInView = NO;",
               "switcher overlay passes non-handle touches through": "if hit === rootViewController?.view { return nil }",
           }
-          for label, needle in checks.items():
-              if needle not in dock:
+          for label, needle, content in (
+              ("guest three-finger recognizer does not cancel app touches", checks["guest three-finger recognizer does not cancel app touches"], guest),
+              ("switcher overlay passes non-handle touches through", checks["switcher overlay passes non-handle touches through"], dock),
+          ):
+              if needle not in content:
                   raise SystemExit(f"Touch-safety check failed: {label}; missing {needle!r}")
               print(f"PASS: {label}")
           PY
