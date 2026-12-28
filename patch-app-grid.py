@@ -33,7 +33,9 @@ replace_once(
     @State private var draggedAppID: String? = nil
     @State private var homeGridSlots: [String] = []
     @State private var lastHomeGridDropIndex: Int? = nil
-    @AppStorage("LCHomeGridSlots", store: LCUtils.appGroupUserDefault) private var savedHomeGridSlots: [String] = []
+    private var savedHomeGridSlots: [String] {
+        LCUtils.appGroupUserDefault.stringArray(forKey: "LCHomeGridSlots") ?? []
+    }
     private let emptyHomeGridSlot = "__LC_HOME_EMPTY_SLOT__"
 
     private var appGridColumnCount: Int {
@@ -81,7 +83,7 @@ replace_once(
             homeGridSlots = normalized
         }
         if savedHomeGridSlots != normalized {
-            savedHomeGridSlots = normalized
+            LCUtils.appGroupUserDefault.set(normalized, forKey: "LCHomeGridSlots")
         }
     }''',
     'responsive app-grid columns and persistent free-position layout'
@@ -162,7 +164,7 @@ replace_once(
                     }
                     .onChange(of: homeGridSlots) { newValue in
                         if savedHomeGridSlots != newValue {
-                            savedHomeGridSlots = newValue
+                            LCUtils.appGroupUserDefault.set(newValue, forKey: "LCHomeGridSlots")
                         }
                     }
                     .animation(searchContext.isTyping ? nil : .easeInOut, value: homeGridSlots)
