@@ -99,6 +99,36 @@ replace_once(
     "remove SideStore-specific launch extension guidance"
 )
 
+# Remove the remaining built-in SideStore URL routes from app and Share Extension.
+tab_view = root / "LiveContainerSwiftUI/Views/LCTabView.swift"
+replace_once(
+    tab_view,
+    '        if url.isFileURL || url.scheme?.lowercased() == "sidestore" {\n',
+    '        if url.isFileURL {\n',
+    "remove SideStore deep-link from main tab router"
+)
+share_main = root / "ShareExtension/main.m"
+replace_once(
+    share_main,
+    '    if([scheme isEqualToString:@"livecontainer"] || [scheme isEqualToString:@"sidestore"]) {\n',
+    '    if([scheme isEqualToString:@"livecontainer"]) {\n',
+    "remove SideStore deep-link from Share Extension launcher"
+)
+info_plist = root / "LiveContainer/Info.plist"
+replace_once(
+    info_plist,
+    '\t\t<string>sidestore</string>\n',
+    "",
+    "remove SideStore URL query registration"
+)
+bootstrap_error = root / "LiveContainer/LCBootstrap.m"
+replace_once(
+    bootstrap_error,
+    'Please go to LiveContainer settings -> tap \\"Import Certificate from SideStore\\" / \\"Import Certificate\\"',
+    'Please go to LiveContainer settings -> tap \\"Import Certificate\\"',
+    "remove SideStore-specific certificate guidance"
+)
+
 # Remove SideStore URL interception from guest tweak hooks; ordinary URLs remain pass-through.
 tweak_hooks = root / "TweakLoader/UIKit+GuestHooks.m"
 source = tweak_hooks.read_text()
@@ -378,6 +408,15 @@ if start < 0 or end < 0 or source.find("    private func launchBuiltInSideStore(
     raise SystemExit("Could not uniquely locate built-in SideStore share launch method")
 share_vm.write_text(source[:start] + source[end:])
 print("Removed built-in SideStore Share Extension launcher")
+
+# The built-in SideStore icon cache helper becomes unused after removing its app row.
+share_source = share_vm.read_text()
+start = share_source.find("    private func builtInSideStoreIconURL() -> URL? {")
+end = share_source.find("    private func iconURL(for appURL: URL) -> URL? {", start)
+if start < 0 or end < 0 or share_source.find("    private func builtInSideStoreIconURL() -> URL? {", start + 1) >= 0:
+    raise SystemExit("Could not uniquely locate builtInSideStoreIconURL()")
+share_vm.write_text(share_source[:start] + share_source[end:])
+print("Removed unused built-in SideStore icon cache helper")
 
 share_models = root / "ShareExtension/ShareModels.swift"
 replace_once(share_models, "    let isBuiltInSideStore: Bool\n", "", "remove built-in SideStore flag from ShareApp model")
