@@ -183,8 +183,6 @@ replace_once(
     }
 """,
     """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
-        guard isDockEnabled() else { return }
-
         DispatchQueue.main.async {
             if let index = self.apps.firstIndex(where: { $0.appUUID == appUUID }) {
                 let existing = self.apps[index]
