@@ -145,12 +145,11 @@ jobs:
               modes = plistlib.loads(Path("source", name).read_bytes()).get("UIBackgroundModes", [])
               if "audio" not in modes:
                   raise SystemExit(f"Audio background mode missing from {name}")
-          settings = Path("source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift").read_text()
-          if 'StrataKeepGuestAlive' not in settings:
-              raise SystemExit("Background keep-alive setting was not added")
-          if 'private var keepGuestAlive = false' not in settings:
-              raise SystemExit("Background keep-alive must remain opt-in by default")
           PY
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
+            echo "Unexpected custom audio-session/background keep-alive code was added."
+            exit 1
+          fi
           git -C source diff --check
           echo "PASS: patchers applied to pinned native LiveContainer source."
           git -C source diff --stat
