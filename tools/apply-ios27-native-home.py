@@ -508,9 +508,8 @@ public struct MultitaskDockSwiftView: View {
                         onTap: { dockManager.returnToHome() },
                         onLongPress: { dockManager.showNativeSwitcher() }
                     )
-                    .frame(width: 30, height: 76)
+                    .frame(width: 32, height: 76)
                     .contentShape(Rectangle())
-                    .offset(x: 7)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
