@@ -1,0 +1,157 @@
+name: LiveContainer — iOS 27 Native Home
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ios27-clean-native-home
+    paths:
+      - ".github/workflows/ios27-native-home.yml"
+      - "tools/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios27-native-home-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LC_SOURCE_REPOSITORY: LiveContainer/LiveContainer
+  # Exact source revision that produced the user's supplied LiveContainer 3.8.18 IPA.
+  LC_SOURCE_REVISION: 527ea7ec64b4a2ac9de4016cc7d20969a32e81f1
+  LC_SCHEME: LiveContainer
+  LC_ARCHIVE_PATH: ${{ runner.temp }}/LiveContainer.xcarchive
+  LC_IPA_PATH: ${{ runner.temp }}/ipa
+
+jobs:
+  build:
+    name: Build clean iOS 27 LiveContainer
+    runs-on: xcode-27
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout this clean build branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout the exact clean LiveContainer source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.LC_SOURCE_REPOSITORY }}
+          ref: ${{ env.LC_SOURCE_REVISION }}
+          path: source
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Verify the upstream baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C source rev-parse HEAD)"
+          test "$actual" = "$LC_SOURCE_REVISION"
+          test -f source/LiveContainer.xcodeproj/project.pbxproj
+          test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
+          echo "Verified clean LiveContainer source: $actual"
+
+      - name: Apply only the requested iOS 27 changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f tools/apply-ios27-native-home.py
+          python3 tools/apply-ios27-native-home.py --source source
+
+      - name: Select Xcode 27.2
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "27.2"
+
+      - name: Install build utility
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install xcbeautify
+
+      - name: Archive LiveContainer
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project source/LiveContainer.xcodeproj \
+            -scheme "$LC_SCHEME" \
+            -archivePath "$LC_ARCHIVE_PATH" \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
+
+      - name: Package a clean IPA without store integrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_SOURCE="$LC_ARCHIVE_PATH/Products/Applications/LiveContainer.app"
+          APP_DEST="$LC_IPA_PATH/Payload/LiveContainer.app"
+          test -d "$APP_SOURCE"
+          mkdir -p "$LC_IPA_PATH/Payload"
+          ditto "$APP_SOURCE" "$APP_DEST"
+
+          # The official clean LiveContainer IPA omits this optional SideStore-only framework.
+          rm -rf "$APP_DEST/Frameworks/SideStoreSupport.framework"
+          rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework"
+
+          python3 - "$APP_DEST/Info.plist" <<'PY'
+          import plistlib, sys
+          from pathlib import Path
+
+          info_path = Path(sys.argv[1])
+          info = plistlib.loads(info_path.read_bytes())
+          if info.get("CFBundleIdentifier") != "com.kdt.livecontainer":
+              raise SystemExit("Unexpected app bundle identifier")
+
+          # Keep the original LiveContainer URL scheme, but do not register SideStore as an app URL handler.
+          for entry in info.get("CFBundleURLTypes", []):
+              schemes = [str(x).lower() for x in entry.get("CFBundleURLSchemes", [])]
+              if "sidestore" in schemes or any(x.startswith("sidestore-") for x in schemes):
+                  raise SystemExit("SideStore URL handler found in clean app metadata")
+          PY
+
+          test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
+          test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          (
+            cd "$LC_IPA_PATH"
+            /usr/bin/zip -qry "$GITHUB_WORKSPACE/out/LiveContainer-iOS27-Native-Home.ipa" Payload \
+              -x "._*" -x ".DS_Store" -x "__MACOSX"
+          )
+          test -s "$GITHUB_WORKSPACE/out/LiveContainer-iOS27-Native-Home.ipa"
+
+      - name: Verify the final IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPA="$GITHUB_WORKSPACE/out/LiveContainer-iOS27-Native-Home.ipa"
+          unzip -tq "$IPA"
+          if unzip -Z1 "$IPA" | grep -Eiq 'SideStoreApp\.framework|SideStoreSupport\.framework|Baristore'; then
+            echo "::error::A third-party store component was found in the IPA"
+            exit 1
+          fi
+          echo "Clean IPA verified: $(shasum -a 256 "$IPA")"
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iOS27-Native-Home-Diagnostics-${{ github.run_number }}
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload the clean IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveContainer-iOS27-Native-Home
+          path: out/LiveContainer-iOS27-Native-Home.ipa
+          if-no-files-found: error
+          retention-days: 14
