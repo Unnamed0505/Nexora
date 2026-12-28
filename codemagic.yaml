@@ -160,19 +160,33 @@ workflows:
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
           python3 - <<'PY'
           from pathlib import Path
+          import re
           guest = Path("source/LiveProcess/LivePlugIn.m").read_text()
           dock = Path("source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift").read_text()
+          decorated = Path("source/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m").read_text()
           checks = {
               "guest three-finger recognizer does not cancel app touches": "gesture.cancelsTouchesInView = NO;",
               "switcher overlay passes non-handle touches through": "if hit === rootViewController?.view { return nil }",
           }
-          for label, needle, content in (
+          for label, needle, source in (
               ("guest three-finger recognizer does not cancel app touches", checks["guest three-finger recognizer does not cancel app touches"], guest),
               ("switcher overlay passes non-handle touches through", checks["switcher overlay passes non-handle touches through"], dock),
           ):
-              if needle not in content:
+              if needle not in source:
                   raise SystemExit(f"Touch-safety check failed: {label}; missing {needle!r}")
               print(f"PASS: {label}")
+          minimize = re.search(r"- \\(void\\)minimizeWindow \\{(?P<body>.*?)\\n\\}", decorated, re.S)
+          if not minimize:
+              raise SystemExit("Could not inspect DecoratedAppSceneViewController.minimizeWindow")
+          body = minimize.group("body")
+          if "cacheSwitcherPreviewForAppUUID" not in body:
+              raise SystemExit("Switcher preview must be cached before hiding the guest window")
+          forbidden = ("terminate", "appSceneVCAppDidExit", "invalidate", "exit(0)", "kill(")
+          if any(token in body for token in forbidden):
+              raise SystemExit("Minimize action unexpectedly terminates or invalidates the guest process")
+          if "self.view.hidden = YES;" not in body or "self.view.alpha = 0;" not in body:
+              raise SystemExit("Minimize action no longer uses the native hide-only behavior")
+          print("PASS: Strata Deck minimize only hides the guest window; it does not terminate the guest process")
           PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
