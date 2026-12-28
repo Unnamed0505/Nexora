@@ -57,6 +57,49 @@ replace_method(
     "remove the legacy dock surface"
 )
 
+# The iOS 27 switcher replaces the old Run/Multitask toggle in the icon menu.
+app_banner_controller = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift"
+replace_once(
+    app_banner_controller,
+    """        // Multitask Toggle
+        if #available(iOS 16.0, *) {
+            let shouldLaunchInMultitaskMode = model.shouldLaunchInMultitaskMode
+            sectionChildren.append(UIAction(
+                title: shouldLaunchInMultitaskMode ? "lc.appBanner.run".loc : "lc.appBanner.multitask".loc,
+                image: UIImage(systemName: shouldLaunchInMultitaskMode ? "play.fill" : "macwindow.badge.plus")
+            ) { [weak self] _ in
+                Task { [weak self] in
+                    await self?.runApp(multitask: !shouldLaunchInMultitaskMode)
+                }
+            })
+        }
+
+""",
+    "",
+    "remove the legacy Run/Multitask mode action from the icon menu"
+)
+
+# Hide the old multitasking settings screen; its window/Dock model is no longer user-facing.
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+replace_once(
+    settings,
+    """                if #available(iOS 16.1, *) {
+                    Section {
+                        NavigationLink {
+                            LCMultitaskSettingView()
+                        } label: {
+                            Text("lc.appBanner.multitask".loc)
+                        }
+                    } footer: {
+                        Text("lc.settings.multitaskDesc".loc)
+                    }
+                }
+                
+""",
+    "",
+    "remove the legacy multitasking settings screen"
+)
+
 # The old Dock width/collapse controls no longer affect the edge handle.
 # Keep the rest of the multitasking settings that govern guest-window lifecycle.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCMultitaskSettingView.swift"
