@@ -120,6 +120,45 @@ replace_once(
     "cache frontmost app snapshot before minimizing"
 )
 
+replace_once(
+    dock,
+    """                Color.black.opacity(isPresented ? 0.64 : 0)""",
+    """                Color.black.opacity(isPresented ? 0.97 : 0)""",
+    "make switcher backdrop near-black"
+)
+
+replace_once(
+    dock,
+    """        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 30))""",
+    """        .background(Color.black.opacity(0.99))
+        .overlay {
+            RoundedRectangle(cornerRadius: 30)
+                .fill(.ultraThinMaterial)
+                .environment(\\.colorScheme, .dark)
+                .opacity(0.08)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 30))""",
+    "make card surface near-black while retaining subtle glass"
+)
+
+replace_once(
+    dock,
+    """            HStack(spacing: 10) {
+                if let icon = app.appInfo?.iconIsDarkIcon(false) {""",
+    """            HStack(spacing: 10) {
+                if app.appUUID == dockManager.switcherForegroundAppUUID {
+                    Text("ACTIVE")
+                        .font(.system(size: 9, weight: .heavy, design: .rounded))
+                        .tracking(0.8)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.white, in: Capsule())
+                }
+                if let icon = app.appInfo?.iconIsDarkIcon(false) {""",
+    "show an explicit active card marker"
+)
 
 replace_once(
     dock,
@@ -308,6 +347,63 @@ private struct SwitcherPagingBehavior: ViewModifier {
     "replace proxy snapshot host with native paging modifiers"
 )
 
+# Apply the selected app appearance to the overlay's independently hosted SwiftUI tree.
+replace_once(
+    dock,
+    """                let root = AnyView(MultitaskAppSwitcherView().environmentObject(self))""",
+    """                let theme = LCUtils.appGroupUserDefault.string(forKey: "LCInterfaceTheme") ?? "system"
+                let colorScheme: ColorScheme? = theme == "dark" ? .dark : (theme == "light" ? .light : nil)
+                let root = AnyView(
+                    MultitaskAppSwitcherView()
+                        .environmentObject(self)
+                        .preferredColorScheme(colorScheme)
+                )""",
+    "synchronize switcher and Liquid Glass appearance with app theme"
+)
+
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+replace_once(
+    decorated,
+    """- (void)minimizeWindow {
+    if (self.view.hidden) return;""",
+    """- (void)minimizeWindow {
+    if (self.view.hidden) return;
+    [MultitaskDockManager.shared cacheSwitcherPreviewForAppUUID:self.dataUUID];""",
+    "cache app preview on direct minimize action"
+)
+
+app = root / "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift"
+replace_once(
+    app,
+    """struct LiveContainerSwiftUIApp : SwiftUI.App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate""",
+    """struct LiveContainerSwiftUIApp : SwiftUI.App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @AppStorage("LCInterfaceTheme", store: LCUtils.appGroupUserDefault) private var interfaceTheme = "system" """.rstrip(),
+    "read shared appearance preference at the app root"
+)
+
+replace_once(
+    app,
+    """            LCTabView()
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+                .environmentObject(DataManager.shared.model)
+                .preferredColorScheme(
+                    interfaceTheme == "dark" ? .dark :
+                    (interfaceTheme == "light" ? .light : nil)
+                )""",
+    """            LCTabView()
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+                .environmentObject(DataManager.shared.model)
+                .environmentObject(LCAppSortManager.shared)
+                .preferredColorScheme(
+                    interfaceTheme == "dark" ? .dark :
+                    (interfaceTheme == "light" ? .light : nil)
+                )""",
+    "apply appearance app-wide, including native materials"
+)
+
 # Normalize trailing whitespace introduced by multiline Swift replacement blocks.
 dock_source = dock.read_text()
 normalized_dock_source = "\n".join(line.rstrip() for line in dock_source.splitlines()) + "\n"
@@ -378,4 +474,22 @@ replace_once(
     "remove instructional footer from the switcher"
 )
 
-print("Switcher preview, paging and motion polish installed without a theme override.")
+replace_once(
+    dock,
+    """            HStack(spacing: 10) {
+                if app.appUUID == dockManager.switcherForegroundAppUUID {
+                    Text("ACTIVE")
+                        .font(.system(size: 9, weight: .heavy, design: .rounded))
+                        .tracking(0.8)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.white, in: Capsule())
+                }
+                if let icon = app.appInfo?.iconIsDarkIcon(false) {""",
+    """            HStack(spacing: 10) {
+                if let icon = app.appInfo?.iconIsDarkIcon(false) {""",
+    "remove the artificial ACTIVE badge"
+)
+
+print("Switcher polish and appearance patch completed.")
