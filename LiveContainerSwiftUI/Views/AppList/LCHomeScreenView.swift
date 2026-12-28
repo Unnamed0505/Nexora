@@ -130,7 +130,7 @@ struct LCHomeScreenView: View {
         GeometryReader { geometry in
             ZStack {
                 wallpaperBackground
-                ScrollView(.vertical) {
+                ScrollView(.vertical, showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
                         ForEach(sharedModel.apps, id: \.gridIdentifier) { app in
                             let index = sharedModel.apps.firstIndex(where: { $0.gridIdentifier == app.gridIdentifier }) ?? 0
@@ -202,7 +202,6 @@ struct LCHomeScreenView: View {
                            alignment: .topLeading)
                     .frame(maxWidth: .infinity, alignment: .top)
                 }
-                .scrollIndicators(.hidden)
             }
             .onAppear {
                 LCUtils.appGroupUserDefault.set(MultitaskMode.virtualWindow.rawValue, forKey: "LCMultitaskMode")
