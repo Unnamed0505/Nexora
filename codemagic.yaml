@@ -72,7 +72,7 @@ workflows:
             tools/strata-port/patch-memory-support.py \
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-launch-performance.py
-          # Port the guest switcher relay first; the memory donor reuses its guest entrypoint.
+          # Install guest relay before donor mode so both share one LiveProcess entrypoint.
           python3 tools/strata-port/patch-multitask-switcher.py source
           python3 tools/strata-port/patch-memory-donor.py source
           python3 tools/strata-port/patch-launch-performance.py source
@@ -104,11 +104,12 @@ workflows:
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
-          test "$(grep -c 'Choose Wallpaper' "$SETTINGS")" -eq 1
+          ! grep -q 'Choose Wallpaper' "$SETTINGS"
+          grep -q 'LCHomePhotoPicker' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           ! grep -q 'forKey: "LCMultitaskMode"' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           ! grep -q 'LCLaunchMultitaskMaximized' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
-          grep -q 'Memory diagnostics' source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+          grep -q 'Memory diagnostics' "$SETTINGS"
           ! grep -q 'StrataStartProcessMemoryDiagnostics.*builtinSideStore' source/LiveContainer/LCBootstrap.m
           ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
