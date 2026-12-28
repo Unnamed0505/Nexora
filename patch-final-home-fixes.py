@@ -343,9 +343,9 @@ if ".animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)" 
 print("PASS: AMOLED removed; wallpaper preserved; page controls, orientation-aware capacity, and empty-area reordering are installed.")
 
 
-// Home-screen requirement: do not render a Hidden Apps section or unlock
-// placeholder beneath the paged app grid. Keep hidden-app storage, launch,
-// authentication, and visibility handling in the model untouched.
+# Home-screen requirement: do not render a Hidden Apps section or unlock
+# placeholder beneath the paged app grid. Keep hidden-app storage, launch,
+# authentication, and visibility handling in the model untouched.
 app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
 home_source = app_list.read_text()
 hidden_section_start = """                VStack {
