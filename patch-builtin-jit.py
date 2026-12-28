@@ -652,10 +652,15 @@ replace_once(
                         Text("lc.settings.jitEnabler".loc)
                     }
                     if JITEnabler == .BuiltIn {
-                        NavigationLink {
-                            LCBuiltInJITSetup()
-                        } label: {
-                            Label("Built-in JIT Setup", systemImage: "network")
+                        if #available(iOS 17.4, *) {
+                            NavigationLink {
+                                LCBuiltInJITSetup()
+                            } label: {
+                                Label("Built-in JIT Setup", systemImage: "network")
+                            }
+                        } else {
+                            Text("Built-in JIT requires iOS 17.4 or later.")
+                                .foregroundStyle(.secondary)
                         }
                     }
 
