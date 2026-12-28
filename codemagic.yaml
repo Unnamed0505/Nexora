@@ -195,6 +195,73 @@ workflows:
           print("PASS: LiveContainerShared includes LivePlugInSupport and Tweaks source groups")
           print("PASS: litehook.c is compiled into LiveContainerShared")
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("source")
+          project_path = root / "LiveContainer.xcodeproj/project.pbxproj"
+          project = project_path.read_text()
+          target_id = "E1292BD52DCA3B660065E12D"
+          target_marker = target_id + " /* LiveContainerShared */ = {"
+          ts = project.find(target_marker)
+          te = project.find("\n\t\t};", ts)
+          if ts < 0 or te < 0:
+              raise SystemExit("LiveContainerShared target block not found")
+          target = project[ts:te]
+          target, count = re.subn(
+              r"fileSystemSynchronizedGroups = \(.*?\);",
+              "fileSystemSynchronizedGroups = ();",
+              target,
+              count=1,
+              flags=re.S,
+          )
+          if count != 1:
+              raise SystemExit("Could not isolate LiveContainerShared synchronized source groups")
+          project = project[:ts] + target + project[te:]
+          sources = [
+              ("LiveContainer/LivePlugInSupport/LivePlugInServer.m", "sourcecode.c.objc"),
+              ("LiveContainer/LivePlugInSupport/NSExtension+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/Dead10ccFix.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/Dyld.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/IDFV.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSBundle+FixCydiaSubstrate.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSFileManager+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSURLSessionConfiguration+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSUserDefaults.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/SecItem.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/mach_excServer.c", "sourcecode.c.c"),
+          ]
+          build_lines = []
+          ref_lines = []
+          phase_lines = []
+          for index, (relative, file_type) in enumerate(sources, start=1):
+              if not (root / relative).is_file():
+                  raise SystemExit("Required shared hook source missing: " + relative)
+              build_id = f"C3000000000000000000{index:04X}"
+              file_id = f"D3000000000000000000{index:04X}"
+              if relative not in project:
+                  build_lines.append(f"\\t\\t{build_id} /* {Path(relative).name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {Path(relative).name} */; }};\\n")
+                  ref_lines.append(f"\\t\\t{file_id} /* {Path(relative).name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; path = {relative}; sourceTree = SOURCE_ROOT; }};\\n")
+                  phase_lines.append(f"\\t\\t\\t\\t{build_id} /* {Path(relative).name} in Sources */,\\n")
+          if build_lines:
+              project = project.replace("/* End PBXBuildFile section */", "".join(build_lines) + "/* End PBXBuildFile section */", 1)
+              project = project.replace("/* End PBXFileReference section */", "".join(ref_lines) + "/* End PBXFileReference section */", 1)
+              phase_marker = "E1292BD22DCA3B660065E12D /* Sources */ = {"
+              ps = project.find(phase_marker)
+              pe = project.find("\n\t\t};", ps)
+              if ps < 0 or pe < 0:
+                  raise SystemExit("LiveContainerShared Sources phase not found")
+              phase = project[ps:pe]
+              anchor = "files = ("
+              pos = phase.find(anchor)
+              if pos < 0:
+                  raise SystemExit("LiveContainerShared Sources file list not found")
+              pos += len(anchor)
+              phase = phase[:pos] + "\\n" + "".join(phase_lines) + phase[pos:]
+              project = project[:ps] + phase + project[pe:]
+          project_path.write_text(project)
+          print("PASS: LiveContainerShared explicitly compiles all generic guest-hook sources")
+          PY
           plutil -lint source/LiveContainer.xcodeproj/project.pbxproj
           test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
           test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
