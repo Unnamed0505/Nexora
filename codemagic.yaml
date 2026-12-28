@@ -1,6 +1,6 @@
 workflows:
   ios27-native-home:
-    name: LiveContainer — iOS 27 Native Home
+    name: LiveContainer — Strata Deck + Built-in JIT
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -108,6 +108,11 @@ workflows:
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
           test "$(grep -c 'Choose Wallpaper' "$SETTINGS")" -eq 1
           grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          ! grep -q 'forKey: "LCMultitaskMode"' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          ! grep -q 'LCLaunchMultitaskMaximized' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          grep -q 'Memory diagnostics' source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+          ! grep -q 'builtinSideStore' source/LiveContainer/LCBootstrap.m
+          ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
