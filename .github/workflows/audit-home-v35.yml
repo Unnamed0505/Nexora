@@ -1,0 +1,48 @@
+name: Temporary Home v35 source audit
+on:
+  push:
+    branches:
+      - audit-home-v35-native-paging
+permissions:
+  contents: read
+  actions: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact Home v35 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            "https://github.com/kamilovnazar3-ui/LiveContainer-Home-Build-/releases/download/home-v35/LiveContainer-Home-v35-source-patch.zip" \
+            -o /tmp/home-v35.zip
+          echo "ab055c8530f4c754ed66af644037e9230ccf7d958767229d111e898cd59a0804  /tmp/home-v35.zip" | sha256sum -c -
+          unzip -t /tmp/home-v35.zip
+      - name: Extract and collect relevant source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit/source
+          unzip -q /tmp/home-v35.zip -d /tmp/home-v35
+          find /tmp/home-v35 -type f | sort > audit/archive-files.txt
+          while IFS= read -r path; do
+            rel="${path#/tmp/home-v35/}"
+            case "$rel" in
+              */LiveContainerHomeView.swift|*/MultitaskDockView.swift|*/LiveContainerSwiftUIApp.swift|*/LCTabView.swift|*/Shared.swift|*/MultitaskManager.swift|*/project.pbxproj)
+                mkdir -p "audit/source/$(dirname "$rel")"
+                cp "$path" "audit/source/$rel"
+                ;;
+            esac
+          done < audit/archive-files.txt
+          grep -RniE 'homePage|tabViewStyle|page\(|UIPageViewController|animation\(' audit/source > audit/paging-references.txt || true
+          printf 'Archive SHA256: %s\n' "ab055c8530f4c754ed66af644037e9230ccf7d958767229d111e898cd59a0804" > audit/README.txt
+          printf 'Files captured:\n' >> audit/README.txt
+          find audit/source -type f | sort >> audit/README.txt
+      - name: Upload source audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-v35-native-paging-source-audit
+          path: audit/
+          if-no-files-found: error
+          retention-days: 7
