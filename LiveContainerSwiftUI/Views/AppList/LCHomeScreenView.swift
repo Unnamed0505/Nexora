@@ -136,10 +136,12 @@ final class LCHomeAppTileControl: UIControl {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let side: CGFloat = 60
-        iconView.frame = CGRect(x: (bounds.width - side) / 2, y: 2, width: side, height: side)
-        iconView.layer.cornerRadius = 14
-        titleLabel.frame = CGRect(x: 0, y: 67, width: bounds.width, height: 35)
+        let scale = min(max(bounds.width / 78, 0.75), 1.25)
+        let side = 60 * scale
+        iconView.frame = CGRect(x: (bounds.width - side) / 2, y: 2 * scale, width: side, height: side)
+        iconView.layer.cornerRadius = 14 * scale
+        titleLabel.font = .systemFont(ofSize: 11 * scale, weight: .regular)
+        titleLabel.frame = CGRect(x: 0, y: 67 * scale, width: bounds.width, height: 35 * scale)
     }
 
     func configure(image: UIImage, title: String) {
@@ -270,75 +272,129 @@ struct LCHomeScreenView: View {
 
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkModeIcon = false
     @AppStorage("LCHomeFreePositions", store: LCUtils.appGroupUserDefault) private var positionsJSON = "{}"
+    @AppStorage("LCNativeHomeColumns", store: LCUtils.appGroupUserDefault) private var savedColumns = SharedModel.isPhone ? 4 : 6
+    @AppStorage("LCNativeHomeIconScale", store: LCUtils.appGroupUserDefault) private var iconScale = 1.0
+    @AppStorage("LCNativeHomePageCount", store: LCUtils.appGroupUserDefault) private var savedPageCount = 1
     @State private var positions: [String: CGPoint] = [:]
     @State private var dragOrigins: [String: CGPoint] = [:]
     @State private var showIconPicker = false
     @State private var selectedAppIdentifier: String?
     @State private var iconRevision = 0
     @State private var wallpaperRevision = 0
+    @State private var homePage = 0
 
-    private let tileWidth: CGFloat = 78
-    private let tileHeight: CGFloat = 104
-    private let rowSpacing: CGFloat = 132
+    private var columns: Int { min(max(savedColumns, 3), 8) }
+    private var pageCapacity: Int { columns * 6 }
+    private var homePageCount: Int {
+        max(savedPageCount, max(1, (sharedModel.apps.count + pageCapacity - 1) / pageCapacity))
+    }
+    private var tileWidth: CGFloat { 78 * CGFloat(min(max(iconScale, 0.75), 1.25)) }
+    private var tileHeight: CGFloat { 104 * CGFloat(min(max(iconScale, 0.75), 1.25)) }
+    private var rowSpacing: CGFloat { 132 * CGFloat(min(max(iconScale, 0.75), 1.25)) }
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 wallpaperBackground
-                ScrollView(.vertical, showsIndicators: false) {
-                    ZStack(alignment: .topLeading) {
-                        ForEach(sharedModel.apps, id: \.gridIdentifier) { app in
-                            let index = sharedModel.apps.firstIndex(where: { $0.gridIdentifier == app.gridIdentifier }) ?? 0
-                            let identifier = app.gridIdentifier
-                            let position = position(for: app, index: index, width: geometry.size.width)
-                            LCHomeAppIconTile(
-                                app: app,
-                                menuForApp: menuForApp,
-                                iconIdentifier: identifier,
-                                image: LCHomeCustomIconStore.image(identifier: identifier)
-                                    ?? app.appInfo.iconIsDarkIcon(darkModeIcon)
-                                    ?? UIImage(systemName: "app.fill")!,
-                                onLaunch: { onLaunch(app) },
-                                onChangeIcon: {
-                                    selectedAppIdentifier = identifier
-                                    showIconPicker = true
-                                },
-                                onResetIcon: {
-                                    LCHomeCustomIconStore.remove(identifier: identifier)
-                                    iconRevision += 1
+                TabView(selection: $homePage) {
+                    ForEach(0..<homePageCount, id: \.self) { pageIndex in
+                        let pageApps = Array(
+                            sharedModel.apps
+                                .dropFirst(pageIndex * pageCapacity)
+                                .prefix(pageCapacity)
+                        )
+                        ScrollView(.vertical, showsIndicators: false) {
+                            ZStack(alignment: .topLeading) {
+                                ForEach(pageApps.indices, id: \.self) { index in
+                                    let app = pageApps[index]
+                                    let identifier = app.gridIdentifier
+                                    let position = position(for: app, index: index, width: geometry.size.width)
+                                    LCHomeAppIconTile(
+                                        app: app,
+                                        menuForApp: menuForApp,
+                                        iconIdentifier: identifier,
+                                        image: LCHomeCustomIconStore.image(identifier: identifier)
+                                            ?? app.appInfo.iconIsDarkIcon(darkModeIcon)
+                                            ?? UIImage(systemName: "app.fill")!,
+                                        onLaunch: { onLaunch(app) },
+                                        onChangeIcon: {
+                                            selectedAppIdentifier = identifier
+                                            showIconPicker = true
+                                        },
+                                        onResetIcon: {
+                                            LCHomeCustomIconStore.remove(identifier: identifier)
+                                            iconRevision += 1
+                                        }
+                                    )
+                                    .frame(width: tileWidth, height: tileHeight)
+                                    .position(position)
+                                    .zIndex(dragOrigins[identifier] == nil ? 0 : 1)
+                                    .highPriorityGesture(
+                                        DragGesture(minimumDistance: 8)
+                                            .onChanged { value in
+                                                let origin = dragOrigins[identifier] ?? position
+                                                dragOrigins[identifier] = origin
+                                                positions[identifier] = CGPoint(
+                                                    x: min(max(tileWidth / 2, origin.x + value.translation.width),
+                                                           geometry.size.width - tileWidth / 2),
+                                                    y: max(tileHeight / 2, origin.y + value.translation.height)
+                                                )
+                                            }
+                                            .onEnded { _ in
+                                                persistPositions()
+                                                dragOrigins[identifier] = nil
+                                            }
+                                    )
                                 }
+                            }
+                            .frame(
+                                width: geometry.size.width,
+                                height: desktopHeight(apps: pageApps, width: geometry.size.width),
+                                alignment: .topLeading
                             )
-                            .frame(width: tileWidth, height: tileHeight)
-                            .position(position)
-                            .zIndex(dragOrigins[identifier] == nil ? 0 : 1)
-                            .highPriorityGesture(
-                                DragGesture(minimumDistance: 8)
-                                    .onChanged { value in
-                                        let origin = dragOrigins[identifier] ?? position
-                                        dragOrigins[identifier] = origin
-                                        positions[identifier] = CGPoint(
-                                            x: min(max(tileWidth / 2, origin.x + value.translation.width),
-                                                   geometry.size.width - tileWidth / 2),
-                                            y: max(tileHeight / 2, origin.y + value.translation.height)
-                                        )
-                                    }
-                                    .onEnded { _ in
-                                        persistPositions()
-                                        dragOrigins[identifier] = nil
-                                    }
-                            )
-
+                            .frame(maxWidth: .infinity, alignment: .top)
+                        }
+                        .tag(pageIndex)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .overlay(alignment: .bottom) {
+                    HStack {
+                        Spacer()
+                        HStack(spacing: 8) {
+                            ForEach(0..<homePageCount, id: \.self) { page in
+                                Capsule()
+                                    .fill(page == homePage ? Color.white : Color.white.opacity(0.38))
+                                    .frame(width: page == homePage ? 16 : 6, height: 6)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { homePage = page }
+                            }
+                        }
+                        Spacer()
+                        if homePage == homePageCount - 1 {
+                            Button {
+                                let nextPage = homePageCount
+                                savedPageCount = max(savedPageCount, nextPage + 1)
+                                homePage = nextPage
+                            } label: {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.system(size: 19, weight: .medium))
+                                    .foregroundStyle(.white)
+                            }
+                            .accessibilityLabel("Add Home Screen page")
                         }
                     }
-                    .frame(width: geometry.size.width,
-                           height: desktopHeight(width: geometry.size.width),
-                           alignment: .topLeading)
-                    .frame(maxWidth: .infinity, alignment: .top)
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 14)
                 }
             }
             .onAppear {
                 restorePositions()
                 wallpaperRevision += 1
+                homePage = min(homePage, homePageCount - 1)
+            }
+            .onChange(of: sharedModel.apps.count) { _ in
+                homePage = min(homePage, homePageCount - 1)
             }
             .onReceive(NotificationCenter.default.publisher(for: .LCHomeWallpaperDidChange)) { _ in
                 wallpaperRevision += 1
@@ -351,7 +407,7 @@ struct LCHomeScreenView: View {
                 }
             }
         }
-        .background(Color.black)
+        .background(Color(uiColor: .systemBackground))
         .id(iconRevision)
         .accessibilityIdentifier("LiveContainerNativeHome")
     }
@@ -369,7 +425,7 @@ struct LCHomeScreenView: View {
                     .ignoresSafeArea()
             }
         } else {
-            Color.black.ignoresSafeArea()
+            Color(uiColor: .systemBackground).ignoresSafeArea()
         }
     }
 
@@ -394,14 +450,13 @@ struct LCHomeScreenView: View {
             return CGPoint(x: min(max(tileWidth / 2, saved.x), width - tileWidth / 2),
                            y: max(tileHeight / 2, saved.y))
         }
-        let columns = SharedModel.isPhone ? 4 : 6
         let cellWidth = width / CGFloat(columns)
         return CGPoint(x: cellWidth * (CGFloat(index % columns) + 0.5),
                        y: 64 + CGFloat(index / columns) * rowSpacing)
     }
 
-    private func desktopHeight(width: CGFloat) -> CGFloat {
-        let last = sharedModel.apps.enumerated().map { index, app in
+    private func desktopHeight(apps: [LCAppModel], width: CGFloat) -> CGFloat {
+        let last = apps.enumerated().map { index, app in
             position(for: app, index: index, width: width).y
         }.max() ?? 0
         return max(520, last + tileHeight / 2 + 60)
