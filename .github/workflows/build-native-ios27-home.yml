@@ -8,12 +8,6 @@ on:
       - patch-*.py
       - .github/workflows/build-native-ios27-home.yml
   workflow_dispatch:
-    inputs:
-      build_sidestore:
-        description: Package the official SideStore integration
-        required: true
-        default: true
-        type: boolean
 
 permissions:
   contents: read
@@ -134,13 +128,8 @@ jobs:
           export archive_path="$RUNNER_TEMP/LiveContainer"
           export scheme="$SCHEME"
           sh .github/build_github.sh
-          if [ "${{ inputs.build_sidestore }}" = "true" ]; then
-            test -s LiveContainer+SideStore.ipa
-            cp LiveContainer+SideStore.ipa "$RUNNER_TEMP/LiveContainer-iOS27-Home-BuiltInJIT.ipa"
-          else
-            test -s LiveContainer.ipa
-            cp LiveContainer.ipa "$RUNNER_TEMP/LiveContainer-iOS27-Home-BuiltInJIT.ipa"
-          fi
+          test -s LiveContainer+SideStore.ipa
+          cp LiveContainer+SideStore.ipa "$RUNNER_TEMP/LiveContainer-iOS27-Home-BuiltInJIT.ipa"
 
       - name: Verify IPA archive and Built-in JIT helper
         run: |
