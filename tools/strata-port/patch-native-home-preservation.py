@@ -230,16 +230,108 @@ replace_once(
     "render custom icons in native app grid cells"
 )
 
+grid_layout = root / "LiveContainerSwiftUI/Views/AppList/LCAppGridLayout.swift"
 replace_once(
-    icon_cell,
-    """        icon.frame = iconFrame(in: bounds)
-        let side = icon.bounds.width""",
-    """        icon.frame = iconFrame(in: bounds)
-        let storedScale = LCUtils.appGroupUserDefault.double(forKey: "LCNativeGridIconScale")
-        let iconScale = CGFloat(storedScale == 0 ? 1.0 : min(max(storedScale, 0.70), 1.35))
-        icon.transform = CGAffineTransform(scaleX: iconScale, y: iconScale)
-        let side = icon.bounds.width""",
-    "apply saved icon size without changing cell hit targets"
+    grid_layout,
+    """    init(columns: Int, width: CGFloat, isPad: Bool) {""",
+    """    init(columns: Int, width: CGFloat, isPad: Bool, iconScale: CGFloat = 1) {""",
+    "allow native grid layout to size icons proportionally"
+)
+replace_once(
+    grid_layout,
+    """        iconSide = floor(min(isPad ? 76 : 66, cellWidth * 0.8))""",
+    """        let scale = min(max(iconScale, 0.70), 1.35)
+        iconSide = floor(min(isPad ? 76 : 66, cellWidth * 0.8) * scale)""",
+    "scale the actual native icon cell and row height together"
+)
+
+grid_view = root / "LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
+replace_once(
+    grid_view,
+    """    private var columns = LCAppGridLayout.defaultColumns
+    private var darkIcon = false""",
+    """    private var columns = LCAppGridLayout.defaultColumns
+    private var iconScale: CGFloat = 1
+    private var darkIcon = false""",
+    "store the shared native grid icon scale"
+)
+replace_once(
+    grid_view,
+    """                 darkIcon: Bool, columns: Int, animateChanges: Bool) {""",
+    """                 darkIcon: Bool, columns: Int, iconScale: CGFloat, animateChanges: Bool) {""",
+    "pass icon scale into the existing collection view grid"
+)
+replace_once(
+    grid_view,
+    """        self.columns = columns
+        self.darkIcon = darkIcon""",
+    """        self.columns = columns
+        self.iconScale = min(max(iconScale, 0.70), 1.35)
+        self.darkIcon = darkIcon""",
+    "refresh native grid dimensions when icon scale changes"
+)
+replace_once(
+    grid_view,
+    """        let layout = LCAppGridLayout(columns: columns, width: width, isPad: collection.traitCollection.userInterfaceIdiom == .pad)""",
+    """        let layout = LCAppGridLayout(
+            columns: columns,
+            width: width,
+            isPad: collection.traitCollection.userInterfaceIdiom == .pad,
+            iconScale: iconScale
+        )""",
+    "recalculate collection view row height for scaled icons"
+)
+
+app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+replace_once(
+    app_list,
+    """    @AppStorage("LCIconColumns", store: LCUtils.appGroupUserDefault) private var columns = LCAppGridLayout.defaultColumns""",
+    """    @AppStorage("LCIconColumns", store: LCUtils.appGroupUserDefault) private var columns = LCAppGridLayout.defaultColumns
+    @AppStorage("LCNativeGridIconScale", store: LCUtils.appGroupUserDefault) private var iconScale = 1.0""",
+    "persist icon scale beside LiveContainer's original column setting"
+)
+replace_once(
+    app_list,
+    """        home.update(columns: columns, darkIcon: darkIcon, strictHiding: strictHiding)""",
+    """        home.update(columns: columns, darkIcon: darkIcon, strictHiding: strictHiding, iconScale: iconScale)""",
+    "forward icon scale through the existing native controller"
+)
+replace_once(
+    app_list,
+    """    private var columns = LCAppGridLayout.defaultColumns
+    private var darkIcon = false""",
+    """    private var columns = LCAppGridLayout.defaultColumns
+    private var iconScale: CGFloat = 1
+    private var darkIcon = false""",
+    "retain icon scale in the existing native app list controller"
+)
+replace_once(
+    app_list,
+    """    func update(columns: Int, darkIcon: Bool, strictHiding: Bool) {
+        let changed = self.columns != columns || self.darkIcon != darkIcon
+            || self.strictHiding != strictHiding || sharedModel.apps != lastApps""",
+    """    func update(columns: Int, darkIcon: Bool, strictHiding: Bool, iconScale: Double) {
+        let changed = self.columns != columns || self.iconScale != iconScale || self.darkIcon != darkIcon
+            || self.strictHiding != strictHiding || sharedModel.apps != lastApps""",
+    "refresh the native grid when the icon size preference changes"
+)
+replace_once(
+    app_list,
+    """        self.columns = columns
+        self.darkIcon = darkIcon
+        self.strictHiding = strictHiding""",
+    """        self.columns = columns
+        self.iconScale = CGFloat(min(max(iconScale, 0.70), 1.35))
+        self.darkIcon = darkIcon
+        self.strictHiding = strictHiding""",
+    "apply clamped icon scale to native app list state"
+)
+replace_once(
+    app_list,
+    """                     darkIcon: darkIcon, columns: columns, animateChanges: animateChanges)""",
+    """                     darkIcon: darkIcon, columns: columns, iconScale: self.iconScale,
+                     animateChanges: animateChanges)""",
+    "send icon scale to the native collection view"
 )
 
 app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
