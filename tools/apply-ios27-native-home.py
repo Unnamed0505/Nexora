@@ -84,6 +84,70 @@ replace_once(
     "move the add action to the bottom tab bar"
 )
 
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+replace_once(
+    settings,
+    """    @State private var certificateDataFound = false""",
+    """    @State private var certificateDataFound = false
+    @State private var showHomeWallpaperPicker = false
+    @State private var hasHomeWallpaper = LCHomeWallpaperStore.exists
+    @AppStorage("LCNativeHomeColumns", store: LCUtils.appGroupUserDefault) private var homeGridColumns = SharedModel.isPhone ? 4 : 6
+    @AppStorage("LCNativeHomeIconScale", store: LCUtils.appGroupUserDefault) private var homeGridIconScale = 1.0""",
+    "preserve existing Home Screen wallpaper state and add grid controls"
+)
+replace_once(
+    settings,
+    """            Form {
+                if sharedModel.multiLCStatus != 2 {""",
+    """            Form {
+                Section("Home Screen") {
+                    Picker("Icons per row", selection: $homeGridColumns) {
+                        ForEach(3...8, id: \.self) { columns in
+                            Text("\\(columns)").tag(columns)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Icon size")
+                            Spacer()
+                            Text("\\(Int(homeGridIconScale * 100))%")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        Slider(value: $homeGridIconScale, in: 0.75...1.25, step: 0.05)
+                    }
+                    Button {
+                        showHomeWallpaperPicker = true
+                    } label: {
+                        Label("Choose Wallpaper", systemImage: "photo")
+                    }
+                    if hasHomeWallpaper {
+                        Button(role: .destructive) {
+                            LCHomeWallpaperStore.remove()
+                            hasHomeWallpaper = false
+                        } label: {
+                            Label("Remove Wallpaper", systemImage: "trash")
+                        }
+                    }
+                }
+                if sharedModel.multiLCStatus != 2 {""",
+    "keep the existing wallpaper feature and place adaptive grid controls beside it"
+)
+replace_once(
+    settings,
+    """        .navigationViewStyle(StackNavigationViewStyle())
+        .onAppear() {""",
+    """        .navigationViewStyle(StackNavigationViewStyle())
+        .sheet(isPresented: $showHomeWallpaperPicker) {
+            LCHomePhotoPicker { image in
+                LCHomeWallpaperStore.save(image)
+                hasHomeWallpaper = true
+            }
+        }
+        .onAppear() {""",
+    "reuse the existing Home Screen photo picker and wallpaper store"
+)
+
 app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
 replace_once(
     app_list,
