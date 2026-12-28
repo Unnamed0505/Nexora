@@ -126,6 +126,12 @@ for name in stikjit_swift:
         f"ShareExtension/StikJIT/{name}",
     )
 
+gate_source = root / "LiveProcess/LCBuiltInJITGuestGate.m"
+gate_text = gate_source.read_text()
+if "#import <math.h>" not in gate_text:
+    gate_text = gate_text.replace("#import <unistd.h>", "#import <unistd.h>\\n#import <math.h>")
+    gate_source.write_text(gate_text)
+
 for source_path, destination_path in (
     ("Vendor/StikJIT/idevice/idevice.h", "Vendor/StikJIT/idevice/idevice.h"),
     ("Vendor/StikJIT/idevice/module.modulemap", "Vendor/StikJIT/idevice/module.modulemap"),
@@ -159,10 +165,10 @@ replace_once(
     utils_header,
     "+ (void)launchMultitaskGuestApp:(NSString *)displayName completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler API_AVAILABLE(ios(16.0));",
     """+ (void)launchMultitaskGuestApp:(NSString *)displayName completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler API_AVAILABLE(ios(16.0));
-+ (void)launchMultitaskGuestApp:(NSString *)displayName fullScreen:(BOOL)fullScreen waitForJIT:(BOOL)waitForJIT completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler API_AVAILABLE(ios(17.4));
++ (void)launchMultitaskGuestApp:(NSString *)displayName fullScreen:(BOOL)fullScreen waitForJIT:(BOOL)waitForJIT completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler;
 + (BOOL)builtInJITCanDebug;
-+ (NSObject * _Nullable)startBuiltInJITHelper:(NSDictionary *)payload error:(NSError **)error API_AVAILABLE(ios(17.4));
-+ (void)stopBuiltInJITHelper:(NSObject *)helper API_AVAILABLE(ios(17.4));""",
++ (NSObject * _Nullable)startBuiltInJITHelper:(NSDictionary *)payload error:(NSError **)error;
++ (void)stopBuiltInJITHelper:(NSObject *)helper;""",
     "declare Built-in JIT helper and fullscreen guest launch APIs",
 )
 
@@ -321,7 +327,7 @@ replace_once(
     scene_header,
     "- (instancetype)initWithBundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID delegate:(id<AppSceneViewControllerDelegate>)delegate;",
     """- (instancetype)initWithBundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID delegate:(id<AppSceneViewControllerDelegate>)delegate;
-- (instancetype)initWithBundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID delegate:(id<AppSceneViewControllerDelegate>)delegate waitForJIT:(BOOL)waitForJIT API_AVAILABLE(ios(17.4));""",
+- (instancetype)initWithBundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID delegate:(id<AppSceneViewControllerDelegate>)delegate waitForJIT:(BOOL)waitForJIT;""",
     "declare the guest JIT handshake initializer",
 )
 
@@ -364,7 +370,7 @@ scene_impl = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewControlle
 replace_once(
     scene_impl,
     '#import "UIKitPrivate+MultitaskSupport.h"',
-    '#import "UIKitPrivate+MultitaskSupport.h"\n#import "LCBuiltInJITGuestGate.h"\n#import <signal.h>',
+    '#import "UIKitPrivate+MultitaskSupport.h"\n#import "../../LiveProcess/LCBuiltInJITGuestGate.h"\n#import <signal.h>',
     "import the guest-side Built-in JIT gate",
 )
 replace_once(
@@ -585,7 +591,7 @@ replace_once(
             guard LCUtils.builtInJITCanDebug() else { throw "This LiveContainer installation does not have get-task-allow. Re-sign it with a method that preserves debugging permission." }
         }
         if jitNeeded {
-            if (multitask || builtInJIT), #available(iOS 17.4, *) {
+            if (multitask == true || builtInJIT), #available(iOS 17.4, *) {
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                     LCUtils.launchMultitaskGuestApp(appInfo.displayName(), fullScreen: builtInJIT, waitForJIT: builtInJIT) { pidNumber, error in""",
     "route Built-in JIT launches through the fullscreen guest process",
@@ -684,19 +690,6 @@ replace_once(
     "start the Built-in JIT helper for the guest PID",
 )
 
-# Patch the stock share extension handler so ordinary sharing is unchanged while
-# the helper request is intercepted before the share UI is constructed.
-# The separate private callback hook below also routes cloned helper requests.
-write_vendor_source(
-    "ShareExtension/ShareExtensionHandler.swift",
-    "ShareExtension/ShareExtensionHandler.swift",
-    base_replacements + (
-        ("StrataJITWorker", "LCBuiltInJITWorker"),
-        ("StrataJITRequestHandler", "LCBuiltInJITRequestHandler"),
-        ("strataJIT", "lcBuiltInJIT"),
-    ),
-)
-
 # Add the helper builder. It clones the already-built ShareExtension but makes
 # the clone a headless JIT app extension with its own bundle identifier.
 embed_script = root / "Scripts/embed-builtin-jit-helper.py"
@@ -723,7 +716,7 @@ shutil.copytree(source, target, symlinks=True)
 info_path = target / "Info.plist"
 info = plistlib.loads(info_path.read_bytes())
 main_info = plistlib.loads((app / "Info.plist").read_bytes())
-info["CFBundleIdentifier"] = main_info["CFBundleIdentifier"] + ".BuiltInJITHelper"
+info["CFBundleIdentifier"] = main_info["CFBundleIdentifier"] + ".JITHelper"
 info["CFBundleDisplayName"] = "Built-in JIT Helper"
 info["NSExtension"] = {
     "NSExtensionPointIdentifier": "com.apple.ar.viewer",
