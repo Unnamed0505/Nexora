@@ -74,7 +74,6 @@ workflows:
             tools/strata-port/patch-memory-support.py \
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-launch-performance.py \
-            tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-background-keepalive.py \
             tools/strata-port/patch-appearance-settings.py
           # Install guest relay before donor mode so both share one LiveProcess entrypoint.
