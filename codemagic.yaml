@@ -102,8 +102,7 @@ workflows:
             tools/strata-port/patch-memory-overlay.py \
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-launch-performance.py \
-            tools/strata-port/patch-appearance-settings.py \
-            tools/strata-port/patch-remove-sidestore-entrypoints.py
+            tools/strata-port/patch-appearance-settings.py
           # Install guest relay before donor mode so both share one LiveProcess entrypoint.
           python3 tools/strata-port/patch-multitask-switcher.py source
           test "$(grep -F -c 'DispatchQueue.main.asyncAfter(deadline: .now() + 0.36)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift)" -eq 2
@@ -144,7 +143,6 @@ workflows:
           set -euo pipefail
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
-          python3 tools/strata-port/patch-remove-sidestore-entrypoints.py source
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -237,11 +235,6 @@ workflows:
           print("PASS: all generic guest hooks, dyld hooks, Strata memory and LiteHook are explicitly registered in LiveContainerShared")
           PY
           xcodebuild -list -project source/LiveContainer.xcodeproj
-          test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
-          test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
-          test ! -e source/Frameworks/SideStoreApp.framework
-          test ! -e source/Frameworks/SideStoreSupport.framework
-          ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI/Views source/LiveContainerSwiftUI/Models source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
@@ -261,9 +254,6 @@ workflows:
           grep -q 'LCIconColumns' "$SETTINGS"
           grep -q 'search.searchResultsUpdater = self' "$APP_LIST"
           grep -q 'showHelp()' "$APP_LIST"
-          ! grep -q 'makeSideStoreItem' "$APP_LIST"
-          ! grep -q 'builtinSideStore' "$APP_LIST"
-          ! grep -q 'sidestore://' "$APP_LIST"
           grep -q 'chooseIPA()' "$APP_LIST"
           grep -q 'promptForLink()' "$APP_LIST"
           grep -q 'dragDelegate = self' "$GRID"
@@ -287,8 +277,6 @@ workflows:
           grep -q 'StrataStartMemoryOverlaySampler' source/LiveContainer/StrataProcessMemory.m
           grep -q 'startMemoryOverlaySampler("Strata"' source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           grep -q 'StrataStartMemoryOverlaySampler' source/LiveContainerSwiftUI/Utilities/LCUtils.m
-          ! grep -q 'StrataStartProcessMemoryDiagnostics.*builtinSideStore' source/LiveContainer/LCBootstrap.m
-          ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
@@ -427,13 +415,8 @@ workflows:
           mkdir -p "$LC_IPA_PATH/Payload"
           ditto "$APP_SOURCE" "$APP_DEST"
           test -d "$APP_DEST/PlugIns/BuiltInJITHelper.appex"
-          rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework" "$APP_DEST/Frameworks/SideStoreSupport.framework"
-          test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
-          test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
           APP_EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP_DEST/Info.plist")"
           GUEST_EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP_DEST/PlugIns/LiveProcess.appex/Info.plist")"
-          ! otool -L "$APP_DEST/$APP_EXECUTABLE" | grep -q "SideStoreSupport"
-          ! otool -L "$APP_DEST/PlugIns/LiveProcess.appex/$GUEST_EXECUTABLE" | grep -q "SideStoreSupport"
           python3 - "$APP_DEST/Info.plist" <<'PY'
           import plistlib, sys
           from pathlib import Path
@@ -460,10 +443,6 @@ workflows:
           set -euo pipefail
           IPA="$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
           unzip -tq "$IPA"
-          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app/|SideStore(App|Support)\.framework|Bari[Ss]tore|a-Shell'; then
-            echo "Third-party store component found in IPA"
-            exit 1
-          fi
           python3 - "$IPA" <<'PY'
           import plistlib, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as archive:
