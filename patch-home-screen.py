@@ -195,12 +195,20 @@ replace_once(
     'remove the stock navigation bar and its black top strip'
 )
 
+replace_once(
+    app_list,
+    '        .navigationBarHidden(true)',
+    '        .navigationBarHidden(true)\\n        .background(LCHomeWallpaperBackground())',
+    'display the user-selected wallpaper behind the native app grid'
+)
+
 # Reuse custom icons in both the Home Screen and the app-list tiles.
 banner = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift"
 replace_once(
     banner,
     """import Foundation
-import UIKit""",
+import UIKit
+import SwiftUI""",
     """import Foundation
 import UIKit
 
@@ -269,6 +277,60 @@ enum LCCustomAppIconStore {
 }""",
     "persistent per-app custom icon storage"
 )
+
+enum LCHomeWallpaperStore {
+    static let changed = Notification.Name("LCHomeScreenWallpaperDidChange")
+    private static var fileURL: URL {
+        LCPath.lcGroupDocPath
+            .appendingPathComponent("HomeScreenWallpaper", isDirectory: true)
+            .appendingPathComponent("wallpaper.jpg")
+    }
+    static func image() -> UIImage? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return UIImage(data: data)
+    }
+    static var exists: Bool { FileManager.default.fileExists(atPath: fileURL.path) }
+    static func save(_ image: UIImage) throws {
+        guard image.size.width > 0, image.size.height > 0 else { return }
+        let target = CGSize(width: 1170, height: 2532)
+        let scale = max(target.width / image.size.width, target.height / image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let rect = CGRect(x: (target.width - size.width) / 2, y: (target.height - size.height) / 2,
+                          width: size.width, height: size.height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let rendered = UIGraphicsImageRenderer(size: target, format: format).image { _ in image.draw(in: rect) }
+        guard let data = rendered.jpegData(compressionQuality: 0.92) else { throw CocoaError(.fileWriteUnknown) }
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
+    static func remove() throws {
+        if exists { try FileManager.default.removeItem(at: fileURL) }
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
+}
+
+struct LCHomeWallpaperBackground: View {
+    @State private var wallpaper = LCHomeWallpaperStore.image()
+    var body: some View {
+        GeometryReader { geometry in
+            Group {
+                if let wallpaper {
+                    Image(uiImage: wallpaper).resizable().scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                } else { Color.clear }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .onReceive(NotificationCenter.default.publisher(for: LCHomeWallpaperStore.changed)) { _ in
+            wallpaper = LCHomeWallpaperStore.image()
+        }
+    }
+}
+
 replace_once(
     banner,
     "let icon = appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage()",
@@ -347,5 +409,76 @@ replace_once(
     }""",
     "present photo picker and persist selected app icon"
 )
+
+
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+replace_once(
+    settings,
+    "import SwiftUI\\nimport UserNotifications",
+    "import SwiftUI\\nimport UserNotifications\\nimport PhotosUI\\nimport UIKit",
+    "photo-library picker support for Home Screen wallpaper"
+)
+replace_once(
+    settings,
+    '            Form {\\n                if UserDefaults.sideStoreExist() {',
+    r'''            Form {
+                if #available(iOS 16.0, *) {
+                    Section("Home Screen") {
+                        NavigationLink {
+                            LCHomeScreenWallpaperSettings()
+                        } label: {
+                            Label("Wallpaper", systemImage: "photo")
+                        }
+                    }
+                }
+                if UserDefaults.sideStoreExist() {''',
+    "add Home Screen wallpaper settings without changing other settings"
+)
+
+@available(iOS 16.0, *)
+struct LCHomeScreenWallpaperSettings: View {
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var hasWallpaper = LCHomeWallpaperStore.exists
+
+    var body: some View {
+        Form {
+            Section("Wallpaper") {
+                PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
+                    Label("Choose Wallpaper", systemImage: "photo.on.rectangle")
+                }
+                if hasWallpaper {
+                    Button(role: .destructive) {
+                        do {
+                            try LCHomeWallpaperStore.remove()
+                            hasWallpaper = false
+                        } catch {
+                            NSLog("[HomeWallpaper] remove failed: %@", error.localizedDescription)
+                        }
+                    } label: {
+                        Label("Remove Wallpaper", systemImage: "trash")
+                    }
+                }
+                Text("The image fills the Home Screen background. App icons and the bottom controls remain above it.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Home Screen")
+        .onChange(of: selectedPhoto) { item in
+            guard let item else { return }
+            Task {
+                do {
+                    guard let data = try await item.loadTransferable(type: Data.self),
+                          let image = UIImage(data: data) else { return }
+                    try LCHomeWallpaperStore.save(image)
+                    hasWallpaper = true
+                } catch {
+                    NSLog("[HomeWallpaper] save failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+}
+
 
 print("Home Screen pages, icon-only tabs, and bottom install action patched.")
