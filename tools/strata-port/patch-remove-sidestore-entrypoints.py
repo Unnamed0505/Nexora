@@ -15,6 +15,14 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(source.replace(old, new, 1))
     print("Patched " + label)
 
+def replace_count(path: Path, old: str, new: str, expected: int, label: str) -> None:
+    source = path.read_text()
+    count = source.count(old)
+    if count != expected:
+        raise SystemExit(f"{label}: expected {expected} matches, found {count} in {path}")
+    path.write_text(source.replace(old, new))
+    print("Patched " + label + f" ({count} matches)")
+
 app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
 replace_once(
     app_list,
@@ -144,6 +152,175 @@ replace_once(
 """,
     "",
     "remove SideStore-specific openURL hook bypass"
+)
+
+# Remove the now-unreachable built-in SideStore process mode from LiveContainer.
+bootstrap = root / "LiveContainer/LCBootstrap.m"
+replace_once(
+    bootstrap,
+    "bool isSideStore = false;\nbool sideStoreExist = false;\n",
+    "",
+    "remove built-in SideStore process-mode globals"
+)
+replace_once(
+    bootstrap,
+    """+ (bool)isSideStore {
+    return isSideStore;
+}
++ (bool)sideStoreExist {
+    return sideStoreExist;
+}
+""",
+    "",
+    "remove built-in SideStore process-mode accessors"
+)
+replace_count(
+    bootstrap,
+    "if (!LCSharedUtils.certificatePassword && !isSideStore) {",
+    "if (!LCSharedUtils.certificatePassword) {",
+    2,
+    "remove SideStore certificate bypass from guest JIT checks"
+)
+replace_count(
+    bootstrap,
+    'tap \\"Import Certificate from SideStore\\" / \\"Import Certificate\\"',
+    'tap \\"Import Certificate\\"',
+    2,
+    "remove built-in SideStore wording from JITLess errors"
+)
+replace_once(
+    bootstrap,
+    """    NSString *bundlePath = 0;
+    if(!isSideStore) {
+        bundlePath = [NSString stringWithFormat:@"%@/Applications/%@", docPath, selectedApp];
+    } else if (isLiveProcess) {
+        bundlePath = [[NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"] path];
+    } else {
+        bundlePath = [[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"] path];
+    }
+""",
+    """    NSString *bundlePath = [NSString stringWithFormat:@"%@/Applications/%@", docPath, selectedApp];
+""",
+    "remove built-in SideStore app bundle resolution"
+)
+replace_once(
+    bootstrap,
+    "if(isLiveProcess && !isSideStore) {",
+    "if(isLiveProcess) {",
+    "remove SideStore exception from LiveProcess URL handoff"
+)
+replace_once(
+    bootstrap,
+    """    if(isSideStore) {
+        if(isLiveProcess) {
+            newHomePath = [lcUserDefaults stringForKey:@"specifiedSideStoreContainerPath"];;
+            [lcUserDefaults removeObjectForKey:@"specifiedSideStoreContainerPath"];
+        } else {
+            newHomePath = [docPath stringByAppendingPathComponent:@"SideStore"];
+        }
+    } else if (bookmarkURL) {""",
+    """    if (bookmarkURL) {""",
+    "remove built-in SideStore container path"
+)
+replace_once(
+    bootstrap,
+    """    if(!isSideStore) {
+        SecItemGuestHooksInit();
+        NSFMGuestHooksInit();
+        initDead10ccFix();
+    }
+""",
+    """    SecItemGuestHooksInit();
+    NSFMGuestHooksInit();
+    initDead10ccFix();
+""",
+    "remove SideStore exception from normal guest hooks"
+)
+replace_once(
+    bootstrap,
+    "BOOL hookDlopen = !isSideStore && !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;",
+    "BOOL hookDlopen = !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;",
+    "remove SideStore exception from guest dlopen hooks"
+)
+replace_once(
+    bootstrap,
+    """    if(isSideStore) {
+        tweakLoaderLoaded = true;
+        dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/TweakLoader.dylib"].UTF8String, RTLD_LAZY|RTLD_GLOBAL);
+    }
+    
+""",
+    "",
+    "remove SideStore-only tweak-loader injection"
+)
+replace_once(
+    bootstrap,
+    """    if(isLiveProcess) {
+        sideStoreExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/SideStoreApp.framework"]];
+    } else {
+        sideStoreExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"]];
+    }
+
+    if([lcUserDefaults boolForKey:@"LCOpenSideStore"] || [selectedApp isEqualToString:@"builtinSideStore"]) {
+        if(sideStoreExist) {
+            isSideStore = true;
+        } else {
+            [lcUserDefaults setBool:NO forKey:@"LCOpenSideStore"];
+        }
+    }
+    
+""",
+    "",
+    "remove built-in SideStore framework detection and launch selection"
+)
+replace_once(
+    bootstrap,
+    "if(selectedApp && !isSideStore && !selectedContainer) {",
+    "if(selectedApp && !selectedContainer) {",
+    "remove SideStore selection exception from container resolution"
+)
+replace_once(
+    bootstrap,
+    "if (selectedApp || isSideStore) {",
+    "if (selectedApp) {",
+    "remove built-in SideStore main launch branch"
+)
+
+# The remaining SideStore references are host signing-group detection, not a bundled app.
+headers = root / "LiveContainer/utils.h"
+replace_once(headers, "+ (bool)isSideStore;\n+ (bool)sideStoreExist;\n", "", "remove SideStore process-mode declarations")
+swift_header = root / "LiveContainerSwiftUI/Utilities/LCUtils.h"
+replace_once(swift_header, "+ (bool)sideStoreExist;\n", "", "remove SideStore framework-presence declaration")
+
+diagnostics = root / "LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift"
+replace_once(
+    diagnostics,
+    """            if UserDefaults.sideStoreExist() {
+                if fetchedAppGroupId == "group.com.SideStore.SideStore." + teamId {
+                    appGroupIdColor = .green
+                } else {
+                    appGroupIdColor = .orange
+                }
+            } else {
+                appGroupIdColor = .green
+            }""",
+    """            appGroupIdColor = .green""",
+    "remove built-in SideStore presence check from JITLess diagnostics"
+)
+
+notification_hooks = root / "TweakLoader/Notification.m"
+replace_once(
+    notification_hooks,
+    'if([NSUserDefaults.guestAppInfo[@"fixLocalNotification"] boolValue] || NSUserDefaults.isSideStore) {',
+    'if([NSUserDefaults.guestAppInfo[@"fixLocalNotification"] boolValue]) {',
+    "remove SideStore-only notification hook condition"
+)
+document_hooks = root / "TweakLoader/DocumentPicker.m"
+replace_once(
+    document_hooks,
+    'if ([NSUserDefaults.guestAppInfo[@"fixFilePickerNew"] boolValue] || NSUserDefaults.isSideStore) {',
+    'if ([NSUserDefaults.guestAppInfo[@"fixFilePickerNew"] boolValue]) {',
+    "remove SideStore-only document picker hook condition"
 )
 
 # Remove the built-in SideStore tile and launch route from the Share Extension.
