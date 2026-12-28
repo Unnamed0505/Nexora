@@ -575,6 +575,7 @@ private struct LCHomeRecentAppCard: View {
     @ObservedObject var app: DockAppModel
     @EnvironmentObject private var dockManager: MultitaskDockManager
     @GestureState private var upwardDrag: CGFloat = 0
+    @State private var isClosing = false
     let cardWidth: CGFloat
     let cardHeight: CGFloat
 
@@ -626,19 +627,31 @@ private struct LCHomeRecentAppCard: View {
             }
         }
         .buttonStyle(.plain)
-        .offset(y: min(0, upwardDrag))
+        .offset(y: isClosing ? -cardHeight * 1.15 : min(0, upwardDrag))
+        .scaleEffect(isClosing ? 0.88 : 1)
+        .opacity(isClosing ? 0 : 1)
         .animation(.interactiveSpring(response: 0.24, dampingFraction: 0.84), value: upwardDrag)
+        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: isClosing)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .disabled(isClosing)
         .highPriorityGesture(
             DragGesture(minimumDistance: 10)
                 .updating($upwardDrag) { value, state, _ in
-                    guard value.translation.height < 0,
+                    guard !isClosing,
+                          value.translation.height < 0,
                           abs(value.translation.height) > abs(value.translation.width) else { return }
                     state = value.translation.height
                 }
                 .onEnded { value in
-                    guard value.translation.height < -100,
+                    guard !isClosing,
+                          value.translation.height < -100,
                           abs(value.translation.height) > abs(value.translation.width) else { return }
-                    dockManager.closeRunningApp(app.appUUID)
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        isClosing = true
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+                        dockManager.closeRunningApp(app.appUUID)
+                    }
                 }
         )
         .accessibilityLabel("Open \(app.appName)")
