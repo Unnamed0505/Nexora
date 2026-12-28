@@ -56,19 +56,17 @@ jobs:
           test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
           echo "Verified clean LiveContainer source: $actual"
 
-      - name: Add Built-in JIT to the clean LiveContainer source
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f tools/patch-builtin-jit.py
-          python3 tools/patch-builtin-jit.py source
-
-      - name: Apply only the requested iOS 27 Home and Switcher changes
+      - name: Apply the neutral Built-in JIT integration
         shell: bash
         run: |
           set -euo pipefail
           test -f tools/apply-builtin-jit.py
           python3 tools/apply-builtin-jit.py source
+
+      - name: Apply only the requested iOS 27 Home and Switcher changes
+        shell: bash
+        run: |
+          set -euo pipefail
           test -f tools/apply-ios27-native-home.py
           python3 tools/apply-ios27-native-home.py --source source
           git -C source diff --check
@@ -114,7 +112,6 @@ jobs:
           test -d "$APP_SOURCE"
           mkdir -p "$LC_IPA_PATH/Payload"
           ditto "$APP_SOURCE" "$APP_DEST"
-          python3 source/Scripts/embed-builtin-jit-helper.py "$APP_DEST"
           test -d "$APP_DEST/PlugIns/BuiltInJITHelper.appex"
 
           # The official clean LiveContainer IPA omits this optional SideStore-only framework.
