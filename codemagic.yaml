@@ -66,6 +66,7 @@ workflows:
             tools/apply-builtin-jit.py \
             tools/apply-ios27-native-home.py \
             tools/strata-port/patch-multitask-switcher.py \
+            tools/strata-port/patch-switcher-polish.py \
             tools/strata-port/patch-strata-deck.py \
             tools/strata-port/patch-switcher-ios27.py \
             tools/strata-port/patch-memory-donor.py \
@@ -76,6 +77,7 @@ workflows:
           python3 tools/strata-port/patch-multitask-switcher.py source
           python3 tools/strata-port/patch-memory-donor.py source
           python3 tools/strata-port/patch-launch-performance.py source
+          python3 tools/strata-port/patch-switcher-polish.py source
           python3 tools/strata-port/patch-strata-deck.py source
           python3 tools/strata-port/patch-switcher-ios27.py source
           python3 tools/apply-builtin-jit.py source
