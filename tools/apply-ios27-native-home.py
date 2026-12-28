@@ -443,19 +443,9 @@ replace_once(
 
     @objc public func returnToHome() {
         guard !isSwitcherVisible else { return }
-        let foreground = apps.reversed().first { app in
-            guard let view = app.view else { return false }
-            return !view.isHidden && view.alpha > 0.1
-        }
-        if let foreground {
-            foreground.capturePreview()
-        }
-        if let view = foreground?.view,
-           let controller = view._viewDelegate() as? DecoratedAppSceneViewController {
-            controller.minimizeWindow()
-        }
-        // Keep the edge handle available on the Home Screen so the user can
-        // reopen the switcher without first launching another app.
+        apps.forEach { $0.capturePreview() }
+        minimizeAllWindows()
+        // Keep every guest app alive and the edge handle available on Home.
     }
 
     @objc public func closeRunningApp(_ appUUID: String) {
