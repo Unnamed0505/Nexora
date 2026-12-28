@@ -25,7 +25,7 @@ def copy_file(relative, destination=None):
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
 
-# Restore the App ID capability manager and per-process memory diagnostics.
+# Add read-only host/guest memory diagnostics; do not perform Apple ID or App ID provisioning.
 for relative in (
     "LiveContainer/StrataProcessMemory.h",
     "LiveContainer/StrataProcessMemory.m",
@@ -239,7 +239,6 @@ struct StrataMemorySettings: View {
             Section("How LiveContainer memory is provisioned") {
                 Text("Guest apps run inside LiveProcess. LiveProcess must receive the same signing entitlements as the main LiveContainer app. The running-process sample above is the effective runtime check.")
                 Text("The sideloading tool must sign LiveProcess with the same profile and entitlements as the main LiveContainer app. If it offers a “Keep All Extensions” or “Use Main Profile” option, enable it. Do not register a separate LiveProcess App ID.")
-                Text("With Impactor, use “Only Register Main Bundle”. The installer adds the Increased Memory Limit capability to LiveContainer and uses the main profile for its extensions.")
                 Text("This page is read-only. It does not sign in to Apple or modify App IDs. iOS determines the actual memory headroom dynamically.")
             }
         }
@@ -249,7 +248,7 @@ struct StrataMemorySettings: View {
     }
 }
 ''')
-print("Installed read-only memory diagnostics; removed the in-app Apple capability sign-in flow.")
+print("Installed read-only memory diagnostics; no Apple ID sign-in or App ID provisioning is performed.")
 
 # LiveContainer's host target uses an explicit PBXGroup, so register its sampler.
 project_path = root / "LiveContainer.xcodeproj/project.pbxproj"
