@@ -21,8 +21,8 @@ env:
   # Exact source revision that produced the user's supplied LiveContainer 3.8.18 IPA.
   LC_SOURCE_REVISION: 527ea7ec64b4a2ac9de4016cc7d20969a32e81f1
   LC_SCHEME: LiveContainer
-  LC_ARCHIVE_PATH: ${{ runner.temp }}/LiveContainer.xcarchive
-  LC_IPA_PATH: ${{ runner.temp }}/ipa
+  LC_ARCHIVE_PATH: archive.xcarchive
+  LC_IPA_PATH: ipa-staging
 
 jobs:
   build:
@@ -85,7 +85,7 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -arch arm64 \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-xcodebuild.log | xcbeautify
 
       - name: Package a clean IPA without store integrations
         shell: bash
@@ -144,7 +144,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iOS27-Native-Home-Diagnostics-${{ github.run_number }}
-          path: ${{ runner.temp }}/xcodebuild.log
+          path: build-xcodebuild.log
           if-no-files-found: warn
           retention-days: 7
 
