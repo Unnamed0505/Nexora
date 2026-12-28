@@ -44,6 +44,7 @@ jobs:
             tools/strata-port/patch-strata-deck.py \
             tools/strata-port/patch-switcher-ios27.py \
             tools/strata-port/patch-switcher-polish.py
+            tools/strata-port/patch-remove-sidestore-entrypoints.py
 
       - name: Verify excluded standalone products
         shell: bash
@@ -51,10 +52,10 @@ jobs:
           set -euo pipefail
           ! grep -Eiq 'package-standalone-sidestore|embed-memoryfix-sidestore|patch-sidestore-memory-fix|SideStore-MemoryFix|BariStore|baristore' codemagic.yaml
           ! grep -q 'patch-guest-memory-entitlement.py' codemagic.yaml
-          grep -q 'rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework"' codemagic.yaml
-          grep -q 'test -d "$APP_DEST/Frameworks/SideStoreSupport.framework"' codemagic.yaml
+          grep -q 'rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework" "$APP_DEST/Frameworks/SideStoreSupport.framework"' codemagic.yaml
+          grep -q 'test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"' codemagic.yaml
           ! find . -iname '*a-Shell*' -print -quit | grep -q .
-          echo "PASS: standalone SideStore/BariStore/a-Shell products excluded; native LiveContainer support retained."
+          echo "PASS: no embedded SideStore/BariStore/a-Shell products; only external installer compatibility remains."
 
       - name: Fetch pinned LiveContainer and Strata sources
         shell: bash
@@ -87,6 +88,18 @@ jobs:
           python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
+          python3 tools/strata-port/patch-remove-sidestore-entrypoints.py source
+          plutil -lint source/LiveContainer.xcodeproj/project.pbxproj
+          test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
+          test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
+          test ! -d source/SideStoreSupport
+          ! grep -q 'SideStoreSupport' source/LiveContainer.xcodeproj/project.pbxproj
+          ! grep -R -E 'isSideStore|sideStoreExist|LCOpenSideStore|builtinSideStore' source/LiveContainer source/LiveContainerSwiftUI source/TweakLoader source/LiveProcess
+          ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
+          ! grep -q 'sidestore' source/LiveContainerSwiftUI/Views/LCTabView.swift
+          ! grep -q 'sidestore' source/ShareExtension/main.m
+          ! grep -q '<string>sidestore</string>' source/LiveContainer/Info.plist
+          ! grep -q 'Import Certificate from SideStore' source/LiveContainer/LCBootstrap.m
 
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
@@ -106,7 +119,7 @@ jobs:
           grep -q 'LCIconColumns' "$SETTINGS"
           grep -q 'search.searchResultsUpdater = self' "$APP_LIST"
           grep -q 'showHelp()' "$APP_LIST"
-          grep -q 'makeSideStoreItem' "$APP_LIST"
+          ! grep -q 'makeSideStoreItem' "$APP_LIST"
           grep -q 'chooseIPA()' "$APP_LIST"
           grep -q 'promptForLink()' "$APP_LIST"
           grep -q 'dragDelegate = self' "$GRID"
@@ -135,19 +148,39 @@ jobs:
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
           python3 - <<'PY'
           from pathlib import Path
+          import re
           guest = Path("source/LiveProcess/LivePlugIn.m").read_text()
           dock = Path("source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift").read_text()
-          checks = {
-              "guest three-finger recognizer does not cancel app touches": "gesture.cancelsTouchesInView = NO;",
-              "switcher overlay passes non-handle touches through": "if hit === rootViewController?.view { return nil }",
-          }
+          decorated = Path("source/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m").read_text()
           for label, needle, content in (
-              ("guest three-finger recognizer does not cancel app touches", checks["guest three-finger recognizer does not cancel app touches"], guest),
-              ("switcher overlay passes non-handle touches through", checks["switcher overlay passes non-handle touches through"], dock),
+              ("guest gesture does not cancel touches", "gesture.cancelsTouchesInView = NO;", guest),
+              ("guest gesture does not delay touch beginnings", "gesture.delaysTouchesBegan = NO;", guest),
+              ("guest gesture does not delay touch endings", "gesture.delaysTouchesEnded = NO;", guest),
+              ("overlay passes non-handle touches through", "if hit === rootViewController?.view { return nil }", dock),
           ):
               if needle not in content:
-                  raise SystemExit(f"Touch-safety check failed: {label}; missing {needle!r}")
+                  raise SystemExit(f"Touch-safety check failed: {label}")
               print(f"PASS: {label}")
+          host_gesture = re.search(r"func installThreeFingerGesture\\(on view: UIView\\) \\{(?P<body>.*?)\\n    \\}", dock, re.S)
+          if not host_gesture or "addGestureRecognizer" in host_gesture.group("body"):
+              raise SystemExit("Host must not install a duplicate guest-window recognizer")
+          switcher = re.search(r"@objc public func showAppSwitcher\\(\\) \\{(?P<body>.*?)\\n    \\}", dock, re.S)
+          if not switcher:
+              raise SystemExit("Could not inspect Strata Deck showAppSwitcher")
+          body = switcher.group("body")
+          capture_at = body.find("snapshotView(afterScreenUpdates: false)")
+          minimize_at = body.find("self.minimizeAllWindows()")
+          if capture_at < 0 or minimize_at < 0 or capture_at > minimize_at:
+              raise SystemExit("Switcher previews must be captured before guest windows are minimized")
+          minimize = re.search(r"- \\(void\\)minimizeWindow \\{(?P<body>.*?)\\n\\}", decorated, re.S)
+          if not minimize:
+              raise SystemExit("Could not inspect native minimizeWindow")
+          minimize_body = minimize.group("body")
+          if any(x in minimize_body for x in ("terminate", "appSceneVCAppDidExit", "invalidate", "exit(0)", "kill(")):
+              raise SystemExit("Native minimize unexpectedly terminates the guest process")
+          if "self.view.hidden = YES;" not in minimize_body or "self.view.alpha = 0;" not in minimize_body:
+              raise SystemExit("Native minimize no longer uses hide-only behavior")
+          print("PASS: switcher snapshots before hide-only minimize; guest remains alive")
           PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
@@ -162,7 +195,7 @@ jobs:
               if "audio" not in modes:
                   raise SystemExit(f"Audio background mode missing from {name}")
           PY
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
             echo "Unexpected custom audio-session/background keep-alive code was added."
             exit 1
           fi
