@@ -361,23 +361,16 @@ replace_once(
     "add a separate-process Built-in JIT helper launch path",
 )
 
-# The availability test above uses a C-style guard; replace it with a valid
-# Objective-C availability branch for SDKs that do not support !@available.
+# Use a valid Objective-C availability condition. Negating @available inside a
+# compound boolean expression is not accepted by Clang.
 source = utils_impl.read_text()
+invalid_availability = "if (waitForJIT && !@available(iOS 17.4, *)) {"
+if source.count(invalid_availability) != 1:
+    raise SystemExit("Built-in JIT availability condition was not found exactly once.")
 source = source.replace(
-    """    if (waitForJIT && !@available(iOS 17.4, *)) {
-        NSError *error = [NSError errorWithDomain:@"BuiltInJIT" code:1 userInfo:@{NSLocalizedDescriptionKey:@"Built-in JIT requires iOS 17.4 or later."}];
-        if (completionHandler) completionHandler(nil, error);
-        return;
-    }""",
-    """    if (waitForJIT) {
-        if (@available(iOS 17.4, *)) {
-        } else {
-            NSError *error = [NSError errorWithDomain:@"BuiltInJIT" code:1 userInfo:@{NSLocalizedDescriptionKey:@"Built-in JIT requires iOS 17.4 or later."}];
-            if (completionHandler) completionHandler(nil, error);
-            return;
-        }
-    }""",
+    invalid_availability,
+    "if (@available(iOS 17.4, *)) {\\n    } else if (waitForJIT) {",
+    1,
 )
 utils_impl.write_text(source)
 
