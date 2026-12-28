@@ -5,6 +5,7 @@ on:
     branches:
       - grid-app-list
       - ios27-home-and-switcher
+      - ios27-native-home-switcher
     paths:
       - patch-app-grid.py
       - patch-home-screen.py
@@ -14,6 +15,7 @@ on:
       - patch-ios27-switcher.py
       - patch-builtin-jit.py
       - patch-memory-donor.py
+      - patch-native-ios27-shell.py
       - codemagic.yaml
       - .github/workflows/validate-source-patches.yml
   workflow_dispatch:
@@ -46,7 +48,8 @@ jobs:
             patch-switcher-polish.py \
             patch-ios27-switcher.py \
             patch-builtin-jit.py \
-            patch-memory-donor.py
+            patch-memory-donor.py \
+            patch-native-ios27-shell.py
 
       - name: Fetch the exact upstream source revision
         run: |
@@ -66,6 +69,7 @@ jobs:
           python3 patch-ios27-switcher.py source
           python3 patch-builtin-jit.py source
           python3 patch-memory-donor.py source
+          python3 patch-native-ios27-shell.py source
           git -C source diff --check
 
       - name: Verify the exact source edit boundary
