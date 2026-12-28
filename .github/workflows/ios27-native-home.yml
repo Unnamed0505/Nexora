@@ -14,10 +14,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios27-native-home-${{ github.ref }}
-  cancel-in-progress: false
-
 env:
   LC_SOURCE_REPOSITORY: LiveContainer/LiveContainer
   # Exact source revision that produced the user's supplied LiveContainer 3.8.18 IPA.
