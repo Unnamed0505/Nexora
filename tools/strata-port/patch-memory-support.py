@@ -127,12 +127,24 @@ replace_once(
 )
 
 bootstrap = root / "LiveContainer/LCBootstrap.m"
-replace_once(
-    bootstrap,
-    '#import "utils.h"\n',
-    '#import "utils.h"\n#import "StrataProcessMemory.h"\n',
-    "import host-process memory diagnostics"
-)
+bootstrap_source = bootstrap.read_text()
+if '#import "StrataProcessMemory.h"' not in bootstrap_source:
+    if '#import "LivePlugInSupport/LivePlugInServer.h"\\n' in bootstrap_source:
+        replace_once(
+            bootstrap,
+            '#import "LivePlugInSupport/LivePlugInServer.h"\\n',
+            '#import "LivePlugInSupport/LivePlugInServer.h"\\n#import "StrataProcessMemory.h"\\n',
+            "import host-process memory diagnostics"
+        )
+    else:
+        replace_once(
+            bootstrap,
+            '#import "utils.h"\\n',
+            '#import "utils.h"\\n#import "StrataProcessMemory.h"\\n',
+            "import host-process memory diagnostics"
+        )
+else:
+    print("PASS: host-process memory diagnostics import already present")
 replace_once(
     bootstrap,
     "    if (selectedApp || isSideStore) {\n",
