@@ -64,7 +64,7 @@ workflows:
           set -euo pipefail
           python3 -m py_compile \
             tools/apply-builtin-jit.py \
-            tools/apply-ios27-native-home.py \
+            tools/strata-port/patch-native-home-preservation.py \
             tools/strata-port/patch-multitask-switcher.py \
             tools/strata-port/patch-switcher-polish.py \
             tools/strata-port/patch-strata-deck.py \
@@ -100,27 +100,35 @@ workflows:
           print("PASS: Built-in JIT linker configuration")
           PY
 
-      - name: Apply requested Home Screen and App Switcher changes
+      - name: Preserve native Home Screen and settings; add one wallpaper feature
         script: |
           set -euo pipefail
-          python3 tools/apply-ios27-native-home.py --source source
+          python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-background-keepalive.py source
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+          APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+          GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
           grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
-          test "$(grep -c 'Choose Wallpaper' "$SETTINGS")" -eq 1
-          grep -q 'LCNativeHomeColumns' "$SETTINGS"
-          grep -q 'LCNativeHomeIconScale' "$SETTINGS"
-          grep -q 'LCHomePhotoPicker' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          grep -q 'LCStorageManagementView()' "$SETTINGS"
+          grep -q 'LCDataManagementView()' "$SETTINGS"
+          grep -q 'LCAddOnsView()' "$SETTINGS"
+          test "$(grep -c 'Home Screen wallpaper' "$SETTINGS")" -eq 1
           grep -q 'LCHomeWallpaperStore.save(image)' "$SETTINGS"
-          grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
-          grep -q 'LCNativeHomeColumns' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
-          grep -q 'LCNativeHomeIconScale' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
-          grep -q 'LCNativeHomePageCount' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
-          grep -q 'Add Home Screen page' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          grep -q 'LCHomeWallpaperStore' "$GRID"
+          grep -q 'LCIconColumns' "$APP_LIST"
+          grep -q 'LCIconColumns' "$SETTINGS"
+          grep -q 'search.searchResultsUpdater = self' "$APP_LIST"
+          grep -q 'makeSideStoreItem' "$APP_LIST"
+          grep -q 'chooseIPA()' "$APP_LIST"
+          grep -q 'promptForLink()' "$APP_LIST"
+          grep -q 'dragDelegate = self' "$GRID"
+          grep -q 'dropDelegate = self' "$GRID"
+          ! grep -q 'LCNativeHomeColumns' "$SETTINGS"
+          ! grep -q 'LCNativeHomeIconScale' "$SETTINGS"
+          ! grep -q 'forKey: "LCMultitaskMode"' "$APP_LIST"
+          ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
           grep -q 'StrataKeepGuestAlive' "$SETTINGS"
-          ! grep -q 'forKey: "LCMultitaskMode"' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
-          ! grep -q 'LCLaunchMultitaskMaximized' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'Memory diagnostics' "$SETTINGS"
           ! grep -q 'StrataStartProcessMemoryDiagnostics.*builtinSideStore' source/LiveContainer/LCBootstrap.m
           ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
@@ -128,7 +136,6 @@ workflows:
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
-          grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           git -C source diff --check
 
       - name: Install build utility
