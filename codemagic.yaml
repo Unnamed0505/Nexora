@@ -258,6 +258,8 @@ workflows:
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.h
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.m
           grep -Fq '#import <objc/message.h>' source/LiveContainerSwiftUI/Utilities/LCUtils.m
+          grep -q 'NSClassFromString(@"LCSharedUtils")' source/LiveContainerSwiftUI/Utilities/LCUtils.m
+          grep -q 'objc_msgSend' source/LiveContainerSwiftUI/Utilities/LCUtils.m
           grep -q '+ (BOOL)builtInJITGuestCanDebug;' source/LiveContainer/LCSharedUtils.h
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainer/LCSharedUtils.m
           grep -q 'getExecutableEntitlementXML(guest.executablePath)' source/LiveContainer/LCSharedUtils.m
