@@ -303,6 +303,26 @@ headers = root / "LiveContainer/utils.h"
 replace_once(headers, "+ (bool)isSideStore;\n+ (bool)sideStoreExist;\n", "", "remove SideStore process-mode declarations")
 swift_header = root / "LiveContainerSwiftUI/Utilities/LCUtils.h"
 replace_once(swift_header, "+ (bool)sideStoreExist;\n", "", "remove SideStore framework-presence declaration")
+replace_once(
+    swift_header,
+    "+ (NSString *)storeInstallURLScheme;\n",
+    "",
+    "remove obsolete store-specific install URL declaration"
+)
+utils_impl = root / "LiveContainerSwiftUI/Utilities/LCUtils.m"
+replace_once(
+    utils_impl,
+    """ + (NSString *)storeInstallURLScheme {
+     if ([self store] == SideStore) {
+         return @"sidestore://install?url=%@";
+     } else {
+         return @"altstore://install?url=%@";
+     }
+ }
+""",
+    "",
+    "remove unused SideStore install URL scheme helper"
+)
 
 diagnostics = root / "LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift"
 replace_once(
