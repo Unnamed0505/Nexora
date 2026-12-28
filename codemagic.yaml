@@ -86,7 +86,7 @@ workflows:
           python3 tools/strata-port/patch-switcher-ios27.py source
           python3 tools/apply-builtin-jit.py source
           python3 tools/strata-port/patch-jit-launch-mode.py source
-          # Keep generic host/guest memory diagnostics; do not carry BariStore-granted entitlements.
+          # Keep generic host/guest memory diagnostics and preserve only the guest Increased Memory entitlement.
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
           python3 tools/strata-port/patch-guest-memory-entitlement.py source
           grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
