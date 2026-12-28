@@ -56,6 +56,7 @@ enum LCHomeWallpaperStore {
                 withIntermediateDirectories: true
             )
             try data.write(to: fileURL, options: .atomic)
+            NotificationCenter.default.post(name: .LCHomeWallpaperDidChange, object: nil)
         } catch {
             NSLog("[LiveContainer] Could not save Home Screen wallpaper: %@", error.localizedDescription)
         }
@@ -63,7 +64,12 @@ enum LCHomeWallpaperStore {
 
     static func remove() {
         try? FileManager.default.removeItem(at: fileURL)
+        NotificationCenter.default.post(name: .LCHomeWallpaperDidChange, object: nil)
     }
+}
+
+extension Notification.Name {
+    static let LCHomeWallpaperDidChange = Notification.Name("LCHomeWallpaperDidChange")
 }
 
 @MainActor""",
@@ -90,7 +96,13 @@ replace_once(
         wallpaperView.clipsToBounds = true
         wallpaperView.alpha = 0.32
         collection.backgroundView = wallpaperView
-        updateWallpaper()""",
+        updateWallpaper()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(homeWallpaperDidChange),
+            name: .LCHomeWallpaperDidChange,
+            object: nil
+        )""",
     "render one wallpaper behind native app icons"
 )
 
@@ -112,6 +124,14 @@ replace_once(
     """    private func updateWallpaper() {
         wallpaperView.image = LCHomeWallpaperStore.image()
         wallpaperView.backgroundColor = wallpaperView.image == nil ? .systemBackground : .clear
+    }
+
+    @objc private func homeWallpaperDidChange() {
+        updateWallpaper()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     private func section(_ index: Int, width: CGFloat) -> NSCollectionLayoutSection {""",
