@@ -150,7 +150,7 @@ replace_once(
     "    if (selectedApp || isSideStore) {\n",
     "    if (selectedApp) {\n"
     "        if (!isLiveProcess) {\n"
-    "            StrataStartProcessMemoryDiagnostics([LCSharedUtils appGroupID], selectedApp ?: @\"builtinSideStore\", @\"inProcess\");\n"
+    "            StrataStartProcessMemoryDiagnostics([LCSharedUtils appGroupID], selectedApp, @\"inProcess\");\n"
     "        }\n",
     "sample real in-process guest entitlement and memory headroom"
 )
