@@ -118,6 +118,176 @@ replace_once(
     "refresh the existing wallpaper without a second home-screen controller"
 )
 
+# Add the branch's per-app custom icon feature to the current UIKit grid.
+# The pinned LiveContainer revision uses LCAppIconCell/LCAppActions rather than
+# the older SwiftUI banner classes, so keep its native cell and context menu.
+icon_cell = root / "LiveContainerSwiftUI/Views/AppList/LCAppIconCell.swift"
+replace_once(
+    icon_cell,
+    """import Combine
+import UIKit
+
+private func iconFrame""",
+    """import Combine
+import UIKit
+
+enum LCCustomAppIconStore {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    private static func identity(for appInfo: LCAppInfo) -> String {
+        let scope = appInfo.isShared ? "shared" : "local"
+        let bundle = appInfo.bundleIdentifier() ?? "unknown"
+        let path = appInfo.relativeBundlePath ?? "unknown"
+        return Data("\\(scope)|\\(bundle)|\\(path)".utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private static func fileURL(for appInfo: LCAppInfo) -> URL {
+        LCPath.lcGroupDocPath
+            .appendingPathComponent("CustomAppIcons", isDirectory: true)
+            .appendingPathComponent("\\(identity(for: appInfo)).png")
+    }
+
+    static func image(for appInfo: LCAppInfo) -> UIImage? {
+        let key = identity(for: appInfo) as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        guard let data = try? Data(contentsOf: fileURL(for: appInfo)),
+              let image = UIImage(data: data) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    static func save(_ image: UIImage, for appInfo: LCAppInfo) {
+        guard image.size.width > 0, image.size.height > 0 else { return }
+        let target = CGSize(width: 256, height: 256)
+        let scale = max(target.width / image.size.width, target.height / image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let rect = CGRect(x: (target.width - size.width) / 2,
+                          y: (target.height - size.height) / 2,
+                          width: size.width, height: size.height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: target, format: format)
+        let resized = renderer.image { _ in image.draw(in: rect) }
+        guard let data = resized.pngData() else { return }
+        let url = fileURL(for: appInfo)
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+            cache.setObject(resized, forKey: identity(for: appInfo) as NSString)
+        } catch {
+            NSLog("[LiveContainer] Could not save custom app icon: %@", error.localizedDescription)
+        }
+    }
+
+    static func remove(for appInfo: LCAppInfo) {
+        try? FileManager.default.removeItem(at: fileURL(for: appInfo))
+        cache.removeObject(forKey: identity(for: appInfo) as NSString)
+    }
+}
+
+private func iconFrame""",
+    "persistent custom app icon storage"
+)
+
+replace_once(
+    icon_cell,
+    """        icon.image = model.appInfo.iconIsDarkIcon(darkIcon) ?? UIImage(systemName: "app")""",
+    """        icon.image = LCCustomAppIconStore.image(for: model.appInfo)
+            ?? model.appInfo.iconIsDarkIcon(darkIcon)
+            ?? UIImage(systemName: "app")""",
+    "render custom icons in native app grid cells"
+)
+
+app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+replace_once(
+    app_list,
+    """    private var query = ""
+    var canEditLayout: Bool { sharedModel.canEditAppGrid && query.isEmpty }""",
+    """    private var query = ""
+    var iconPickerModel: LCAppModel?
+    var canEditLayout: Bool { sharedModel.canEditAppGrid && query.isEmpty }
+
+    func refreshCustomIcons() {
+        guard isViewLoaded else { return }
+        grid.collection.reloadData()
+    }""",
+    "refresh visible native cells after a custom icon changes"
+)
+
+actions = root / "LiveContainerSwiftUI/Views/AppList/LCAppActions.swift"
+replace_once(
+    actions,
+    """import SwiftUI
+import UIKit
+
+extension LCAppListViewController: UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {""",
+    """import SwiftUI
+import UIKit
+import PhotosUI
+
+extension LCAppListViewController: UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate, PHPickerViewControllerDelegate {""",
+    "use the system Photos picker from the existing app context menu"
+)
+
+replace_once(
+    actions,
+    """        var sectionChildren: [UIMenuElement] = []
+        if !model.uiIsShared, model.uiSelectedContainer != nil {""",
+    """        var sectionChildren: [UIMenuElement] = [
+            UIAction(title: "Change App Icon", image: UIImage(systemName: "photo")) { [weak self] _ in
+                self?.presentCustomIconPicker(for: model)
+            }
+        ]
+        if LCCustomAppIconStore.image(for: appInfo) != nil {
+            sectionChildren.append(UIAction(
+                title: "Reset App Icon",
+                image: UIImage(systemName: "arrow.counterclockwise")
+            ) { [weak self] _ in
+                LCCustomAppIconStore.remove(for: appInfo)
+                self?.refreshCustomIcons()
+            })
+        }
+        if !model.uiIsShared, model.uiSelectedContainer != nil {""",
+    "add change/reset icon actions without replacing native app actions"
+)
+
+replace_once(
+    actions,
+    """    private func openSettings(_ model: LCAppModel) {""",
+    """    private func presentCustomIconPicker(for model: LCAppModel) {
+        iconPickerModel = model
+        var configuration = PHPickerConfiguration()
+        configuration.filter = .images
+        configuration.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: configuration)
+        picker.delegate = self
+        promptPresenter.present(picker, animated: true)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let model = iconPickerModel,
+              let provider = results.first?.itemProvider,
+              provider.canLoadObject(ofClass: UIImage.self) else {
+            iconPickerModel = nil
+            return
+        }
+        iconPickerModel = nil
+        provider.loadObject(ofClass: UIImage.self) { [weak self, weak model] object, _ in
+            guard let image = object as? UIImage, let self, let model else { return }
+            LCCustomAppIconStore.save(image, for: model.appInfo)
+            DispatchQueue.main.async { self.refreshCustomIcons() }
+        }
+    }
+
+    private func openSettings(_ model: LCAppModel) {""",
+    "save selected custom icons and refresh only the existing grid"
+)
+
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
