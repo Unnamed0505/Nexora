@@ -349,4 +349,91 @@ replace_once(
 
 
 
+# Replace the upstream horizontal metadata banner with a native icon tile.
+# LCAppBanner remains the sole app-list cell and retains the original app model/delegate.
+banner_source = banner.read_text()
+class_start = "final class LCAppBannerRootView: UIView {"
+class_end = "\nprivate final class LCAppBannerBadgeView"
+if banner_source.count(class_start) != 1 or banner_source.count(class_end) != 1:
+    raise SystemExit("The native app banner class boundaries could not be located exactly once.")
+start = banner_source.index(class_start)
+end = banner_source.index(class_end, start)
+new_banner_class = r'''final class LCAppBannerRootView: UIView {
+    static let bannerHeight: CGFloat = 110
+
+    private let iconImageView = UIImageView()
+    private let nameLabel = UILabel()
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: Self.bannerHeight)
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setupView()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setupView()
+    }
+
+    private func setupView() {
+        backgroundColor = .clear
+        isOpaque = false
+        isAccessibilityElement = true
+        accessibilityTraits = [.button]
+
+        iconImageView.translatesAutoresizingMaskIntoConstraints = false
+        iconImageView.contentMode = .scaleAspectFit
+        iconImageView.layer.cornerRadius = 14
+        iconImageView.layer.cornerCurve = .continuous
+        iconImageView.clipsToBounds = true
+        iconImageView.isAccessibilityElement = false
+        iconImageView.backgroundColor = .clear
+
+        nameLabel.translatesAutoresizingMaskIntoConstraints = false
+        nameLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        nameLabel.textColor = .label
+        nameLabel.textAlignment = .center
+        nameLabel.numberOfLines = 2
+        nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.adjustsFontForContentSizeCategory = true
+        nameLabel.isAccessibilityElement = false
+        nameLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+
+        addSubview(iconImageView)
+        addSubview(nameLabel)
+
+        NSLayoutConstraint.activate([
+            iconImageView.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            iconImageView.centerXAnchor.constraint(equalTo: centerXAnchor),
+            iconImageView.widthAnchor.constraint(equalToConstant: 60),
+            iconImageView.heightAnchor.constraint(equalToConstant: 60),
+
+            nameLabel.topAnchor.constraint(equalTo: iconImageView.bottomAnchor, constant: 5),
+            nameLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
+            nameLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1),
+            nameLabel.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -2)
+        ])
+    }
+
+    func update(
+        model: LCAppModel,
+        appInfo: LCAppInfo,
+        dynamicColors _: Bool,
+        darkModeIcon: Bool,
+        traitCollection _: UITraitCollection
+    ) {
+        iconImageView.image = LCCustomAppIconStore.image(for: appInfo)
+            ?? appInfo.iconIsDarkIcon(darkModeIcon)
+            ?? UIImage()
+        nameLabel.text = model.displayName
+        accessibilityLabel = model.displayName
+        setNeedsLayout()
+    }
+}
+'''
+banner.write_text(banner_source[:start] + new_banner_class + banner_source[end:])
+
 print("Home Screen pages, icon-only tabs, and bottom install action patched.")
