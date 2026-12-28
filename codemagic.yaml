@@ -181,11 +181,11 @@ workflows:
           if refs:
               marker = "/* Begin PBXFileReference section */"
               if marker not in project: raise SystemExit("PBXFileReference section start missing")
-              project = project.replace(marker, marker + "\\n" + "".join(refs), 1)
+              project = project.replace(marker, marker + "\n" + "".join(refs), 1)
           if builds:
               marker = "/* Begin PBXBuildFile section */"
               if marker not in project: raise SystemExit("PBXBuildFile section start missing")
-              project = project.replace(marker, marker + "\\n" + "".join(builds), 1)
+              project = project.replace(marker, marker + "\n" + "".join(builds), 1)
           if entries:
               phase = phase.replace("files = (", "files = (\n" + "".join(entries), 1)
               project = project[:ps] + phase + project[pe:]
