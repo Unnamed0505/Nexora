@@ -187,11 +187,33 @@ workflows:
               if not side_info.get("CFBundleExecutable"):
                   raise SystemExit("Embedded SideStore framework has no executable declaration")
 
+              helper_info_path = "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/Info.plist"
+              helper_info = plistlib.loads(archive.read(helper_info_path))
+              main_bundle_id = info.get("CFBundleIdentifier", "")
+              if helper_info.get("CFBundleIdentifier") != main_bundle_id + ".JITHelper":
+                  raise SystemExit("Built-in JIT helper bundle identifier is incorrect")
+              if helper_info.get("MinimumOSVersion") != "17.4":
+                  raise SystemExit("Built-in JIT helper must declare iOS 17.4 as its minimum OS")
+              extension = helper_info.get("NSExtension", {})
+              if extension.get("NSExtensionPrincipalClass") != "LCBuiltInJITRequestHandler":
+                  raise SystemExit("Built-in JIT helper request handler is not registered")
+              if extension.get("NSExtensionPointIdentifier") != "com.apple.ar.viewer":
+                  raise SystemExit("Built-in JIT helper extension point is incorrect")
+              executable = helper_info.get("CFBundleExecutable")
+              if not executable:
+                  raise SystemExit("Built-in JIT helper has no executable declaration")
+              helper_binary = "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/" + executable
+              if helper_binary not in names:
+                  raise SystemExit("Built-in JIT helper executable is missing from the IPA")
+              if "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/ShareExtension" not in names:
+                  raise SystemExit("The original ShareExtension executable is missing")
+
           print("IPA integrity: OK")
           print("Built-in SideStore app/framework: present")
           print("SideStoreSupport framework: present")
           print("SideStore LiveWidgetExtension: present")
           print("LiveProcess, ShareExtension, LaunchAppExtension: present")
+          print("Built-in JIT helper bundle ID, entry point and binary: present")
           print("SideStore App Group and URL scheme: present")
           PY
 
