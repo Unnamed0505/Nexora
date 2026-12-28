@@ -170,6 +170,14 @@ for name in stikjit_swift:
         f"ShareExtension/StikJIT/{name}",
     )
 
+# BundledScript resolves these files from the helper extension's main bundle.
+# Without universal.js the debugger can attach but the TXM/S​​PTM JIT bootstrap fails.
+for name in ("universal.js", "legacy.js"):
+    write_vendor_source(
+        f"ShareExtension/{name}",
+        f"ShareExtension/{name}",
+    )
+
 gate_source = root / "LiveProcess/LCBuiltInJITGuestGate.m"
 gate_text = gate_source.read_text()
 if "#import <math.h>" not in gate_text:
