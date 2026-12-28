@@ -146,6 +146,17 @@ def remove_dock_guard(method_start: str, next_method: str, label: str) -> None:
     start = source.index(method_start)
     end = source.find(next_method, start + len(method_start))
     if end < 0:
+        # Some earlier UI patches rename/reorder helper methods. Fall back to
+        # the next class-level Swift function declaration, still within this file.
+        candidates = []
+        search_from = start + len(method_start)
+        for token in ("\n    @objc ", "\n    public func ", "\n    private func ", "\n    func "):
+            candidate = source.find(token, search_from)
+            if candidate >= 0:
+                candidates.append(candidate)
+        if candidates:
+            end = min(candidates)
+    if end < 0:
         raise SystemExit(f"{label}: next method boundary was not found.")
     block = source[start:end]
     guard_line = "guard isDockEnabled() else { return }"
