@@ -168,6 +168,7 @@ for name in stikjit_swift:
     write_vendor_source(
         f"ShareExtension/StikJIT/{name}",
         f"ShareExtension/StikJIT/{name}",
+        base_replacements,
     )
 
 # BundledScript resolves these files from the helper extension's main bundle.
