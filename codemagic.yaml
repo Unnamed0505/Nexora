@@ -147,60 +147,94 @@ workflows:
           python3 tools/strata-port/patch-remove-sidestore-entrypoints.py source
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           root = Path("source")
           project_path = root / "LiveContainer.xcodeproj/project.pbxproj"
           project = project_path.read_text()
+
           target_id = "E1292BD52DCA3B660065E12D"
           target_marker = target_id + " /* LiveContainerShared */ = {"
-          ts = project.find(target_marker)
-          te = project.find("\n\t\t};", ts)
-          if ts < 0 or te < 0:
+          target_start = project.find(target_marker)
+          target_end = project.find("\n\t\t};", target_start)
+          if target_start < 0 or target_end < 0:
               raise SystemExit("LiveContainerShared target block not found")
-          target = project[ts:te]
-          if "fileSystemSynchronizedGroups" not in target or "1768BBF030A9B61D0037D5C" not in target or "E1292C1A2DCA48F00065E12D" not in target:
-              raise SystemExit("Native LivePlugInSupport/Tweaks synchronized groups are missing; refusing to replace project membership")
+          target = project[target_start:target_end]
+
+          # Compile these files explicitly. The previous synchronized-group
+          # membership was not producing their object files in this archive.
+          target, removed = re.subn(
+              r"\n\t\t\tfileSystemSynchronizedGroups = \(.*?\n\t\t\t\);\n",
+              "\n",
+              target,
+              count=1,
+              flags=re.S,
+          )
+          if removed != 1:
+              raise SystemExit("Could not isolate LiveContainerShared synchronized source groups")
+          project = project[:target_start] + target + project[target_end:]
+
           phase_marker = "E1292BD22DCA3B660065E12D /* Sources */ = {"
-          ps = project.find(phase_marker)
-          pe = project.find("\n\t\t};", ps)
-          if ps < 0 or pe < 0:
-              raise SystemExit("LiveContainerShared Sources phase not found")
-          phase = project[ps:pe]
           sources = [
-              ("LiveContainer/StrataProcessMemory.m", "sourcecode.c.objc", "D70000000000000000000001", "C70000000000000000000001"),
-              ("litehook/src/litehook.c", "sourcecode.c.c", "D70000000000000000000002", "C70000000000000000000002"),
+              ("LiveContainer/LivePlugInSupport/LivePlugInServer.m", "sourcecode.c.objc"),
+              ("LiveContainer/LivePlugInSupport/NSExtension+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/Dead10ccFix.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/Dyld.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/IDFV.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSBundle+FixCydiaSubstrate.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSFileManager+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSURLSessionConfiguration+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSUserDefaults.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/SecItem.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/mach_excServer.c", "sourcecode.c.c"),
+              ("LiveContainer/StrataProcessMemory.m", "sourcecode.c.objc"),
+              ("litehook/src/litehook.c", "sourcecode.c.c"),
           ]
+
           refs, builds, entries = [], [], []
-          for relative, kind, file_id, build_id in sources:
-              if not (root / relative).is_file():
+          for index, (relative, kind) in enumerate(sources, start=1):
+              path = root / relative
+              if not path.is_file():
                   raise SystemExit("Required LiveContainerShared source missing: " + relative)
-              if file_id not in project:
-                  refs.append(f"\t\t{file_id} /* {Path(relative).name} */ = {{isa = PBXFileReference; lastKnownFileType = {kind}; path = {relative}; sourceTree = SOURCE_ROOT; }};\n")
-              if build_id not in project:
-                  builds.append(f"\t\t{build_id} /* {Path(relative).name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {Path(relative).name} */; }};\n")
-              if build_id not in phase:
-                  entries.append(f"\t\t\t\t{build_id} /* {Path(relative).name} in Sources */,\n")
-          if refs:
-              marker = "/* Begin PBXFileReference section */"
-              if marker not in project: raise SystemExit("PBXFileReference section start missing")
-              project = project.replace(marker, marker + "\n" + "".join(refs), 1)
-          if builds:
-              marker = "/* Begin PBXBuildFile section */"
-              if marker not in project: raise SystemExit("PBXBuildFile section start missing")
-              project = project.replace(marker, marker + "\n" + "".join(builds), 1)
-          if entries:
-              # PBXFileReference and PBXBuildFile insertions above change all later offsets.
-              # Re-find the Sources phase in the updated project before replacing it.
-              ps = project.find(phase_marker)
-              pe = project.find("\n\t\t};", ps)
-              if ps < 0 or pe < 0:
-                  raise SystemExit("LiveContainerShared Sources phase became unavailable after PBX section updates")
-              phase = project[ps:pe]
-              if "files = (" not in phase:
-                  raise SystemExit("LiveContainerShared Sources phase has no files list")
-              phase = phase.replace("files = (", "files = (\n" + "".join(entries), 1)
-              project = project[:ps] + phase + project[pe:]
+              file_id = f"D800000000000000000000{index:02X}"
+              build_id = f"C800000000000000000000{index:02X}"
+              name = path.name
+              if file_id in project or build_id in project:
+                  raise SystemExit("Explicit hook source PBX identifier is already occupied: " + relative)
+              refs.append(
+                  f"\t\t{file_id} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = {kind}; path = {relative}; sourceTree = SOURCE_ROOT; }};\n"
+              )
+              builds.append(
+                  f"\t\t{build_id} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {name} */; }};\n"
+              )
+              entries.append(f"\t\t\t\t{build_id} /* {name} in Sources */,\n")
+
+          for marker, records, label in (
+              ("/* Begin PBXFileReference section */", refs, "PBXFileReference"),
+              ("/* Begin PBXBuildFile section */", builds, "PBXBuildFile"),
+          ):
+              if marker not in project:
+                  raise SystemExit(label + " section start missing")
+              project = project.replace(marker, marker + "\n" + "".join(records), 1)
+
+          # Recompute phase offsets only after all earlier section insertions.
+          phase_start = project.find(phase_marker)
+          phase_end = project.find("\n\t\t};", phase_start)
+          if phase_start < 0 or phase_end < 0:
+              raise SystemExit("LiveContainerShared Sources phase not found after PBX updates")
+          phase = project[phase_start:phase_end]
+          if "files = (" not in phase:
+              raise SystemExit("LiveContainerShared Sources phase has no files list")
+          for required in (
+              "E16D95742E1CD2980068EB63 /* LCMachOUtils.m in Sources */",
+              "E1292C0A2DCA43540065E12D /* utils.m in Sources */",
+          ):
+              if required not in phase:
+                  raise SystemExit("Native Shared source missing from explicit Sources phase: " + required)
+          phase = phase.replace("files = (", "files = (\n" + "".join(entries), 1)
+          project = project[:phase_start] + phase + project[phase_end:]
           project_path.write_text(project)
-          print("PASS: native synchronized hook groups preserved; only Strata memory and LiteHook sources added explicitly")
+          print("PASS: all generic guest hooks, dyld hooks, Strata memory and LiteHook are explicitly registered in LiveContainerShared")
           PY
           xcodebuild -list -project source/LiveContainer.xcodeproj
           test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
