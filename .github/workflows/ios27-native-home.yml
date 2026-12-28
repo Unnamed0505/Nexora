@@ -57,7 +57,6 @@ jobs:
           test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
           python3 - <<'PY'
           import plistlib
-          import re
           from pathlib import Path
           info = plistlib.loads(Path("source/LiveContainer/Info.plist").read_bytes())
           if info.get("CFBundleIdentifier") != "$(PRODUCT_BUNDLE_IDENTIFIER)":
@@ -65,7 +64,8 @@ jobs:
           if info.get("CFBundleShortVersionString") != "3.8.18":
               raise SystemExit("The pinned source does not match the uploaded 3.8.18 IPA")
           global_config = Path("source/xcconfigs/Global.xcconfig").read_text()
-          if not re.search(r"^LIVECONTAINER_BUNDLE_IDENTIFIER\\s*=\\s*com\\.kdt\\.livecontainer(?:\\$|\\s|$)", global_config, re.M):
+          expected_identifier = "LIVECONTAINER_BUNDLE_IDENTIFIER = com.kdt.livecontainer$(DEVELOPMENT_TEAM_SUFFIX)"
+          if expected_identifier not in global_config:
               raise SystemExit("The pinned build settings do not resolve to com.kdt.livecontainer")
           print("PASS: clean LiveContainer 3.8.18 source and com.kdt.livecontainer build settings")
           PY
