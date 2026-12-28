@@ -195,4 +195,11 @@ struct LCHomeScreenWallpaperSettings: View {
 }
 """)
 
+# Keep the patch output clean for git diff --check and deterministic builds.
+for generated_file in (banner, app_list, settings):
+    generated = generated_file.read_text()
+    cleaned = "\\n".join(line.rstrip() for line in generated.splitlines()) + "\\n"
+    if generated != cleaned:
+        generated_file.write_text(cleaned)
+
 print("Home Screen wallpaper picker, storage and background installed.")
