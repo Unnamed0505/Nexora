@@ -82,7 +82,8 @@ replace_once(
         if let forceJIT {
             jitNeeded = forceJIT
         }""",
-    """        let appModeJIT = lcBuiltInJITLaunchMode.requestedJIT
+    """        let builtInJITProvider = LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue
+        let appModeJIT = builtInJITProvider ? lcBuiltInJITLaunchMode.requestedJIT : nil
         let requestedJIT = forceJIT ?? appModeJIT ?? appInfo.isJITNeeded
         var jitNeeded = appInfo.is32bit || requestedJIT""",
     "resolve the per-app JIT preference before Built-in JIT selects its launch path"
@@ -94,38 +95,35 @@ replace_once(
     """                Toggle(isOn: $model.uiIsJITNeeded) {
                     Text("lc.appSettings.launchWithJit".loc)
                 }
-                .disabled(model.uiIs32bit)""",
-    """                Picker("Launch mode", selection: Binding(
-                    get: { model.lcBuiltInJITLaunchMode },
-                    set: { model.lcBuiltInJITLaunchMode = $0 }
-                )) {
-                    ForEach(LCBuiltInJITLaunchMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
                 .disabled(model.uiIs32bit)
-                Text("Automatic follows the app's JIT requirement. Run normally overrides it for this app; Always run with JIT requests JIT even when the app does not declare it. A 32-bit app always requires JIT.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Toggle(isOn: $model.uiIsJITNeeded) {
+                if #available(iOS 26.0, *), model.uiIsJITNeeded, !model.uiIs32bit {""",
+    """                Toggle(isOn: $model.uiIsJITNeeded) {
                     Text("lc.appSettings.launchWithJit".loc)
                 }
-                .disabled(model.uiIs32bit)""",
-    "expose Normal, Automatic and Force JIT choices in each app's settings"
+                .disabled(model.uiIs32bit)
+                if LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue {
+                    Picker("Launch mode", selection: Binding(
+                        get: { model.lcBuiltInJITLaunchMode },
+                        set: { model.lcBuiltInJITLaunchMode = $0 }
+                    )) {
+                        ForEach(LCBuiltInJITLaunchMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .disabled(model.uiIs32bit)
+                    Text("Automatic follows the app's JIT requirement. Run normally overrides it for this app; Always run with JIT requests JIT even when the app does not declare it. A 32-bit app always requires JIT.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.lcBuiltInJITLaunchMode == .withJIT), !model.uiIs32bit {""",
+    "expose Automatic/Normal/Always-JIT policy in Built-in JIT app settings"
 )
 
 replace_once(
     appSettings,
-    """if #available(iOS 26.0, *), model.uiIsJITNeeded, !model.uiIs32bit {""",
-    """if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.lcBuiltInJITLaunchMode == .withJIT), !model.uiIs32bit {""",
-    "keep imported script controls available for forced per-app JIT"
-)
-
-replace_once(
-    appSettings,
-    """if #available(iOS 26.0, *), model.uiIsJITNeeded {""",
-    """if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.lcBuiltInJITLaunchMode == .withJIT) {""",
-    "update the JIT explanation for forced per-app launch mode"
+    """                    if #available(iOS 26.0, *), model.uiIsJITNeeded {""",
+    """                    if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.lcBuiltInJITLaunchMode == .withJIT) {""",
+    "keep JIT script guidance visible for apps forced to use JIT"
 )
 
 if "var lcBuiltInJITLaunchMode: LCBuiltInJITLaunchMode" not in selection.read_text():
