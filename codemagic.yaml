@@ -220,7 +220,7 @@ workflows:
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
           ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           ! grep -q 'AVAudioPlayer' source/LiveContainer/LCBootstrap.m
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
             echo "Unexpected custom audio-session/background lifecycle code was added."
             exit 1
           fi
@@ -290,7 +290,7 @@ workflows:
           set -euo pipefail
           IPA="$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
           unzip -tq "$IPA"
-          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\\.app/|SideStore(App|Support)\\.framework|Bari[Ss]tore|a-Shell'; then
+          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app/|SideStore(App|Support)\.framework|Bari[Ss]tore|a-Shell'; then
             echo "Third-party store component found in IPA"
             exit 1
           fi
