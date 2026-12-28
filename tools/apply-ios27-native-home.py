@@ -260,4 +260,396 @@ replace_once(
     "use the single virtual-window backend for the new app switcher"
 )
 
-print("Native Home Screen base patch completed.")
+
+
+# 5. Replace the stock floating dock with the thin right-edge handle. The
+# existing DecoratedAppSceneViewController remains the guest-window host; cards
+# capture its latest app content and return/close through its native lifecycle.
+dock = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+replace_once(
+    dock,
+    """    let view: UIView?
+    
+    @objc init(appName: String, appUUID: String, appInfo: LCAppInfo? = nil, view: UIView?) {
+        self.appName = appName
+        self.appUUID = appUUID
+        self.appInfo = appInfo
+        self.view = view
+        super.init()
+    }""",
+    """    let view: UIView?
+    @Published var previewImage: UIImage?
+
+    @objc init(appName: String, appUUID: String, appInfo: LCAppInfo? = nil, view: UIView?) {
+        self.appName = appName
+        self.appUUID = appUUID
+        self.appInfo = appInfo
+        self.view = view
+        super.init()
+        capturePreview()
+    }
+
+    func capturePreview() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let view = self.view, !view.bounds.isEmpty else { return }
+            view.layoutIfNeeded()
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = UIScreen.main.scale
+            format.opaque = true
+            let renderer = UIGraphicsImageRenderer(size: view.bounds.size, format: format)
+            self.previewImage = renderer.image { context in
+                if !view.drawHierarchy(in: view.bounds, afterScreenUpdates: false) {
+                    view.layer.render(in: context.cgContext)
+                }
+            }
+        }
+    }""",
+    "capture an image for every running-app card"
+)
+replace_once(
+    dock,
+    """    @Published var settingsChanged: Bool = false
+
+    @objc public var windowHostingView""",
+    """    @Published var settingsChanged: Bool = false
+    @Published var isSwitcherVisible: Bool = false
+
+    @objc public var windowHostingView""",
+    "track the native switcher presentation state"
+)
+replace_between(
+    dock,
+    """    public var dockWidth: CGFloat {""",
+    """    // Original dock width from user settings""",
+    """    public var dockWidth: CGFloat { 12.0 }
+
+""",
+    "reduce the old floating dock to a thin right-edge handle"
+)
+replace_once(
+    dock,
+    """    private func calculateTargetDockHeight(forWidth width: CGFloat) -> CGFloat {
+        if isCollapsed {
+            let collapsedHeight = collapsedDockHeight(for: width)
+            return max(Constants.minCollapsedHeight, collapsedHeight)
+        } else {
+            let currentIconSize = calculateIconSize(for: width)
+            return expandedDockHeight(for: width, iconSize: currentIconSize)
+        }
+    }""",
+    """    private func calculateTargetDockHeight(forWidth width: CGFloat) -> CGFloat {
+        76
+    }""",
+    "size the edge handle independently of the retired dock layout"
+)
+replace_once(
+    dock,
+    """    @objc public func showDock() {""",
+    """    @objc public func showNativeSwitcher() {
+        guard isDockEnabled(), !apps.isEmpty, let window = keyWindow,
+              let hostingController else { return }
+        apps.forEach { $0.capturePreview() }
+        isSwitcherVisible = true
+        window.bringSubviewToFront(hostingController.view)
+        UIView.animate(withDuration: 0.32, delay: 0, options: [.curveEaseInOut]) {
+            hostingController.view.frame = window.bounds
+            hostingController.view.layer.cornerRadius = 0
+            hostingController.view.clipsToBounds = false
+        }
+    }
+
+    @objc public func dismissNativeSwitcher() {
+        guard isSwitcherVisible else { return }
+        isSwitcherVisible = false
+        updateDockFrame(animated: true)
+    }
+
+    @objc public func returnToHome() {
+        guard !isSwitcherVisible else { return }
+        let foreground = apps.reversed().first { app in
+            guard let view = app.view else { return false }
+            return !view.isHidden && view.alpha > 0.1
+        }
+        if let view = foreground?.view,
+           let controller = view._viewDelegate() as? DecoratedAppSceneViewController {
+            controller.minimizeWindow()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            self.hideDock()
+        }
+    }
+
+    @objc public func closeRunningApp(_ appUUID: String) {
+        guard let app = apps.first(where: { $0.appUUID == appUUID }),
+              let view = app.view,
+              let controller = view._viewDelegate() as? DecoratedAppSceneViewController else { return }
+        controller.closeWindow()
+    }
+
+    @objc public func showDock() {""",
+    "add the short-tap Home action, two-second switcher and close action"
+)
+replace_once(
+    dock,
+    """        for window in windowScene.windows {
+            if let targetView = findMultitaskView(in: window, withUUID: uuid) {""",
+    """        if !isVisible {
+            showDock()
+        }
+        for window in windowScene.windows {
+            if let targetView = findMultitaskView(in: window, withUUID: uuid) {""",
+    "reveal the edge handle when an existing app is reopened"
+)
+replace_once(
+    dock,
+    """            self.apps.append(appModel)
+            
+            if self.apps.count == 1 {""",
+    """            self.apps.append(appModel)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                appModel.capturePreview()
+            }
+            
+            if self.apps.count == 1 {""",
+    "refresh the app snapshot after its guest view appears"
+)
+replace_once(
+    dock,
+    """            if self.apps.isEmpty {
+                self.hideDock()
+            } else if self.isVisible {""",
+    """            if self.apps.isEmpty {
+                self.dismissNativeSwitcher()
+                self.hideDock()
+            } else if self.isVisible {""",
+    "close the switcher when the last running app exits"
+)
+
+new_dock_ui = r'''// MARK: - Native iOS-style edge handle and recent-app switcher
+@available(iOS 16.0, *)
+public struct MultitaskDockSwiftView: View {
+    @EnvironmentObject var dockManager: MultitaskDockManager
+
+    public init() {}
+
+    public var body: some View {
+        ZStack {
+            if dockManager.isSwitcherVisible {
+                LCHomeRecentAppsSwitcher()
+                    .environmentObject(dockManager)
+                    .transition(.opacity)
+            } else {
+                ZStack(alignment: .trailing) {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 0.6))
+                        .frame(width: 4, height: 58)
+                        .shadow(color: .black.opacity(0.20), radius: 3, x: -1, y: 0)
+                    LCHomeEdgeHandleTouchView(
+                        onTap: { dockManager.returnToHome() },
+                        onLongPress: { dockManager.showNativeSwitcher() }
+                    )
+                    .frame(width: 30, height: 76)
+                    .contentShape(Rectangle())
+                    .offset(x: 7)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.clear)
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.22), value: dockManager.isSwitcherVisible)
+    }
+}
+
+@available(iOS 16.0, *)
+private struct LCHomeRecentAppsSwitcher: View {
+    @EnvironmentObject private var dockManager: MultitaskDockManager
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(0.34).ignoresSafeArea()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 18) {
+                        ForEach(Array(dockManager.apps.reversed())) { app in
+                            LCHomeRecentAppCard(
+                                app: app,
+                                cardWidth: min(geometry.size.width * 0.78, 420),
+                                cardHeight: geometry.size.height * 0.70
+                            )
+                        }
+                    }
+                    .padding(.horizontal, max(24, geometry.size.width * 0.11))
+                    .frame(minHeight: geometry.size.height, alignment: .center)
+                }
+            }
+        }
+        .background(.ultraThinMaterial)
+        .ignoresSafeArea()
+    }
+}
+
+@available(iOS 16.0, *)
+private struct LCHomeRecentAppCard: View {
+    @ObservedObject var app: DockAppModel
+    @EnvironmentObject private var dockManager: MultitaskDockManager
+    let cardWidth: CGFloat
+    let cardHeight: CGFloat
+
+    var body: some View {
+        Button {
+            _ = dockManager.bringMultitaskViewToFront(uuid: app.appUUID)
+            dockManager.dismissNativeSwitcher()
+        } label: {
+            VStack(spacing: 11) {
+                HStack(spacing: 8) {
+                    if let image = app.appInfo?.iconIsDarkIcon(false) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 26, height: 26)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    Text(app.appName)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 4)
+
+                Group {
+                    if let preview = app.previewImage {
+                        Image(uiImage: preview)
+                            .resizable()
+                            .scaledToFill()
+                    } else if let icon = app.appInfo?.iconIsDarkIcon(false) {
+                        Image(uiImage: icon)
+                            .resizable()
+                            .scaledToFit()
+                            .padding(48)
+                            .background(Color(uiColor: .secondarySystemBackground))
+                    } else {
+                        Color(uiColor: .secondarySystemBackground)
+                    }
+                }
+                .frame(width: cardWidth, height: cardHeight)
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 30, style: .continuous)
+                        .stroke(Color.white.opacity(0.22), lineWidth: 0.8)
+                }
+                .shadow(color: .black.opacity(0.28), radius: 18, x: 0, y: 9)
+            }
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 10)
+                .onEnded { value in
+                    guard value.translation.height < -100,
+                          abs(value.translation.height) > abs(value.translation.width) else { return }
+                    dockManager.closeRunningApp(app.appUUID)
+                }
+        )
+        .accessibilityLabel("Open \(app.appName)")
+        .accessibilityHint("Swipe up to close")
+    }
+}
+
+@available(iOS 16.0, *)
+private struct LCHomeEdgeHandleTouchView: UIViewRepresentable {
+    let onTap: () -> Void
+    let onLongPress: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onTap: onTap, onLongPress: onLongPress) }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.backgroundColor = .clear
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        hold.minimumPressDuration = 2.0
+        hold.cancelsTouchesInView = true
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap))
+        tap.require(toFail: hold)
+        view.addGestureRecognizer(hold)
+        view.addGestureRecognizer(tap)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+
+    final class Coordinator: NSObject {
+        private let onTap: () -> Void
+        private let onLongPress: () -> Void
+        init(onTap: @escaping () -> Void, onLongPress: @escaping () -> Void) {
+            self.onTap = onTap
+            self.onLongPress = onLongPress
+        }
+        @objc func handleTap() { onTap() }
+        @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+            if gesture.state == .began { onLongPress() }
+        }
+    }
+}
+
+'''
+replace_between(
+    dock,
+    "// MARK: - SwiftUI Dock View",
+    "// MARK: - Collapsed Dock View",
+    new_dock_ui,
+    "replace the old dock UI with the iOS-style edge handle and snapshot cards"
+)
+
+decor_header = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h"
+replace_once(
+    decor_header,
+    """- (void)minimizeWindow;
+- (void)minimizeWindowPiP;""",
+    """- (void)minimizeWindow;
+- (void)closeWindow;
+- (void)minimizeWindowPiP;""",
+    "expose the built-in guest close operation to the swipe-up gesture"
+)
+
+# Make virtual app windows occupy the full display without the legacy title bar,
+# window frame, or resize affordance. Their UIView remains available for snapshots.
+decor_impl = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+replace_once(
+    decor_impl,
+    """    CGFloat navBarHeight = 44;""",
+    """    CGFloat navBarHeight = 0;""",
+    "remove the legacy guest-window title bar height"
+)
+replace_once(
+    decor_impl,
+    """    } else {
+        self.view.frame = frame;
+    }
+    
+    // Navigation bar""",
+    """    } else {
+        self.view.frame = frame;
+    }
+    if (_isMaximized) {
+        self.view.frame = self.view.superview.bounds;
+        self.originalFrame = CGRectMake(0, 0, 1, 1);
+    }
+
+    // Navigation bar""",
+    "make virtual guest apps full-screen by default"
+)
+replace_once(
+    decor_impl,
+    """    if (!self.navigationBar.superview) {
+        [self.view addArrangedSubview:self.navigationBar];
+    }""",
+    """    self.navigationBar.hidden = YES;""",
+    "hide guest-window navigation buttons"
+)
+
+print("Native Home Screen and App Switcher patch completed.")
