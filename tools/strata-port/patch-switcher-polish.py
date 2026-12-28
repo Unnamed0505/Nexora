@@ -122,28 +122,6 @@ replace_once(
 
 replace_once(
     dock,
-    """                Color.black.opacity(isPresented ? 0.64 : 0)""",
-    """                Color.black.opacity(isPresented ? 0.97 : 0)""",
-    "make switcher backdrop near-black"
-)
-
-replace_once(
-    dock,
-    """        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 30))""",
-    """        .background(Color.black.opacity(0.99))
-        .overlay {
-            RoundedRectangle(cornerRadius: 30)
-                .fill(.ultraThinMaterial)
-                .environment(\\.colorScheme, .dark)
-                .opacity(0.08)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 30))""",
-    "make card surface near-black while retaining subtle glass"
-)
-
-replace_once(
-    dock,
     """            HStack(spacing: 10) {
                 if let icon = app.appInfo?.iconIsDarkIcon(false) {""",
     """            HStack(spacing: 10) {
