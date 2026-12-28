@@ -74,7 +74,17 @@ replace_once(
         }
     }
 """,
-    """    @objc public func cacheSwitcherPreviewForAppUUID(_ uuid: String) {
+    """    @objc public func cacheCurrentForegroundSwitcherPreview() {
+        guard let foregroundApp = self.windowHostingView.subviews.reversed().compactMap({ topView in
+            self.apps.first(where: { $0.view === topView })
+        }).first(where: { candidate in
+            guard let view = candidate.view else { return false }
+            return !view.isHidden && view.alpha > 0.1
+        }) else { return }
+        self.captureSwitcherPreview(for: foregroundApp)
+    }
+
+    @objc public func cacheSwitcherPreviewForAppUUID(_ uuid: String) {
         guard let app = self.apps.first(where: { $0.appUUID == uuid }) else { return }
         self.captureSwitcherPreview(for: app)
     }
@@ -371,6 +381,17 @@ replace_once(
     if (self.view.hidden) return;
     [MultitaskDockManager.shared cacheSwitcherPreviewForAppUUID:self.dataUUID];""",
     "cache app preview on direct minimize action"
+)
+
+replace_once(
+    decorated,
+    """    self.view = [[UIStackView alloc] initWithFrame:self.view.frame];
+    [MultitaskDockManager.shared.windowHostingView addSubview:self.view];""",
+    """    self.view = [[UIStackView alloc] initWithFrame:self.view.frame];
+    // Preserve the currently visible guest before the new window is added on top.
+    [MultitaskDockManager.shared cacheCurrentForegroundSwitcherPreview];
+    [MultitaskDockManager.shared.windowHostingView addSubview:self.view];""",
+    "cache the previous foreground app before presenting a newly launched guest"
 )
 
 replace_once(
