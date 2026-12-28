@@ -92,8 +92,6 @@ replace_once(
                             }
                         }
                         .tabViewStyle(.page(indexDisplayMode: .never))
-                        // Match the Home Screen's continuous page settling; keep the native interactive swipe gesture.
-                        .animation(.interactiveSpring(response: 0.42, dampingFraction: 0.88), value: homePage)
                         .environment(\.layoutDirection, .leftToRight)
                         .frame(maxWidth: .infinity)
                         .frame(height: 600)
@@ -104,7 +102,7 @@ replace_once(
                             Button {
                                 let nextPage = savedHomePageCount
                                 savedHomePageCount += 1
-                                withAnimation(.interactiveSpring(response: 0.42, dampingFraction: 0.88)) {
+                                withAnimation(.easeInOut(duration: 0.32)) {
                                     homePage = nextPage
                                 }
                             } label: {
@@ -131,7 +129,7 @@ replace_once(
                                         .frame(width: page == homePage ? 16 : 6, height: 6)
                                         .contentShape(Rectangle().size(width: 18, height: 18))
                                         .onTapGesture {
-                                            withAnimation(.interactiveSpring(response: 0.42, dampingFraction: 0.88)) {
+                                            withAnimation(.easeInOut(duration: 0.32)) {
                                                 homePage = page
                                             }
                                         }
