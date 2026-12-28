@@ -91,7 +91,10 @@ replace_once(
 appSettings = root / "LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift"
 replace_once(
     appSettings,
-    """                if #available(iOS 17.4, *), (model.uiIsJITNeeded || model.uiIs32bit) {""",
+    """                Toggle(isOn: $model.uiIsJITNeeded) {
+                    Text("lc.appSettings.launchWithJit".loc)
+                }
+                .disabled(model.uiIs32bit)""",
     """                Picker("Launch mode", selection: Binding(
                     get: { model.lcBuiltInJITLaunchMode },
                     set: { model.lcBuiltInJITLaunchMode = $0 }
@@ -104,15 +107,25 @@ replace_once(
                 Text("Automatic follows the app's JIT requirement. Run normally overrides it for this app; Always run with JIT requests JIT even when the app does not declare it. A 32-bit app always requires JIT.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                if #available(iOS 17.4, *), (model.uiIsJITNeeded || model.uiIs32bit || model.lcBuiltInJITLaunchMode == .withJIT) {""",
+                Toggle(isOn: $model.uiIsJITNeeded) {
+                    Text("lc.appSettings.launchWithJit".loc)
+                }
+                .disabled(model.uiIs32bit)""",
     "expose Normal, Automatic and Force JIT choices in each app's settings"
 )
 
 replace_once(
     appSettings,
-    """if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.uiIs32bit) {""",
-    """if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.uiIs32bit || model.lcBuiltInJITLaunchMode == .withJIT) {""",
+    """if #available(iOS 26.0, *), model.uiIsJITNeeded, !model.uiIs32bit {""",
+    """if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.lcBuiltInJITLaunchMode == .withJIT), !model.uiIs32bit {""",
     "keep imported script controls available for forced per-app JIT"
+)
+
+replace_once(
+    appSettings,
+    """if #available(iOS 26.0, *), model.uiIsJITNeeded {""",
+    """if #available(iOS 26.0, *), (model.uiIsJITNeeded || model.lcBuiltInJITLaunchMode == .withJIT) {""",
+    "update the JIT explanation for forced per-app launch mode"
 )
 
 if "var lcBuiltInJITLaunchMode: LCBuiltInJITLaunchMode" not in selection.read_text():
