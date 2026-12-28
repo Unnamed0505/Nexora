@@ -9,6 +9,7 @@ on:
     paths:
       - ".github/workflows/ios27-native-home.yml"
       - "tools/**"
+      - "LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift"
 
 permissions:
   contents: read
