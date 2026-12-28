@@ -308,7 +308,7 @@ replace_once(
     }
 
     func capturePreview() {
-        DispatchQueue.main.async { [weak self] in
+        let capture = { [weak self] in
             guard let self, let view = self.view, !view.bounds.isEmpty,
                   !view.isHidden, view.alpha > 0.1 else { return }
             view.layoutIfNeeded()
@@ -321,6 +321,11 @@ replace_once(
                     view.layer.render(in: context.cgContext)
                 }
             }
+        }
+        if Thread.isMainThread {
+            capture()
+        } else {
+            DispatchQueue.main.async(execute: capture)
         }
     }""",
     "capture an image for every running-app card"
