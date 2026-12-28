@@ -104,93 +104,14 @@ replace_once(
     dock,
     """    @objc public func removeRunningApp(_ appUUID: String) {
         guard isDockEnabled() else { return }
-        
+
         DispatchQueue.main.async {""",
     """    @objc public func removeRunningApp(_ appUUID: String) {
         DispatchQueue.main.async {""",
     "keep app-removal tracking independent of the legacy Dock setting"
 )
 
-replace_once(
-    dock,
-    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
-        guard isDockEnabled() else { return }
 
-        DispatchQueue.main.async {
-            if let index = self.apps.firstIndex(where: { $0.appUUID == appUUID }) {
-                let existing = self.apps[index]
-                let resolvedInfo = appInfo ?? existing.appInfo
-                let resolvedView = view ?? existing.view
-                let resolvedName = resolvedInfo?.displayName() ?? existing.appName
-                if let resolvedView {
-                    EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: resolvedView)
-                }
-                self.apps[index] = DockAppModel(
-                    appName: resolvedName,
-                    appUUID: appUUID,
-                    appInfo: resolvedInfo,
-                    view: resolvedView
-                )
-                if self.isVisible {
-                    self.updateDockFrame()
-                }
-                return
-            }
-
-            let appName = appInfo?.displayName() ?? "Unknown App"
-            let appModel = DockAppModel(appName: appName, appUUID: appUUID, appInfo: appInfo, view: view)
-            if let view {
-                EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: view)
-            }
-            self.apps.append(appModel)
-
-            if self.apps.count == 1 {
-                self.showDock()
-            } else if self.isVisible {
-                self.updateDockFrame()
-            }
-        }
-    }
-""",
-    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
-        DispatchQueue.main.async {
-            if let index = self.apps.firstIndex(where: { $0.appUUID == appUUID }) {
-                let existing = self.apps[index]
-                let resolvedInfo = appInfo ?? existing.appInfo
-                let resolvedView = view ?? existing.view
-                let resolvedName = resolvedInfo?.displayName() ?? existing.appName
-                if let resolvedView {
-                    EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: resolvedView)
-                }
-                self.apps[index] = DockAppModel(
-                    appName: resolvedName,
-                    appUUID: appUUID,
-                    appInfo: resolvedInfo,
-                    view: resolvedView
-                )
-                if self.isVisible {
-                    self.updateDockFrame()
-                }
-                return
-            }
-
-            let appName = appInfo?.displayName() ?? "Unknown App"
-            let appModel = DockAppModel(appName: appName, appUUID: appUUID, appInfo: appInfo, view: view)
-            if let view {
-                EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: view)
-            }
-            self.apps.append(appModel)
-
-            if self.apps.count == 1 {
-                self.showDock()
-            } else if self.isVisible {
-                self.updateDockFrame()
-            }
-        }
-    }
-""",
-    "track all guest apps even when the old Dock preference is disabled"
-)
 
 # A short press returns to the one existing LC home screen. A two-second hold
 # presents the new card switcher. A tap waits for the long-press recognizer to fail.
