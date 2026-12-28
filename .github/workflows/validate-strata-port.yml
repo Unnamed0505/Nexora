@@ -34,6 +34,7 @@ jobs:
             tools/apply-builtin-jit.py \
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-appearance-settings.py \
+            tools/strata-port/patch-background-keepalive.py \
             tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-launch-performance.py \
             tools/strata-port/patch-memory-donor.py \
@@ -87,6 +88,7 @@ jobs:
           python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
+          python3 tools/strata-port/patch-background-keepalive.py source
 
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
@@ -122,6 +124,8 @@ jobs:
           ! grep -q 'forKey: "LCMultitaskMode"' "$APP_LIST"
           ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
           grep -q 'Memory diagnostics' "$SETTINGS"
+          grep -q 'LCBackgroundKeepAliveSettingsSection()' "$SETTINGS"
+          grep -q 'StrataKeepGuestAlive' source/LiveContainer/LCBootstrap.m
           test -s source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           grep -q 'Floating memory overlay' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           grep -q 'StrataMemoryOverlay.shared.apply()' source/LiveContainerSwiftUI/Views/LCTabView.swift
@@ -144,12 +148,13 @@ jobs:
           for name in ("LiveContainer/Info.plist", "LiveProcess/Info.plist"):
               modes = plistlib.loads(Path("source", name).read_bytes()).get("UIBackgroundModes", [])
               if "audio" not in modes:
-                  raise SystemExit(f"Clean LiveContainer background audio capability missing from {name}")
+                  raise SystemExit(f"Audio background mode missing from {name}")
+          settings = Path("source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift").read_text()
+          if 'StrataKeepGuestAlive' not in settings:
+              raise SystemExit("Background keep-alive setting was not added")
+          if 'private var keepGuestAlive = false' not in settings:
+              raise SystemExit("Background keep-alive must remain opt-in by default")
           PY
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
-            echo "Unexpected custom audio-session/background keep-alive code was added."
-            exit 1
-          fi
           git -C source diff --check
           echo "PASS: patchers applied to pinned native LiveContainer source."
           git -C source diff --stat
