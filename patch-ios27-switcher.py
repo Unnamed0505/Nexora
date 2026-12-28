@@ -190,4 +190,20 @@ replace_once(
     "visually distinguish the foreground card without labels"
 )
 
+
+# The background remains the current LiveContainer Home Screen/wallpaper through
+# a system material blur. Avoid a separate opaque black utility screen.
+replace_once(
+    dock,
+    """                Color.black.opacity(isPresented ? 0.97 : 0)
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()""",
+    """                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Color.black.opacity(isPresented ? 0.36 : 0))
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()""",
+    "use a blurred Liquid Glass background behind the card deck"
+)
+
 print("iOS-style card switcher and edge-handle gesture patch completed.")
