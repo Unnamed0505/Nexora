@@ -249,6 +249,26 @@ replace_once(
     "remove the obsolete stock multitasking settings screen"
 )
 
+
+replace_once(
+    settings,
+    """                if #available(iOS 16.1, *) {
+                    Section {
+                        NavigationLink {
+                            LCMultitaskSettingView()
+                        } label: {
+                            Text("lc.appBanner.multitask".loc)
+                        }
+                    } footer: {
+                        Text("lc.settings.multitaskDesc".loc)
+                    }
+                }
+                
+""",
+    "",
+    "remove the obsolete stock multitasking settings screen"
+)
+
 # Route all ordinary app launches into virtual guest windows so every running
 # app has a real view available for snapshot cards in the new switcher.
 model = root / "LiveContainerSwiftUI/Models/LCAppModel.swift"
