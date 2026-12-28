@@ -267,7 +267,7 @@ replace_once(
                         .onChange(of: viewport.size.height) { newHeight in
                             updateGridRowCount(for: newHeight)
                         }
-                        .onChange(of: homePage) { _ in
+                        .onChange(of: savedHomePageCount) { _ in
                             updateGridRowCount(for: viewport.size.height)
                         }
                         .onChange(of: searchContext.debouncedQuery) { _ in
