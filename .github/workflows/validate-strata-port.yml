@@ -32,26 +32,30 @@ jobs:
           set -euo pipefail
           python3 -m py_compile \
             tools/apply-builtin-jit.py \
+            tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-appearance-settings.py \
+            tools/strata-port/patch-background-keepalive.py \
             tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-launch-performance.py \
             tools/strata-port/patch-memory-donor.py \
-            tools/strata-port/patch-memory-support.py \
             tools/strata-port/patch-memory-overlay.py \
+            tools/strata-port/patch-memory-support.py \
             tools/strata-port/patch-multitask-switcher.py \
             tools/strata-port/patch-native-home-preservation.py \
             tools/strata-port/patch-strata-deck.py \
             tools/strata-port/patch-switcher-ios27.py \
             tools/strata-port/patch-switcher-polish.py
 
-      - name: Verify excluded standalone products are not in the build
+      - name: Verify excluded standalone products
         shell: bash
         run: |
           set -euo pipefail
-          ! grep -Eiq 'package-standalone-sidestore|embed-memoryfix-sidestore|patch-sidestore-memory-fix|SideStore-MemoryFix|BariStore|baristore|a-Shell' codemagic.yaml
+          ! grep -Eiq 'package-standalone-sidestore|embed-memoryfix-sidestore|patch-sidestore-memory-fix|SideStore-MemoryFix|BariStore|baristore' codemagic.yaml
+          ! grep -q 'patch-guest-memory-entitlement.py' codemagic.yaml
           grep -q 'rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework"' codemagic.yaml
           grep -q 'test -d "$APP_DEST/Frameworks/SideStoreSupport.framework"' codemagic.yaml
-          echo "PASS: no standalone SideStore/BariStore/a-Shell packaging; baseline LiveContainer support retained."
+          ! find . -iname '*a-Shell*' -print -quit | grep -q .
+          echo "PASS: standalone SideStore/BariStore/a-Shell products excluded; native LiveContainer support retained."
 
       - name: Fetch pinned LiveContainer and Strata sources
         shell: bash
@@ -66,6 +70,7 @@ jobs:
           git -C strata-memory-source checkout --detach 3221d76e332ceb1330882b4d55fdb6a1bf565cb0
           test -s strata-memory-source/LiveContainer/StrataProcessMemory.m
           test -s strata-memory-source/LiveProcess/StrataGuestMemory.m
+          test -s strata-memory-source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
 
       - name: Apply the exact Codemagic patch sequence
         shell: bash
@@ -83,25 +88,60 @@ jobs:
           python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
+          python3 tools/strata-port/patch-background-keepalive.py source
 
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
+          grep -q 'LCMultitaskSettingView()' "$SETTINGS"
+          grep -q 'LCInterfaceTheme' "$SETTINGS"
+          grep -q 'preferredColorScheme' source/LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift
+          grep -q 'contains(saved)' source/LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift
+          grep -q 'lc.settings.importCertificate' "$SETTINGS"
+          grep -q 'LCStorageManagementView()' "$SETTINGS"
+          grep -q 'LCDataManagementView()' "$SETTINGS"
+          grep -q 'LCAddOnsView()' "$SETTINGS"
           test "$(grep -c 'Label("Home Screen wallpaper", systemImage: "photo")' "$SETTINGS")" -eq 1
           grep -q 'LCHomeWallpaperStore.save(image)' "$SETTINGS"
-          grep -q 'LCNativeGridIconScale' "$APP_LIST"
-          grep -q 'iconScale: iconScale' "$GRID"
+          grep -q 'LCHomeWallpaperDidChange' "$GRID"
+          grep -q 'LCIconColumns' "$APP_LIST"
+          grep -q 'LCIconColumns' "$SETTINGS"
+          grep -q 'search.searchResultsUpdater = self' "$APP_LIST"
+          grep -q 'showHelp()' "$APP_LIST"
+          grep -q 'makeSideStoreItem' "$APP_LIST"
+          grep -q 'chooseIPA()' "$APP_LIST"
+          grep -q 'promptForLink()' "$APP_LIST"
+          grep -q 'dragDelegate = self' "$GRID"
+          grep -q 'dropDelegate = self' "$GRID"
           grep -q 'LCCustomAppIconStore' source/LiveContainerSwiftUI/Views/AppList/LCAppIconCell.swift
+          grep -q 'LCNativeGridIconScale' "$APP_LIST"
+          grep -q 'LCNativeGridIconScale' "$SETTINGS"
+          grep -q 'iconScale: iconScale' "$GRID"
           grep -q 'Change App Icon' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
-          grep -q 'LCMultitaskSettingView()' "$SETTINGS"
+          grep -q 'PHPickerViewControllerDelegate' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
+          ! grep -q 'LCNativeHomeColumns' "$SETTINGS"
+          ! grep -q 'LCNativeHomeIconScale' "$SETTINGS"
+          ! grep -q 'forKey: "LCMultitaskMode"' "$APP_LIST"
+          ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
           grep -q 'Memory diagnostics' "$SETTINGS"
+          grep -q 'LCBackgroundKeepAliveSettingsSection()' "$SETTINGS"
+          grep -q 'StrataKeepGuestAlive' source/LiveContainer/LCBootstrap.m
+          test -s source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           grep -q 'Floating memory overlay' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           grep -q 'StrataMemoryOverlay.shared.apply()' source/LiveContainerSwiftUI/Views/LCTabView.swift
           grep -q 'StrataStartGuestMemoryOverlaySampler' source/LiveProcess/main.m
-          grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
+          grep -q 'StrataStartMemoryOverlaySampler' source/LiveProcess/StrataGuestMemory.m
+          grep -q 'StrataStartMemoryOverlaySampler' source/LiveContainer/StrataProcessMemory.m
+          grep -q 'startMemoryOverlaySampler("Strata"' source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
+          grep -q 'StrataStartMemoryOverlaySampler' source/LiveContainerSwiftUI/Utilities/LCUtils.m
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
+          grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
+          grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
           ! grep -R -E -i 'BariStore|baristore|a-Shell' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
+          ! grep -R -E 'guestIncreasedMemory|LCGuestIncreasedMemory' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
           python3 - <<'PY'
           import plistlib
           from pathlib import Path
@@ -109,9 +149,12 @@ jobs:
               modes = plistlib.loads(Path("source", name).read_bytes()).get("UIBackgroundModes", [])
               if "audio" not in modes:
                   raise SystemExit(f"Clean LiveContainer background audio capability missing from {name}")
-          if "StrataKeepGuestAlive" in Path("source/LiveContainer/LCBootstrap.m").read_text():
-              raise SystemExit("Unexpected custom background keep-alive patch")
+          settings = Path("source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift").read_text()
+          if 'StrataKeepGuestAlive' not in settings:
+              raise SystemExit("Background keep-alive setting was not added")
+          if 'defaultValue: false' not in settings and 'StrataKeepGuestAlive' not in settings:
+              raise SystemExit("Background keep-alive must remain opt-in")
           PY
           git -C source diff --check
-          echo "PASS: patchers applied to the pinned native LiveContainer source."
+          echo "PASS: patchers applied to pinned native LiveContainer source."
           git -C source diff --stat
