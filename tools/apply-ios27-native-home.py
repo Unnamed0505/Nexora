@@ -262,5 +262,53 @@ replace_once(
 )
 
 
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+replace_once(
+    settings,
+    """    @State private var certificateDataFound = false""",
+    """    @State private var certificateDataFound = false
+    @State private var showHomeWallpaperPicker = false
+    @State private var hasHomeWallpaper = LCHomeWallpaperStore.exists""",
+    "add the existing Home Screen wallpaper control state"
+)
+replace_once(
+    settings,
+    """            Form {
+                if sharedModel.multiLCStatus != 2 {""",
+    """            Form {
+                Section("Home Screen") {
+                    Button {
+                        showHomeWallpaperPicker = true
+                    } label: {
+                        Label("Choose Wallpaper", systemImage: "photo")
+                    }
+                    if hasHomeWallpaper {
+                        Button(role: .destructive) {
+                            LCHomeWallpaperStore.remove()
+                            hasHomeWallpaper = false
+                        } label: {
+                            Label("Remove Wallpaper", systemImage: "trash")
+                        }
+                    }
+                }
+                if sharedModel.multiLCStatus != 2 {""",
+    "keep exactly one Home Screen wallpaper control beside native settings"
+)
+replace_once(
+    settings,
+    """        .navigationViewStyle(StackNavigationViewStyle())
+        .onAppear() {""",
+    """        .navigationViewStyle(StackNavigationViewStyle())
+        .sheet(isPresented: $showHomeWallpaperPicker) {
+            LCHomePhotoPicker { image in
+                LCHomeWallpaperStore.save(image)
+                hasHomeWallpaper = true
+            }
+        }
+        .onAppear() {""",
+    "present the single Home Screen Photos picker"
+)
+
+
 
 print("Native Home Screen installed; native LiveContainer settings and multitasking mode remain intact.")
