@@ -195,13 +195,6 @@ replace_once(
     'remove the stock navigation bar and its black top strip'
 )
 
-replace_once(
-    app_list,
-    '        .navigationBarHidden(true)',
-    '        .navigationBarHidden(true)\n        .background(LCHomeWallpaperBackground())',
-    'display the user-selected wallpaper behind the native app grid'
-)
-
 # Reuse custom icons in both the Home Screen and the app-list tiles.
 banner = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift"
 replace_once(
@@ -210,7 +203,6 @@ replace_once(
 import UIKit""",
     """import Foundation
 import UIKit
-import SwiftUI
 
 enum LCCustomAppIconStore {
     private static let cache = NSCache<NSString, UIImage>()
@@ -277,7 +269,6 @@ enum LCCustomAppIconStore {
 }""",
     "persistent per-app custom icon storage"
 )
-
 replace_once(
     banner,
     "let icon = appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage()",
