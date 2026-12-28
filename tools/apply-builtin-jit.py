@@ -996,9 +996,11 @@ struct LCBuiltInJITSetup: View {
                             }
                         }
                     }
-                    Label(LCUtils.builtInJITCanDebug() ? "Debugging permission available" : "Debugging permission missing",
+                    Label(LCUtils.builtInJITCanDebug() ? "LiveContainer debugging permission available" : "LiveContainer debugging permission missing",
                           systemImage: LCUtils.builtInJITCanDebug() ? "checkmark.shield" : "exclamationmark.shield")
-                    Text("Built-in JIT requires iOS 17.4 or later, Developer Mode, a remote pairing file, Wi-Fi and your configured VPN connection. The app must be signed with get-task-allow.")
+                    Label(LCUtils.builtInJITGuestCanDebug() ? "LiveProcess debugging permission available" : "LiveProcess debugging permission missing",
+                          systemImage: LCUtils.builtInJITGuestCanDebug() ? "checkmark.shield" : "exclamationmark.shield")
+                    Text("Built-in JIT requires iOS 17.4 or later, Developer Mode, a remote pairing file, Wi-Fi and your configured VPN connection. Both LiveContainer and LiveProcess must be signed with get-task-allow.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Device connection") {
