@@ -61,11 +61,20 @@ replace_once(
 
 if "            ScrollView {\n                NavigationLink(" in source:
     raise SystemExit("Outer Home ScrollView remains.")
-if source.count("ScrollView {\n                                    LazyVGrid") != 1:
-    raise SystemExit("Expected exactly one vertical ScrollView per paged grid.")
+page_scroll = "ScrollView {\n                                    LazyVGrid"
+if source.count(page_scroll) != 1:
+    raise SystemExit("Expected exactly one vertical ScrollView around the app grid.")
+tab_index = source.find("TabView(selection: $homePage)")
+scroll_index = source.find(page_scroll)
+if tab_index < 0 or scroll_index < tab_index:
+    raise SystemExit("Per-page ScrollView must be nested inside the native page TabView.")
 if ".tabViewStyle(.page(indexDisplayMode: .never))" not in source:
     raise SystemExit("Native page-style TabView is missing.")
-if 'Text("lc.appList.hiddenApps".loc)' in source:
-    raise SystemExit("Hidden Apps UI must not be present on Home.")
+if ".overlay(alignment: .bottom)" not in source:
+    raise SystemExit("Pinned Add Page / page-indicator overlay was lost.")
+if ".onDrag {" not in source or ".onDrop(" not in source:
+    raise SystemExit("App-grid drag-and-drop reordering handlers were lost.")
+if 'Text("lc.appList.hiddenApps".loc)' in source or "LCStrictHiding" in source[source.find("var body: some View"):source.find(".navigationBarProgressBar")]:
+    raise SystemExit("Hidden Apps UI or unlock surface must not be present on Home.")
 app_list.write_text(source)
-print("PASS: outer ScrollView removed; per-page vertical scrolling installed; Hidden Apps UI absent.")
+print("PASS: native TabView owns horizontal paging; its page owns vertical scrolling; page controls and drag/drop remain; Hidden Apps UI absent.")
