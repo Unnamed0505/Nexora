@@ -120,6 +120,46 @@ replace_once(
     "remove SideStore XPC header from guest relay"
 )
 
+project = root / "LiveContainer.xcodeproj/project.pbxproj"
+replace_once(
+    project,
+    '\t\t173545AF2E2C7913001B3B4C /* SideStoreSupport.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 173545A82E2C7913001B3B4C /* SideStoreSupport.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };\n',
+    "",
+    "remove SideStoreSupport framework embed build file"
+)
+replace_once(
+    project,
+    '\t\t\t\t173545AF2E2C7913001B3B4C /* SideStoreSupport.framework in Embed Frameworks */,\n',
+    "",
+    "remove SideStoreSupport from app Embed Frameworks phase"
+)
+replace_once(
+    project,
+    '\t\t\t\t173545AD2E2C7913001B3B4C /* PBXTargetDependency */,\n',
+    "",
+    "remove SideStoreSupport app target dependency"
+)
+proxy = """\t\t173545AC2E2C7913001B3B4C /* PBXContainerItemProxy */ = {
+\t\t\tisa = PBXContainerItemProxy;
+\t\t\tcontainerPortal = 17DCE9952C7067EC00731D42 /* Project object */;
+\t\t\tproxyType = 1;
+\t\t\tremoteGlobalIDString = 173545A72E2C7913001B3B4C;
+\t\t\tremoteInfo = SideStoreSupport;
+\t\t};
+"""
+replace_once(project, proxy, "", "remove SideStoreSupport target proxy")
+dependency = """\t\t173545AD2E2C7913001B3B4C /* PBXTargetDependency */ = {
+\t\t\tisa = PBXTargetDependency;
+\t\t\ttarget = 173545A72E2C7913001B3B4C /* SideStoreSupport */;
+\t\t\ttargetProxy = 173545AC2E2C7913001B3B4C /* PBXContainerItemProxy */;
+\t\t};
+"""
+replace_once(project, dependency, "", "remove SideStoreSupport PBXTargetDependency")
+project_text = project.read_text()
+if "SideStoreSupport.framework in Embed Frameworks" in project_text or "173545AD2E2C7913001B3B4C /* PBXTargetDependency */" in project_text:
+    raise SystemExit("SideStoreSupport is still embedded or built as a LiveContainer target dependency")
+print("PASS: SideStoreSupport is no longer an app embed or implicit build dependency")
+
 bootstrap = root / "LiveContainer/LCBootstrap.m"
 replace_once(
     bootstrap,
