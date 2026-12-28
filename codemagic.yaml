@@ -161,11 +161,6 @@ workflows:
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
-            echo "Unexpected custom audio-session/background keep-alive code was added."
-            exit 1
-          fi
-          ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
           ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           ! grep -q 'StrataKeepGuestAlive' source/LiveContainer/LCBootstrap.m
           if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
