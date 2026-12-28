@@ -43,7 +43,7 @@ jobs:
             tools/strata-port/patch-native-home-preservation.py \
             tools/strata-port/patch-strata-deck.py \
             tools/strata-port/patch-switcher-ios27.py \
-            tools/strata-port/patch-switcher-polish.py
+            tools/strata-port/patch-switcher-polish.py \
             tools/strata-port/patch-remove-sidestore-entrypoints.py
 
       - name: Verify excluded standalone products
@@ -161,10 +161,10 @@ jobs:
               if needle not in content:
                   raise SystemExit(f"Touch-safety check failed: {label}")
               print(f"PASS: {label}")
-          host_gesture = re.search(r"func installThreeFingerGesture\\(on view: UIView\\) \\{(?P<body>.*?)\\n    \\}", dock, re.S)
+          host_gesture = re.search(r"func installThreeFingerGesture\(on view: UIView\) \{(?P<body>.*?)\n    \}", dock, re.S)
           if not host_gesture or "addGestureRecognizer" in host_gesture.group("body"):
               raise SystemExit("Host must not install a duplicate guest-window recognizer")
-          switcher = re.search(r"@objc public func showAppSwitcher\\(\\) \\{(?P<body>.*?)\\n    \\}", dock, re.S)
+          switcher = re.search(r"@objc public func showAppSwitcher\(\) \{(?P<body>.*?)\n    \}", dock, re.S)
           if not switcher:
               raise SystemExit("Could not inspect Strata Deck showAppSwitcher")
           body = switcher.group("body")
@@ -172,7 +172,7 @@ jobs:
           minimize_at = body.find("self.minimizeAllWindows()")
           if capture_at < 0 or minimize_at < 0 or capture_at > minimize_at:
               raise SystemExit("Switcher previews must be captured before guest windows are minimized")
-          minimize = re.search(r"- \\(void\\)minimizeWindow \\{(?P<body>.*?)\\n\\}", decorated, re.S)
+          minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
           if not minimize:
               raise SystemExit("Could not inspect native minimizeWindow")
           minimize_body = minimize.group("body")
