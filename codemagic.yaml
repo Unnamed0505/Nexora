@@ -5,6 +5,8 @@ workflows:
     instance_type: mac_mini_m2
 
     environment:
+      groups:
+        - telegram
       xcode: 27.2
       vars:
         LC_SOURCE_REPOSITORY: https://github.com/LiveContainer/LiveContainer.git
@@ -168,3 +170,20 @@ workflows:
     artifacts:
       - out/LiveContainer-iOS27-Native-Home.ipa
       - build-xcodebuild.log
+
+      - name: Send IPA to Telegram
+        script: |
+          set -euo pipefail
+
+          IPA="$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa"
+
+          test -s "$IPA"
+          test -n "$TELEGRAM_BOT_TOKEN"
+          test -n "$TELEGRAM_CHAT_ID"
+
+          curl --fail --silent --show-error \
+            --request POST \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            --form "chat_id=${TELEGRAM_CHAT_ID}" \
+            --form "document=@${IPA}" \
+            --form "caption=LiveContainer iOS 27 Native Home — Build ${CM_BUILD_ID}"
