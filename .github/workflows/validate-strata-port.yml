@@ -33,7 +33,6 @@ jobs:
           python3 -m py_compile \
             tools/apply-builtin-jit.py \
             tools/strata-port/patch-appearance-settings.py \
-            tools/strata-port/patch-background-keepalive.py \
             tools/strata-port/patch-guest-memory-entitlement.py \
             tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-launch-performance.py \
@@ -86,7 +85,6 @@ jobs:
           python3 tools/strata-port/patch-guest-memory-entitlement.py source
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
-          python3 tools/strata-port/patch-background-keepalive.py source
 
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
@@ -106,6 +104,16 @@ jobs:
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
           ! grep -R -E -i 'BariStore|baristore|a-Shell' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          for name in ("LiveContainer/Info.plist", "LiveProcess/Info.plist"):
+              modes = plistlib.loads(Path("source", name).read_bytes()).get("UIBackgroundModes", [])
+              if "audio" not in modes:
+                  raise SystemExit(f"Clean LiveContainer background audio capability missing from {name}")
+          if "StrataKeepGuestAlive" in Path("source/LiveContainer/LCBootstrap.m").read_text():
+              raise SystemExit("Unexpected custom background keep-alive patch")
+          PY
           git -C source diff --check
           echo "PASS: patchers applied to the pinned native LiveContainer source."
           git -C source diff --stat
