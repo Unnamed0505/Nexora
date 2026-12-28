@@ -68,9 +68,7 @@ workflows:
             tools/strata-port/patch-multitask-switcher.py \
             tools/strata-port/patch-switcher-polish.py \
             tools/strata-port/patch-strata-deck.py \
-            tools/strata-port/patch-switcher-polish.py \
             tools/strata-port/patch-switcher-ios27.py \
-            tools/strata-port/patch-appearance-settings.py \
             tools/strata-port/patch-memory-donor.py \
             tools/strata-port/patch-memory-support.py \
             tools/strata-port/add-memory-entitlement-request.py \
