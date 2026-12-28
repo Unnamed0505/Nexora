@@ -148,9 +148,14 @@ replace_method(
         manager.minimizeForegroundWindowForHome()
     }
 
+    // Shared by the edge-handle hold, the three-finger tap, and the optional swipe route.
+    @objc private func openSwitcher() {
+        MultitaskDockManager.shared.showAppSwitcher()
+    }
+
     @objc private func openSwitcher(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
-        MultitaskDockManager.shared.showAppSwitcher()
+        openSwitcher()
     }
 
 """,
