@@ -105,12 +105,11 @@ workflows:
           print("PASS: Built-in JIT linker configuration")
           PY
 
-      - name: Preserve native grid/settings; add wallpaper, icon scaling and optional background keep-alive
+      - name: Preserve native grid/settings; add one wallpaper feature and icon scaling
         script: |
           set -euo pipefail
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
-          python3 tools/strata-port/patch-background-keepalive.py source
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
@@ -145,7 +144,6 @@ workflows:
           ! grep -q 'LCNativeHomeIconScale' "$SETTINGS"
           ! grep -q 'forKey: "LCMultitaskMode"' "$APP_LIST"
           ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
-          grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           grep -q 'Memory diagnostics' "$SETTINGS"
           test -s source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           grep -q 'Floating memory overlay' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
@@ -208,10 +206,10 @@ workflows:
           if info.get("LSSupportsGameMode") is not True:
               raise SystemExit("Game Mode memory support declaration is missing")
           if "audio" not in info.get("UIBackgroundModes", []):
-              raise SystemExit("Host background audio mode is missing")
+              raise SystemExit("Clean LiveContainer background audio capability was lost")
           guest_info = plistlib.loads(Path("source/LiveProcess/Info.plist").read_bytes())
           if "audio" not in guest_info.get("UIBackgroundModes", []):
-              raise SystemExit("LiveProcess background audio mode is missing")
+              raise SystemExit("Clean LiveProcess background audio capability was lost")
           # SideStoreSupport is a native target in the pinned LiveContainer baseline, not the SideStore app.
           # Keep the baseline framework; remove the separately embedded SideStoreApp framework.
           PY
