@@ -16,6 +16,17 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(source.replace(old, new, 1))
     print("Patched " + label)
 
+def replace_if_present(path: Path, old: str, new: str, label: str) -> None:
+    source = path.read_text()
+    count = source.count(old)
+    if count > 1:
+        raise SystemExit(f"{label}: expected at most one match, found {count} in {path}")
+    if count == 0:
+        print("Already absent: " + label)
+        return
+    path.write_text(source.replace(old, new, 1))
+    print("Patched " + label)
+
 def replace_count(path: Path, old: str, new: str, expected: int, label: str) -> None:
     source = path.read_text()
     count = source.count(old)
@@ -794,13 +805,13 @@ replace_once(
     "",
     "remove SideStoreSupport product from project navigator"
 )
-replace_once(
+replace_if_present(
     project,
     '\t\t\t\t173545A72E2C7913001B3B4C /* SideStoreSupport */,\n',
     "",
     "remove SideStoreSupport from project target list"
 )
-replace_once(
+replace_if_present(
     project,
     '\t\t\t\tTargetAttributes = {\n\t\t\t\t\t173545A72E2C7913001B3B4C = {\n\t\t\t\t\t\tCreatedOnToolsVersion = 26.0;\n\t\t\t\t\t};\n',
     '\t\t\t\tTargetAttributes = {\n',
