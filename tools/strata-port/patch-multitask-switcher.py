@@ -354,10 +354,13 @@ old_loop = """        for case let fileURL as URL in enumerator {
 new_loop = """        while let fileURL = enumerator.nextObject() as? URL {
             try Task.checkCancellation()
 """
-if storage_source.count(old_loop) != 1:
-    raise SystemExit("Swift 6 storage loop: expected exactly one matching block")
-storage.write_text(storage_source.replace(old_loop, new_loop, 1))
-print("Patched Swift 6-compatible storage enumeration")
+if storage_source.count(old_loop) == 1:
+    storage.write_text(storage_source.replace(old_loop, new_loop, 1))
+    print("Patched Swift 6-compatible storage enumeration")
+elif storage_source.count(new_loop) == 1:
+    print("PASS: Swift 6-compatible storage enumeration already present")
+else:
+    raise SystemExit("Swift 6 storage loop: expected one legacy or already-patched block")
 
 # Launch every virtual app as a true fullscreen surface: no title/navigation bar,
 # no close/minimize/maximize controls, no resize handle, and no window border.
