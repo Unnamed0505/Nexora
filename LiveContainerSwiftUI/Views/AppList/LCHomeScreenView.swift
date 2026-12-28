@@ -107,8 +107,163 @@ struct LCHomePhotoPicker: UIViewControllerRepresentable {
     }
 }
 
+private final class LCHomeAppTileControl: UIControl {
+    let iconView = UIImageView()
+    let titleLabel = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+
+        iconView.contentMode = .scaleAspectFill
+        iconView.clipsToBounds = true
+        iconView.layer.cornerCurve = .continuous
+        addSubview(iconView)
+
+        titleLabel.font = .systemFont(ofSize: 11, weight: .regular)
+        titleLabel.textColor = .white
+        titleLabel.textAlignment = .center
+        titleLabel.numberOfLines = 2
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.shadowColor = .black
+        titleLabel.shadowOffset = CGSize(width: 0, height: 1)
+        addSubview(titleLabel)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let side: CGFloat = 60
+        iconView.frame = CGRect(x: (bounds.width - side) / 2, y: 2, width: side, height: side)
+        iconView.layer.cornerRadius = 14
+        titleLabel.frame = CGRect(x: 0, y: 67, width: bounds.width, height: 35)
+    }
+
+    func configure(image: UIImage, title: String) {
+        iconView.image = image
+        titleLabel.text = title
+        accessibilityLabel = title
+        setNeedsLayout()
+    }
+}
+
+struct LCHomeAppIconTile: UIViewRepresentable {
+    let app: LCAppModel
+    let controller: LCAppListViewController
+    let iconIdentifier: String
+    let image: UIImage
+    let onLaunch: () -> Void
+    let onChangeIcon: () -> Void
+    let onResetIcon: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(
+            app: app,
+            controller: controller,
+            iconIdentifier: iconIdentifier,
+            onLaunch: onLaunch,
+            onChangeIcon: onChangeIcon,
+            onResetIcon: onResetIcon
+        )
+    }
+
+    func makeUIView(context: Context) -> LCHomeAppTileControl {
+        let control = LCHomeAppTileControl(frame: .zero)
+        control.addTarget(context.coordinator, action: #selector(Coordinator.didTap), for: .touchUpInside)
+        control.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
+        control.configure(image: image, title: app.displayName)
+        return control
+    }
+
+    func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
+        context.coordinator.update(
+            app: app,
+            controller: controller,
+            iconIdentifier: iconIdentifier,
+            onLaunch: onLaunch,
+            onChangeIcon: onChangeIcon,
+            onResetIcon: onResetIcon
+        )
+        control.configure(image: image, title: app.displayName)
+    }
+
+    final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
+        private var app: LCAppModel
+        private weak var controller: LCAppListViewController?
+        private var iconIdentifier: String
+        private var onLaunch: () -> Void
+        private var onChangeIcon: () -> Void
+        private var onResetIcon: () -> Void
+
+        init(
+            app: LCAppModel,
+            controller: LCAppListViewController,
+            iconIdentifier: String,
+            onLaunch: @escaping () -> Void,
+            onChangeIcon: @escaping () -> Void,
+            onResetIcon: @escaping () -> Void
+        ) {
+            self.app = app
+            self.controller = controller
+            self.iconIdentifier = iconIdentifier
+            self.onLaunch = onLaunch
+            self.onChangeIcon = onChangeIcon
+            self.onResetIcon = onResetIcon
+        }
+
+        func update(
+            app: LCAppModel,
+            controller: LCAppListViewController,
+            iconIdentifier: String,
+            onLaunch: @escaping () -> Void,
+            onChangeIcon: @escaping () -> Void,
+            onResetIcon: @escaping () -> Void
+        ) {
+            self.app = app
+            self.controller = controller
+            self.iconIdentifier = iconIdentifier
+            self.onLaunch = onLaunch
+            self.onChangeIcon = onChangeIcon
+            self.onResetIcon = onResetIcon
+        }
+
+        @objc func didTap() { onLaunch() }
+
+        func contextMenuInteraction(
+            _ interaction: UIContextMenuInteraction,
+            configurationForMenuAtLocation location: CGPoint
+        ) -> UIContextMenuConfiguration? {
+            guard let controller else { return nil }
+            return UIContextMenuConfiguration(identifier: iconIdentifier as NSString, previewProvider: nil) { [weak self] _ in
+                guard let self else { return UIMenu(children: []) }
+                let stockMenu = controller.menu(for: self.app)
+                var actions: [UIMenuElement] = [
+                    UIAction(title: "Change App Icon", image: UIImage(systemName: "photo")) { _ in
+                        self.onChangeIcon()
+                    }
+                ]
+                if LCHomeCustomIconStore.image(identifier: self.iconIdentifier) != nil {
+                    actions.append(UIAction(
+                        title: "Reset App Icon",
+                        image: UIImage(systemName: "arrow.counterclockwise"),
+                        attributes: .destructive
+                    ) { _ in
+                        self.onResetIcon()
+                    })
+                }
+                actions.append(contentsOf: stockMenu.children)
+                return UIMenu(title: stockMenu.title, children: actions)
+            }
+        }
+    }
+}
+
 struct LCHomeScreenView: View {
     @ObservedObject var sharedModel: SharedModel
+    let controller: LCAppListViewController
     let onLaunch: (LCAppModel) -> Void
     let onInstallIPA: () -> Void
     let onInstallURL: () -> Void
@@ -136,31 +291,24 @@ struct LCHomeScreenView: View {
                             let index = sharedModel.apps.firstIndex(where: { $0.gridIdentifier == app.gridIdentifier }) ?? 0
                             let identifier = app.gridIdentifier
                             let position = position(for: app, index: index, width: geometry.size.width)
-                            Button {
-                                onLaunch(app)
-                            } label: {
-                                VStack(spacing: 5) {
-                                    Group {
-                                        if let custom = LCHomeCustomIconStore.image(identifier: identifier) {
-                                            Image(uiImage: custom).resizable().scaledToFill()
-                                        } else {
-                                            Image(uiImage: app.appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage(systemName: "app.fill")!)
-                                                .resizable().scaledToFill()
-                                        }
-                                    }
-                                    .frame(width: 60, height: 60)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                    Text(app.displayName)
-                                        .font(.system(size: 11, weight: .regular))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.center)
-                                        .shadow(color: .black.opacity(0.9), radius: 3, x: 0, y: 1)
+                            LCHomeAppIconTile(
+                                app: app,
+                                controller: controller,
+                                iconIdentifier: identifier,
+                                image: LCHomeCustomIconStore.image(identifier: identifier)
+                                    ?? app.appInfo.iconIsDarkIcon(darkModeIcon)
+                                    ?? UIImage(systemName: "app.fill")!,
+                                onLaunch: { onLaunch(app) },
+                                onChangeIcon: {
+                                    selectedAppIdentifier = identifier
+                                    showIconPicker = true
+                                },
+                                onResetIcon: {
+                                    LCHomeCustomIconStore.remove(identifier: identifier)
+                                    iconRevision += 1
                                 }
-                                .frame(width: tileWidth, height: tileHeight)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+                            )
+                            .frame(width: tileWidth, height: tileHeight)
                             .position(position)
                             .zIndex(dragOrigins[identifier] == nil ? 0 : 1)
                             .simultaneousGesture(
@@ -179,22 +327,7 @@ struct LCHomeScreenView: View {
                                         dragOrigins[identifier] = nil
                                     }
                             )
-                            .contextMenu {
-                                Button {
-                                    selectedAppIdentifier = identifier
-                                    showIconPicker = true
-                                } label: {
-                                    Label("Change App Icon", systemImage: "photo")
-                                }
-                                if LCHomeCustomIconStore.image(identifier: identifier) != nil {
-                                    Button(role: .destructive) {
-                                        LCHomeCustomIconStore.remove(identifier: identifier)
-                                        iconRevision += 1
-                                    } label: {
-                                        Label("Reset App Icon", systemImage: "arrow.counterclockwise")
-                                    }
-                                }
-                            }
+
                         }
                     }
                     .frame(width: geometry.size.width,
