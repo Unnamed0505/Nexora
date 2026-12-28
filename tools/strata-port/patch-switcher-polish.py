@@ -384,25 +384,6 @@ replace_once(
     "read shared appearance preference at the app root"
 )
 
-replace_once(
-    app,
-    """            LCTabView()
-                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
-                .environmentObject(DataManager.shared.model)
-                .preferredColorScheme(
-                    interfaceTheme == "dark" ? .dark :
-                    (interfaceTheme == "light" ? .light : nil)
-                )""",
-    """            LCTabView()
-                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
-                .environmentObject(DataManager.shared.model)
-                .environmentObject(LCAppSortManager.shared)
-                .preferredColorScheme(
-                    interfaceTheme == "dark" ? .dark :
-                    (interfaceTheme == "light" ? .light : nil)
-                )""",
-    "apply appearance app-wide, including native materials"
-)
 
 # Normalize trailing whitespace introduced by multiline Swift replacement blocks.
 dock_source = dock.read_text()
