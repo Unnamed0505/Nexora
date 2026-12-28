@@ -24,7 +24,7 @@ workflows:
           echo "Commit: $CM_COMMIT"
           xcodebuild -version
           python3 --version
-          test "$CM_BRANCH" = "ios27-clean-native-home"
+          test "$CM_BRANCH" = "strata-deck-builtin-jit-preserve-native-settings"
 
       - name: Checkout the exact clean LiveContainer source
         script: |
@@ -87,6 +87,12 @@ workflows:
         script: |
           set -euo pipefail
           python3 tools/apply-ios27-native-home.py --source source
+          SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+          grep -q 'LCMultitaskSettingView()' "$SETTINGS"
+          grep -q 'lc.settings.importCertificate' "$SETTINGS"
+          test "$(grep -c 'Choose Wallpaper' "$SETTINGS")" -eq 1
+          grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           git -C source diff --check
 
       - name: Install build utility
@@ -135,13 +141,13 @@ workflows:
           test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
           test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
           mkdir -p "$CM_BUILD_DIR/out"
-          (cd "$LC_IPA_PATH" && /usr/bin/zip -qry "$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
-          test -s "$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa"
+          (cd "$LC_IPA_PATH" && /usr/bin/zip -qry "$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
+          test -s "$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
 
       - name: Verify final IPA
         script: |
           set -euo pipefail
-          IPA="$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa"
+          IPA="$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
           unzip -tq "$IPA"
           if unzip -Z1 "$IPA" | grep -Eiq 'SideStoreApp\.framework|SideStoreSupport\.framework|Baristore'; then
             echo "Third-party store component found in IPA"
@@ -182,7 +188,7 @@ workflows:
         script: |
           set -euo pipefail
 
-          IPA="$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa"
+          IPA="$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
           test -s "$IPA"
 
           : "${TELEGRAM_BOT_TOKEN:?Add TELEGRAM_BOT_TOKEN to the Codemagic environment group telegram}"
@@ -195,9 +201,9 @@ workflows:
 
           curl --fail-with-body --silent --show-error --max-time 300 \
             --form "chat_id=6718645649" \
-            --form "document=@${IPA};type=application/octet-stream;filename=LiveContainer-iOS27-Native-Home.ipa" \
+            --form "document=@${IPA};type=application/octet-stream;filename=LiveContainer-StrataDeck-BuiltInJIT.ipa" \
             "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument"
 
     artifacts:
-      - out/LiveContainer-iOS27-Native-Home.ipa
+      - out/LiveContainer-StrataDeck-BuiltInJIT.ipa
       - build-xcodebuild.log
