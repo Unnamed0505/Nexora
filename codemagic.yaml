@@ -253,7 +253,6 @@ workflows:
           grep -q 'gesture.delaysTouchesEnded = NO' source/LiveProcess/LivePlugIn.m
           grep -q 'shouldRecognizeSimultaneouslyWithGestureRecognizer' source/LiveProcess/LivePlugIn.m
           grep -q 'overlay.isUserInteractionEnabled = false' source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
-          PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.h
