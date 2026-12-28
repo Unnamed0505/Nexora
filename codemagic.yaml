@@ -79,6 +79,7 @@ workflows:
             tools/strata-port/patch-remove-sidestore-entrypoints.py
           # Install guest relay before donor mode so both share one LiveProcess entrypoint.
           python3 tools/strata-port/patch-multitask-switcher.py source
+          test "$(grep -F -c 'DispatchQueue.main.asyncAfter(deadline: .now() + 0.36)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift)" -eq 2
           python3 tools/strata-port/patch-memory-donor.py source
           python3 tools/strata-port/patch-launch-performance.py source
           python3 tools/strata-port/patch-switcher-polish.py source
