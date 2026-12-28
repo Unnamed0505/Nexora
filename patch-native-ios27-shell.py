@@ -201,16 +201,21 @@ replace_once(
 # The card swipe-up gesture already terminates the corresponding guest.
 # Remove the explanatory overlay text for a clean, native-style switcher.
 dock = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-replace_once(
-    dock,
-    """                Text("Swipe up on a card to close · Tap empty space to cancel")
+helper_text = """                Text("Swipe up on a card to close · Tap empty space to cancel")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.72))
                     .padding(.bottom, 14)
-""",
-    "",
-    "remove switcher helper text and leave the cards unobstructed"
-)
+"""
+if helper_text in dock.read_text():
+    replace_once(
+        dock,
+        helper_text,
+        "",
+        "remove switcher helper text and leave the cards unobstructed"
+    )
+else:
+    print("Switcher helper text already removed by the base polish patch.")
+
 
 # The previous build failed while linking ShareExtension because the static
 # transport archive was searched but never linked. Keep all existing frameworks.
