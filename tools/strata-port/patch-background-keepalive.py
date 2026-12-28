@@ -159,9 +159,27 @@ replace_once(
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
-    "                if sharedModel.multiLCStatus != 2 {",
-    "                LCBackgroundKeepAliveSettingsSection()\n                if sharedModel.multiLCStatus != 2 {",
-    "add background keep-alive beside native Home Screen and multitasking settings"
+    """                Section("Appearance") {
+                    Picker("Appearance", selection: $interfaceTheme) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                }
+
+                Section {""",
+    """                Section("Appearance") {
+                    Picker("Appearance", selection: $interfaceTheme) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                }
+
+                LCBackgroundKeepAliveSettingsSection()
+
+                Section {""",
+    "place background keep-alive beside native appearance and multitasking settings"
 )
 if "private struct LCBackgroundKeepAliveSettingsSection: View" in settings.read_text():
     raise SystemExit("Background audio Settings helper already exists; refusing duplicate append.")
