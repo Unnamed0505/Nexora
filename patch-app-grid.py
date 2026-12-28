@@ -30,13 +30,7 @@ replace_once(
     }
 
     @State var didAppear = false
-    @State private var draggedAppID: String? = nil
-    @State private var homePage = 0
-    @AppStorage("LCNativeHomePageCount", store: LCUtils.appGroupUserDefault) private var savedHomePageCount = 1
-
-    private var homePageCount: Int {
-        max(savedHomePageCount, max(1, (filteredApps.count + 23) / 24))
-    }''',
+    @State private var draggedAppID: String? = nil''',
     'responsive app-grid columns'
 )
 
@@ -59,92 +53,37 @@ replace_once(
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 660)
+                    .padding(.top, 140)
                 } else {
-                    VStack(spacing: 0) {
-                        TabView(selection: $homePage) {
-                            ForEach(0..<homePageCount, id: \.self) { pageIndex in
-                                let pageApps = Array(filteredApps.dropFirst(pageIndex * 24).prefix(24))
-                                LazyVGrid(columns: appGridColumns, alignment: .leading, spacing: 8) {
-                                    ForEach(pageApps, id: \.self) { app in
-                                        LCAppBanner(appModel: app, delegate: self)
-                                            .onDrag {
-                                                guard let uniqueID = sharedAppSortManager.getUniqueIdentifier(for: app) else {
-                                                    return NSItemProvider()
-                                                }
-                                                draggedAppID = uniqueID
-                                                return NSItemProvider(object: uniqueID as NSString)
-                                            }
-                                            .onDrop(
-                                                of: [.text],
-                                                delegate: AppGridReorderDelegate(
-                                                    targetApp: app,
-                                                    draggedAppID: $draggedAppID,
-                                                    sortManager: sharedAppSortManager
-                                                )
-                                            )
+                    LazyVGrid(columns: appGridColumns, alignment: .center, spacing: 22) {
+                        ForEach(filteredApps, id: \.self) { app in
+                            LCAppBanner(appModel: app, delegate: self)
+                                .onDrag {
+                                    guard let uniqueID = sharedAppSortManager.getUniqueIdentifier(for: app) else {
+                                        return NSItemProvider()
                                     }
+                                    draggedAppID = uniqueID
+                                    return NSItemProvider(object: uniqueID as NSString)
                                 }
-                                .padding(.horizontal, 5)
-                                .padding(.top, 10)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                                .tag(pageIndex)
-                            }
-                        }
-                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 600)
-                        .onChange(of: filteredApps) { _ in homePage = 0 }
-                        .animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)
-
-                        if homePage == homePageCount - 1 {
-                            Button {
-                                let nextPage = savedHomePageCount
-                                savedHomePageCount += 1
-                                withAnimation(.easeInOut(duration: 0.22)) {
-                                    homePage = nextPage
-                                }
-                            } label: {
-                                HStack(spacing: 7) {
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 13, weight: .semibold))
-                                    Text("Add Page")
-                                        .font(.system(size: 11, weight: .medium))
-                                }
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 34)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.top, 2)
-                        }
-
-                        if homePageCount > 1 {
-                            HStack(spacing: 7) {
-                                ForEach(0..<homePageCount, id: \.self) { page in
-                                    Capsule()
-                                        .fill(page == homePage ? Color.primary.opacity(0.9) : Color.secondary.opacity(0.35))
-                                        .frame(width: page == homePage ? 16 : 6, height: 6)
-                                        .contentShape(Rectangle().size(width: 18, height: 18))
-                                        .onTapGesture {
-                                            withAnimation(.easeInOut(duration: 0.20)) {
-                                                homePage = page
-                                            }
-                                        }
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 18)
-                            .padding(.top, 4)
-                            .padding(.bottom, 4)
+                                .onDrop(
+                                    of: [.text],
+                                    delegate: AppGridReorderDelegate(
+                                        targetApp: app,
+                                        draggedAppID: $draggedAppID,
+                                        sortManager: sharedAppSortManager
+                                    )
+                                )
                         }
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 660)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 20)
+                    .padding(.bottom, 28)
+                    .animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)
                 }''',
-    'main apps grid'
+    'unbounded vertically scrolling native app grid'
 )
+
+
 
 replace_once(
     app_list,
@@ -526,6 +465,14 @@ private struct AppGridReorderDelegate: DropDelegate {
     }
 }
 """)
+
+controller = root / 'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift'
+replace_once(
+    controller,
+    'doubleTapGesture.numberOfTapsRequired = 2',
+    'doubleTapGesture.numberOfTapsRequired = 1',
+    'single-tap launch interaction for Home Screen icons'
+)
 
 print('App grid and Settings patch completed. Built-in SideStore integration remains intact; only its launcher location changed.')
 
