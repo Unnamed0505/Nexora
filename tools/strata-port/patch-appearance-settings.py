@@ -28,28 +28,10 @@ replace_once(
 )
 
 replace_once(
-    """                if #available(iOS 16.1, *) {
-                    Section {
-                        NavigationLink {
-                            LCMultitaskSettingView()
-                        } label: {
-                            Text("lc.appBanner.multitask".loc)
-                        }
-                    } footer: {
-                        Text("lc.settings.multitaskDesc".loc)
+    """                        Text("lc.settings.multitaskDesc".loc)
                     }
-                }
-
-                Section {""",
-    """                if #available(iOS 16.1, *) {
-                    Section {
-                        NavigationLink {
-                            LCMultitaskSettingView()
-                        } label: {
-                            Text("lc.appBanner.multitask".loc)
-                        }
-                    } footer: {
-                        Text("lc.settings.multitaskDesc".loc)
+                }""",
+    """                        Text("lc.settings.multitaskDesc".loc)
                     }
                 }
 
@@ -59,9 +41,7 @@ replace_once(
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
                     }
-                }
-
-                Section {""",
+                }""",
     "place standard appearance control beside native settings"
 )
 
