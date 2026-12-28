@@ -136,9 +136,9 @@ replace_once(
 replace_once(
     bootstrap,
     "    if (selectedApp || isSideStore) {\n",
-    "    if (selectedApp) {\n"
+    "    if (selectedApp || isSideStore) {\n"
     "        if (!isLiveProcess) {\n"
-    "            StrataStartProcessMemoryDiagnostics([LCSharedUtils appGroupID], selectedApp, @\"inProcess\");\n"
+    "            StrataStartProcessMemoryDiagnostics([LCSharedUtils appGroupID], selectedApp ?: @\"builtinSideStore\", @\"inProcess\");\n"
     "        }\n",
     "sample real in-process guest entitlement and memory headroom"
 )
@@ -226,7 +226,7 @@ struct StrataMemorySettings: View {
 
             Section("How LiveContainer memory is provisioned") {
                 Text("Guest apps run inside LiveProcess. LiveProcess must receive the same signing entitlements as the main LiveContainer app. The running-process sample above is the effective runtime check.")
-                Text("The sideloading tool must sign LiveProcess with the same profile and entitlements as the main LiveContainer app. If it offers a “Keep All Extensions” or “Use Main Profile” option, enable it. Do not register a separate LiveProcess App ID.")
+                Text("When installing through SideStore, choose “Keep All Extensions (Use Main Profile)”. This signs LiveProcess with the main LiveContainer profile. Do not create a separate LiveProcess App ID for this installation mode.")
                 Text("With Impactor, use “Only Register Main Bundle”. The installer adds the Increased Memory Limit capability to LiveContainer and uses the main profile for its extensions.")
                 Text("This page is read-only. It does not sign in to Apple or modify App IDs. iOS determines the actual memory headroom dynamically.")
             }
