@@ -354,12 +354,7 @@ replace_once(
     self = [super initWithNibName:nil bundle:nil];""",
     "add a JIT-aware decorated guest initializer",
 )
-replace_once(
-    decor_impl,
-    '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
-    '_isMaximized = fullScreen || [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
-    "present Built-in JIT guests fullscreen",
-)
+# The preceding multitask patch already forces decorated guests fullscreen.
 replace_once(
     decor_impl,
     '_appSceneVC = [[AppSceneViewController alloc] initWithBundleId:bundleId dataUUID:dataUUID delegate:self];',
