@@ -353,4 +353,39 @@ replace_once(
     "use a blurred Liquid Glass background behind the card deck"
 )
 
+# When a live snapshot is not available yet, show a neutral glass surface.
+# Do not fall back to app icons, app names or status text in the switcher.
+replace_once(
+    dock,
+    """                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 18)
+                            .fill(Color.white.opacity(0.08))
+                        VStack(spacing: 12) {
+                            if let icon = app.appInfo?.iconIsDarkIcon(false) {
+                                Image(uiImage: icon)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 64, height: 64)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                            } else {
+                                Image(systemName: "app.fill")
+                                    .font(.system(size: 48))
+                                    .foregroundStyle(.white.opacity(0.55))
+                            }
+                            Text(app.appName)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.75))
+                                .lineLimit(1)
+                        }
+                    }
+                }""",
+    """                } else {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Color.black.opacity(0.18))
+                }""",
+    "remove app-name and icon placeholders from switcher cards"
+)
+
 print("iOS-style card switcher and edge-handle gesture patch completed.")
