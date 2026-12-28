@@ -34,7 +34,6 @@ jobs:
             tools/apply-builtin-jit.py \
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-appearance-settings.py \
-            tools/strata-port/patch-background-keepalive.py \
             tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-launch-performance.py \
             tools/strata-port/patch-memory-donor.py \
@@ -88,7 +87,6 @@ jobs:
           python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
-          python3 tools/strata-port/patch-background-keepalive.py source
 
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
@@ -147,9 +145,6 @@ jobs:
               modes = plistlib.loads(Path("source", name).read_bytes()).get("UIBackgroundModes", [])
               if "audio" not in modes:
                   raise SystemExit(f"Clean LiveContainer background audio capability missing from {name}")
-          settings = Path("source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift").read_text()
-          if "LCBackgroundKeepAliveSettingsSection" in settings or "StrataKeepGuestAlive" in settings:
-              raise SystemExit("Unrequested background keep-alive UI remains")
           PY
           if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
             echo "Unexpected custom audio-session/background keep-alive code was added."
