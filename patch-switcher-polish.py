@@ -97,9 +97,9 @@ replace_once(
         // their remote surfaces; drawHierarchy/layer.render often produce black frames.
         appWindow.layoutIfNeeded()
         appView.layoutIfNeeded()
-        let cropRect = appView.convert(appView.bounds, to: nil).intersection(appWindow.screen.bounds)
+        let cropRect = appView.convert(appView.bounds, to: appWindow).intersection(appWindow.bounds)
         guard cropRect.width > 1, cropRect.height > 1 else { return }
-        let snapshot = appWindow.screen.snapshotView(afterScreenUpdates: false)
+        let snapshot = appWindow.snapshotView(afterScreenUpdates: false)
 
         self.switcherPreviews[app.appUUID] = snapshot
         self.switcherPreviewRects[app.appUUID] = cropRect
