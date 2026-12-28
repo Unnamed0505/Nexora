@@ -89,7 +89,7 @@ jobs:
           ):
               start_token = f"{config_id} /* {config_name} */ = {{"
               start = project.index(start_token)
-              end = project.index("\\n\\t\\t};", start)
+              end = project.index("\n\t\t};", start)
               block = project[start:end]
               if 'OTHER_LDFLAGS = "$(inherited)";' not in block:
                   raise SystemExit(f"ShareExtension {config_name} does not inherit xcconfig linker flags")
