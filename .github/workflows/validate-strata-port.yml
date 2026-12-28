@@ -45,6 +45,15 @@ jobs:
             tools/strata-port/patch-switcher-ios27.py \
             tools/strata-port/patch-switcher-polish.py
 
+      - name: Verify excluded standalone products are not in the build
+        shell: bash
+        run: |
+          set -euo pipefail
+          ! grep -Eiq 'package-standalone-sidestore|embed-memoryfix-sidestore|patch-sidestore-memory-fix|SideStore-MemoryFix|BariStore|baristore|a-Shell' codemagic.yaml
+          grep -q 'rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework"' codemagic.yaml
+          grep -q 'test -d "$APP_DEST/Frameworks/SideStoreSupport.framework"' codemagic.yaml
+          echo "PASS: no standalone SideStore/BariStore/a-Shell packaging; baseline LiveContainer support retained."
+
       - name: Fetch pinned LiveContainer and Strata sources
         shell: bash
         run: |
