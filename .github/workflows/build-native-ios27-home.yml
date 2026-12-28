@@ -1,6 +1,12 @@
 name: Build Native iOS 27 Home + Built-in JIT
 
 on:
+  push:
+    branches:
+      - ios27-native-home-switcher
+    paths:
+      - patch-*.py
+      - .github/workflows/build-native-ios27-home.yml
   workflow_dispatch:
     inputs:
       build_sidestore:
