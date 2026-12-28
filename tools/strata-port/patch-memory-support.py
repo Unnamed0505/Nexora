@@ -148,7 +148,7 @@ else:
 replace_once(
     bootstrap,
     "    if (selectedApp || isSideStore) {\n",
-    "    if (selectedApp || isSideStore) {\n"
+    "    if (selectedApp) {\n"
     "        if (!isLiveProcess) {\n"
     "            StrataStartProcessMemoryDiagnostics([LCSharedUtils appGroupID], selectedApp ?: @\"builtinSideStore\", @\"inProcess\");\n"
     "        }\n",
