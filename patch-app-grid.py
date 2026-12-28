@@ -30,8 +30,61 @@ replace_once(
     }
 
     @State var didAppear = false
-    @State private var draggedAppID: String? = nil''',
-    'responsive app-grid columns'
+    @State private var draggedAppID: String? = nil
+    @State private var homeGridSlots: [String] = []
+    @State private var lastHomeGridDropIndex: Int? = nil
+    @AppStorage("LCHomeGridSlots", store: LCUtils.appGroupUserDefault) private var savedHomeGridSlots: [String] = []
+    private let emptyHomeGridSlot = "__LC_HOME_EMPTY_SLOT__"
+
+    private var appGridColumnCount: Int {
+        horizontalSizeClass == .regular ? 6 : 4
+    }
+
+    private var homeGridAppIdentifiers: [String] {
+        filteredApps.compactMap { sharedAppSortManager.getUniqueIdentifier(for: $0) }
+    }
+
+    private func normalizedHomeGridSlots() -> [String] {
+        let validIDs = Set(homeGridAppIdentifiers)
+        var slots: [String] = []
+        var seen = Set<String>()
+
+        for slot in savedHomeGridSlots {
+            if slot == emptyHomeGridSlot {
+                slots.append(slot)
+            } else if validIDs.contains(slot), seen.insert(slot).inserted {
+                slots.append(slot)
+            }
+        }
+
+        // Remove the reserved trailing empty row before appending newly installed apps.
+        while slots.count >= appGridColumnCount,
+              slots.suffix(appGridColumnCount).allSatisfy({ $0 == emptyHomeGridSlot }) {
+            slots.removeLast(appGridColumnCount)
+        }
+
+        for identifier in homeGridAppIdentifiers where seen.insert(identifier).inserted {
+            slots.append(identifier)
+        }
+
+        let lastFilledIndex = slots.lastIndex(where: { $0 != emptyHomeGridSlot }) ?? 0
+        let requiredCount = (lastFilledIndex / appGridColumnCount + 2) * appGridColumnCount
+        while slots.count < requiredCount {
+            slots.append(emptyHomeGridSlot)
+        }
+        return slots
+    }
+
+    private func syncHomeGridSlots() {
+        let normalized = normalizedHomeGridSlots()
+        if homeGridSlots != normalized {
+            homeGridSlots = normalized
+        }
+        if savedHomeGridSlots != normalized {
+            savedHomeGridSlots = normalized
+        }
+    }''',
+    'responsive app-grid columns and persistent free-position layout'
 )
 
 replace_once(
@@ -55,30 +108,64 @@ replace_once(
                     .frame(maxWidth: .infinity)
                     .padding(.top, 140)
                 } else {
-                    LazyVGrid(columns: appGridColumns, alignment: .center, spacing: 22) {
-                        ForEach(filteredApps, id: \.self) { app in
-                            LCAppBanner(appModel: app, delegate: self)
-                                .onDrag {
-                                    guard let uniqueID = sharedAppSortManager.getUniqueIdentifier(for: app) else {
-                                        return NSItemProvider()
-                                    }
-                                    draggedAppID = uniqueID
-                                    return NSItemProvider(object: uniqueID as NSString)
-                                }
-                                .onDrop(
-                                    of: [.text],
-                                    delegate: AppGridReorderDelegate(
-                                        targetApp: app,
-                                        draggedAppID: $draggedAppID,
-                                        sortManager: sharedAppSortManager
+                    LazyVGrid(columns: appGridColumns, alignment: .center, spacing: 18) {
+                        ForEach(Array(homeGridSlots.enumerated()), id: \.offset) { index, slot in
+                            if slot == emptyHomeGridSlot {
+                                Color.clear
+                                    .frame(height: LCAppBannerRootView.bannerHeight)
+                                    .contentShape(Rectangle())
+                                    .onDrop(
+                                        of: [.text],
+                                        delegate: AppGridSlotReorderDelegate(
+                                            targetIndex: index,
+                                            draggedAppID: $draggedAppID,
+                                            homeGridSlots: $homeGridSlots,
+                                            lastTargetIndex: $lastHomeGridDropIndex,
+                                            emptySlot: emptyHomeGridSlot,
+                                            columnCount: appGridColumnCount,
+                                            sortManager: sharedAppSortManager
+                                        )
                                     )
-                                )
+                            } else if let app = filteredApps.first(where: {
+                                sharedAppSortManager.matches(uniqueId: slot, app: $0)
+                            }) {
+                                LCAppBanner(appModel: app, delegate: self)
+                                    .onDrag {
+                                        draggedAppID = slot
+                                        lastHomeGridDropIndex = nil
+                                        return NSItemProvider(object: slot as NSString)
+                                    }
+                                    .onDrop(
+                                        of: [.text],
+                                        delegate: AppGridSlotReorderDelegate(
+                                            targetIndex: index,
+                                            draggedAppID: $draggedAppID,
+                                            homeGridSlots: $homeGridSlots,
+                                            lastTargetIndex: $lastHomeGridDropIndex,
+                                            emptySlot: emptyHomeGridSlot,
+                                            columnCount: appGridColumnCount,
+                                            sortManager: sharedAppSortManager
+                                        )
+                                    )
+                            } else {
+                                Color.clear
+                                    .frame(height: LCAppBannerRootView.bannerHeight)
+                            }
                         }
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 20)
                     .padding(.bottom, 28)
-                    .animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)
+                    .onAppear(perform: syncHomeGridSlots)
+                    .onChange(of: homeGridAppIdentifiers) { _ in
+                        syncHomeGridSlots()
+                    }
+                    .onChange(of: homeGridSlots) { newValue in
+                        if savedHomeGridSlots != newValue {
+                            savedHomeGridSlots = newValue
+                        }
+                    }
+                    .animation(searchContext.isTyping ? nil : .easeInOut, value: homeGridSlots)
                 }''',
     'unbounded vertically scrolling native app grid'
 )
@@ -432,26 +519,37 @@ print(f'Patched hidden-app placeholder: {skeleton.relative_to(root)}')
 # Build trigger: validate the updated app-switcher swipe-to-close integration.
 app_list.write_text(app_list.read_text() + r"""
 
-private struct AppGridReorderDelegate: DropDelegate {
-    let targetApp: LCAppModel
+private struct AppGridSlotReorderDelegate: DropDelegate {
+    let targetIndex: Int
     @Binding var draggedAppID: String?
+    @Binding var homeGridSlots: [String]
+    @Binding var lastTargetIndex: Int?
+    let emptySlot: String
+    let columnCount: Int
     let sortManager: LCAppSortManager
 
     func dropEntered(info: DropInfo) {
         guard let draggedAppID,
-              let sourceIndex = sortManager.sortedApps.firstIndex(where: {
-                  sortManager.matches(uniqueId: draggedAppID, app: $0)
-              }),
-              let targetIndex = sortManager.sortedApps.firstIndex(of: targetApp),
-              sourceIndex != targetIndex else { return }
+              let sourceIndex = homeGridSlots.firstIndex(of: draggedAppID),
+              targetIndex >= 0,
+              targetIndex < homeGridSlots.count,
+              sourceIndex != targetIndex,
+              lastTargetIndex != targetIndex else { return }
 
-        var reordered = sortManager.sortedApps
-        let moving = reordered.remove(at: sourceIndex)
-        reordered.insert(moving, at: targetIndex)
+        var reordered = homeGridSlots
+        let destination = reordered[targetIndex]
+        reordered[targetIndex] = draggedAppID
+        reordered[sourceIndex] = destination
 
-        let visibleIDs = reordered.compactMap { sortManager.getUniqueIdentifier(for: $0) }
-        let otherIDs = sortManager.customSortOrder.filter { !visibleIDs.contains($0) }
-        sortManager.customSortOrder = visibleIDs + otherIDs
+        let lastFilledIndex = reordered.lastIndex(where: { $0 != emptySlot }) ?? 0
+        let requiredCount = (lastFilledIndex / columnCount + 2) * columnCount
+        while reordered.count < requiredCount {
+            reordered.append(emptySlot)
+        }
+
+        homeGridSlots = reordered
+        lastTargetIndex = targetIndex
+        sortManager.customSortOrder = reordered.filter { $0 != emptySlot }
         sortManager.appSortType = .custom
     }
 
@@ -461,6 +559,7 @@ private struct AppGridReorderDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         draggedAppID = nil
+        lastTargetIndex = nil
         return true
     }
 }
