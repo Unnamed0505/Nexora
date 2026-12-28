@@ -80,6 +80,21 @@ jobs:
           test -f tools/apply-builtin-jit.py
           python3 tools/apply-builtin-jit.py source
           grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
+          python3 - <<'PY'
+          from pathlib import Path
+          project = Path("source/LiveContainer.xcodeproj/project.pbxproj").read_text()
+          for config_id, config_name in (
+              ("17E23DEB2F443A9300C55733", "Debug"),
+              ("17E23DEC2F443A9300C55733", "Release"),
+          ):
+              start_token = f"{config_id} /* {config_name} */ = {{"
+              start = project.index(start_token)
+              end = project.index("\\n\\t\\t};", start)
+              block = project[start:end]
+              if 'OTHER_LDFLAGS = "$(inherited)";' not in block:
+                  raise SystemExit(f"ShareExtension {config_name} does not inherit xcconfig linker flags")
+          print("PASS: ShareExtension target receives Built-in JIT linker flags in Debug and Release")
+          PY
 
       - name: Apply only the requested iOS 27 Home and Switcher changes
         shell: bash
