@@ -195,6 +195,35 @@ if "#import <math.h>" not in gate_text:
     gate_text = gate_text.replace("#import <unistd.h>", "#import <unistd.h>\n#import <math.h>")
     gate_source.write_text(gate_text)
 
+gate_header = root / "LiveProcess/LCBuiltInJITGuestGate.h"
+gate_header_source = gate_header.read_text()
+if "#define CS_DEBUGGED" not in gate_header_source:
+    gate_header_source = gate_header_source.replace(
+        "#import <Foundation/Foundation.h>",
+        """#import <Foundation/Foundation.h>
+#import <sys/types.h>
+
+// Code-signing SPI declarations used by the guest debugger readiness gate.
+// Keep these local because sys/codesign.h is not shipped in the iOS SDK.
+#ifndef CS_DEBUGGED
+#define CS_DEBUGGED 0x10000000
+#endif
+extern int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);"""
+    )
+    gate_header.write_text(gate_header_source)
+
+# Some Xcode SDKs do not ship sys/codesign.h. Remove any inherited reference
+# from the new gate/header or LiveProcess entrypoint; declarations live above.
+for codesign_source in (
+    live_main,
+    gate_header,
+    root / "LiveProcess/LCBuiltInJITGuestGate.m",
+):
+    source_text = codesign_source.read_text()
+    source_text = source_text.replace("#import <sys/codesign.h>" + "\n", "")
+    source_text = source_text.replace("#include <sys/codesign.h>" + "\n", "")
+    codesign_source.write_text(source_text)
+
 for source_path, destination_path in (
     ("Vendor/StikJIT/idevice/idevice.h", "Vendor/StikJIT/idevice/idevice.h"),
     ("Vendor/StikJIT/idevice/module.modulemap", "Vendor/StikJIT/idevice/module.modulemap"),
