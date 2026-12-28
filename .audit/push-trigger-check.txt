@@ -1,0 +1,1 @@
+Second isolated push event to verify GitHub Actions trigger delivery. No app source changes.
