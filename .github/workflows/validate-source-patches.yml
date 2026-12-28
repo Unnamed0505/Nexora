@@ -146,7 +146,7 @@ jobs:
             patch-bari-store-host.py \
             patch-final-home-fixes.py \
             patch-background-and-grid.py \
-            patch-home-native-paging.py
+            patch-home-native-paging.py \
             patch-guest-memory-entitlement.py \
             patch-bari-store-source.py \
             patch-bari-store-memory.py \
