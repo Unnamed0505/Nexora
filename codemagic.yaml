@@ -151,6 +151,9 @@ workflows:
           grep -q 'Floating memory overlay' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           grep -q 'StrataMemoryOverlay.shared.apply()' source/LiveContainerSwiftUI/Views/LCTabView.swift
           grep -q 'StrataStartGuestMemoryOverlaySampler' source/LiveProcess/main.m
+          grep -q 'StrataStartMemoryOverlaySampler' source/LiveProcess/StrataGuestMemory.m
+          grep -q 'StrataStartMemoryOverlaySampler' source/LiveContainer/StrataProcessMemory.m
+          grep -q 'startMemoryOverlaySampler("Strata"' source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           grep -q 'StrataStartMemoryOverlaySampler' source/LiveContainerSwiftUI/Utilities/LCUtils.m
           ! grep -q 'StrataStartProcessMemoryDiagnostics.*builtinSideStore' source/LiveContainer/LCBootstrap.m
           ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
