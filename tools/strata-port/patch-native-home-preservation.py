@@ -49,7 +49,15 @@ enum LCHomeWallpaperStore {
     }
 
     static func save(_ image: UIImage) {
-        guard let data = image.jpegData(compressionQuality: 0.92) else { return }
+        guard image.size.width > 0, image.size.height > 0 else { return }
+        let maxDimension: CGFloat = 3000
+        let scale = min(1, maxDimension / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        let resized = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        guard let data = resized.jpegData(compressionQuality: 0.88) else { return }
         do {
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(),
