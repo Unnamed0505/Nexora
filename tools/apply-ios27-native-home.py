@@ -197,52 +197,6 @@ replace_once(
     "hide the navigation bar from first presentation"
 )
 
-settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-replace_once(
-    settings,
-    """    @State private var certificateDataFound = false""",
-    """    @State private var certificateDataFound = false
-    @State private var showHomeWallpaperPicker = false
-    @State private var hasHomeWallpaper = LCHomeWallpaperStore.exists""",
-    "add wallpaper settings state"
-)
-replace_once(
-    settings,
-    """            Form {
-                if sharedModel.multiLCStatus != 2 {""",
-    """            Form {
-                Section("Home Screen") {
-                    Button {
-                        showHomeWallpaperPicker = true
-                    } label: {
-                        Label("Choose Wallpaper", systemImage: "photo")
-                    }
-                    if hasHomeWallpaper {
-                        Button(role: .destructive) {
-                            LCHomeWallpaperStore.remove()
-                            hasHomeWallpaper = false
-                        } label: {
-                            Label("Remove Wallpaper", systemImage: "trash")
-                        }
-                    }
-                }
-                if sharedModel.multiLCStatus != 2 {""",
-    "add Home Screen wallpaper controls to Settings"
-)
-replace_once(
-    settings,
-    """        .navigationViewStyle(StackNavigationViewStyle())
-        .onAppear() {""",
-    """        .navigationViewStyle(StackNavigationViewStyle())
-        .sheet(isPresented: $showHomeWallpaperPicker) {
-            LCHomePhotoPicker { image in
-                LCHomeWallpaperStore.save(image)
-                hasHomeWallpaper = true
-            }
-        }
-        .onAppear() {""",
-    "open the native Photos picker from Settings"
-)
 
 
 print("Native Home Screen installed; native LiveContainer settings and multitasking mode remain intact.")
