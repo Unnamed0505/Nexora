@@ -173,7 +173,7 @@ replace_once(
 replace_once(
     builtin_view,
     'guard LCUtils.builtInJITCanDebug() else { report("This installation lacks debugging permission (get-task-allow). Re-sign using a compatible signing method."); return false }',
-    'guard LCUtils.builtInJITCanDebug() else { report("LiveContainer is missing get-task-allow. Re-sign it with a compatible debugging profile."); return false }\n        guard LCUtils.builtInJITGuestCanDebug() else { report("LiveProcess.appex is missing get-task-allow. Re-sign while keeping all extensions and using the same debugging profile."); return false }',
+    'guard LCUtils.builtInJITCanDebug() else { report("LiveContainer is missing get-task-allow. Re-sign it with a compatible debugging profile."); return false }\n        if operation == "enable" && !LCUtils.builtInJITGuestCanDebug() { report("LiveProcess.appex is missing get-task-allow. Re-sign while keeping all extensions and using the same debugging profile."); return false }',
     "require debugger permission on both host and LiveProcess"
 )
 
