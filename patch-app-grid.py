@@ -501,17 +501,6 @@ replace_once(
     "remove duplicate double-tap recognizer"
 )
 
-controller = root / 'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift'
-replace_once(
-    controller,
-    """        let doubleTapGesture = UITapGestureRecognizer(target: self, action: #selector(bannerDoubleTapped))
-        doubleTapGesture.numberOfTapsRequired = 2
-        doubleTapGesture.cancelsTouchesInView = false
-        bannerView.addGestureRecognizer(doubleTapGesture)""",
-    "",
-    "let a single tap launch the app icon; long press is handled by the Home Screen menu"
-)
-
 print('App grid and Settings patch completed. Built-in SideStore integration remains intact; only its launcher location changed.')
 
 # UI-only patch: preserve the upstream app model and SideStore implementation unchanged.
