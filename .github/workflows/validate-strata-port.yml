@@ -91,7 +91,7 @@ jobs:
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
-          ! grep -R -i 'BariStore|baristore|a-Shell' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
+          ! grep -R -E -i 'BariStore|baristore|a-Shell' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
           git -C source diff --check
           echo "PASS: patchers applied to the pinned native LiveContainer source."
           git -C source diff --stat
