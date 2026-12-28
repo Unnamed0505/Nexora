@@ -1,9 +1,6 @@
 name: Build LiveContainer IPA
 
 on:
-  push:
-    branches:
-      - feature/native-home-paging
   workflow_dispatch:
     inputs:
       source_ref:
