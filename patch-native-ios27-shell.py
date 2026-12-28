@@ -35,92 +35,23 @@ def replace_between(path: Path, start_marker: str, end_marker: str, replacement:
 
 app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
 
-# Remove every remaining top navigation affordance and the search field.
-plus_toolbar = """                ToolbarItem(placement: .topBarLeading) {
-                    if sharedModel.multiLCStatus != 2 {
-                        if !installprogressVisible {
-                            Menu {
-                                
-                                Button("lc.appList.installFromIpa".loc, systemImage: "doc.badge.plus", action: {
-                                    choosingIPA = true
-                                })
-                                Button("lc.appList.installFromUrl".loc, systemImage: "link.badge.plus", action: {
-                                    Task{ await startInstallFromUrl() }
-                                })
-                            } label: {
-                                Label("add", systemImage: "plus")
-                            }
-                            
-                        } else {
-                            ProgressView().progressViewStyle(.circular).padding(.horizontal, 8)
-                        }
-                    }
-                }
-"""
-replace_once(app_list, plus_toolbar, "", "remove the upper-left install button")
-
-link_toolbar = """                ToolbarItem(placement: .topBarTrailing) {
-                    Button("lc.appList.openLink".loc, systemImage: "link", action: {
-                        Task { await onOpenWebViewTapped() }
-                    })
-                }
-"""
-replace_once(app_list, link_toolbar, "", "remove the upper-right link button")
-replace_once(
-    app_list,
-    "        .searchable(text: $searchContext.query)\n",
-    "",
-    "remove the search field from the desktop"
-)
-
-# The previous patch already removes the title and sort/SideStore toolbar items.
-# Remove the now-empty toolbar and hide the navigation bar completely.
+# patch-home-screen.py already moves the install action into the native bottom
+# tab bar and removes the top plus, top link, search field and navigation bar.
+# Keep that single existing bottom control; do not create a second plus button.
 source = app_list.read_text()
-source, toolbar_count = re.subn(r"\n\s*\.toolbar\s*\{\s*\}", "", source, count=1)
-if toolbar_count != 1:
-    raise SystemExit("The now-empty app-list toolbar was not found exactly once.")
-app_list.write_text(source)
-replace_once(
-    app_list,
-    "        .navigationViewStyle(StackNavigationViewStyle())",
-    "        .navigationViewStyle(StackNavigationViewStyle())\n        .navigationBarHidden(true)",
-    "hide the native navigation chrome on the desktop"
-)
-
-# Add a single restrained install control to a non-scrollable bottom safe-area dock.
-replace_once(
-    app_list,
-    "        .navigationBarHidden(true)",
-    """        .navigationBarHidden(true)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack {
-                Spacer()
-                if sharedModel.multiLCStatus != 2 {
-                    Menu {
-                        Button("lc.appList.installFromIpa".loc, systemImage: "doc.badge.plus") {
-                            choosingIPA = true
-                        }
-                        Button("lc.appList.installFromUrl".loc, systemImage: "link.badge.plus") {
-                            Task { await startInstallFromUrl() }
-                        }
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 52, height: 52)
-                            .background(.regularMaterial, in: Circle())
-                            .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
-                    }
-                    .accessibilityLabel("Install app")
-                }
-                Spacer()
-            }
-            .padding(.top, 8)
-            .padding(.bottom, 6)
-            .background(.clear)
-        }""",
-    "move the install control into the fixed bottom control area"
-)
+for forbidden in (
+    'Label("add", systemImage: "plus")',
+    '.searchable(text: $searchContext.query)',
+):
+    if forbidden in source:
+        raise SystemExit(f"Desktop chrome verification failed: unexpected {forbidden}")
+if ".navigationBarHidden(true)" not in source:
+    raise SystemExit("The existing Home Screen navigation bar is not hidden.")
+source, toolbar_count = re.subn(r"\\n\\s*\\.toolbar\\s*\\{\\s*\\}", "", source, count=1)
+if toolbar_count:
+    app_list.write_text(source)
+elif ".toolbar" in source and "ToolbarItem" in source:
+    raise SystemExit("Unexpected residual toolbar controls remain on the Home Screen.")
 
 # Persistent, unrestricted icon positions. The canvas expands when icons are
 # moved further down, while the bottom control area remains outside the canvas.
