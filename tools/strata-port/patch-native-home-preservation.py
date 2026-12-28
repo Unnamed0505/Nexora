@@ -320,6 +320,7 @@ replace_once(
     "save selected custom icons and refresh only the existing grid"
 )
 
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
     """    @AppStorage("LCIconColumns", store: LCUtils.appGroupUserDefault) private var iconColumns = LCAppGridLayout.defaultColumns""",
@@ -328,7 +329,6 @@ replace_once(
     "persist native app icon scale beside the existing column preference"
 )
 
-settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
     """import SwiftUI
