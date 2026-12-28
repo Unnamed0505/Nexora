@@ -9,25 +9,27 @@ root = Path(sys.argv[1]).resolve()
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 
 
-def replace_once(old: str, new: str, label: str) -> None:
-    source = settings.read_text()
+def replace_once(path: Path, old: str, new: str, label: str) -> None:
+    source = path.read_text()
     count = source.count(old)
     if count == 0 and new in source:
         print(f"PASS: {label} already present")
         return
     if count != 1:
         raise SystemExit(f"{label}: expected exactly one matching block, found {count}")
-    settings.write_text(source.replace(old, new, 1))
+    path.write_text(source.replace(old, new, 1))
     print(f"Patched {label}")
 
 
 replace_once(
+    settings,
     '    @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) var darkModeIcon = false',
     '    @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) var darkModeIcon = false\n    @AppStorage("LCInterfaceTheme", store: LCUtils.appGroupUserDefault) private var interfaceTheme = "system"',
     "persist System/Light/Dark appearance"
 )
 
 replace_once(
+    settings,
     """                        Text("lc.settings.multitaskDesc".loc)
                     }
                 }""",
@@ -47,6 +49,7 @@ replace_once(
 
 app = root / "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift"
 replace_once(
+    app,
     """                .preferredColorScheme(
                     interfaceTheme == "dark" ? .dark :
                     (interfaceTheme == "light" ? .light : nil)
