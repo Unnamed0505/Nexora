@@ -111,6 +111,7 @@ workflows:
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
           python3 tools/strata-port/patch-remove-sidestore-entrypoints.py source
+          plutil -lint source/LiveContainer.xcodeproj/project.pbxproj
           test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
           test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
           ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
