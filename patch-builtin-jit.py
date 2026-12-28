@@ -620,12 +620,8 @@ replace_once(
 )
 replace_once(
     settings,
-    """        switch self {
-        case .BuiltIn: "Built-in JIT"
-        case .StikJIT: "StikDebug"
-    """        switch self {
-        case .BuiltIn: "Built-in JIT"
-        case .StikJIT: "StikDebug\""",
+    '        case .StikJIT: "StikDebug"',
+    '        case .BuiltIn: "Built-in JIT"\\n        case .StikJIT: "StikDebug"',
     "show the provider as Built-in JIT without Strata branding",
 )
 replace_once(
