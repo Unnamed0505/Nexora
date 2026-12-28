@@ -97,6 +97,27 @@ settings_source = settings_source[:start_index] + settings_source[end_index:]
 settings.write_text(settings_source)
 print("Removed the legacy multitasking Settings section.")
 
+# Per-app "Default / No / Yes" multitasking overrides are obsolete now that
+# every supported app uses the same virtual switcher path.
+app_settings = root / "LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift"
+replace_once(
+    app_settings,
+    """            if #available(iOS 16.0, *) {
+                Section {
+                    Picker(selection: $model.uiIsMultitaskModeSpecificed) {
+                        Text("lc.common.default".loc).tag(MultitaskSpecified.default)
+                        Text("lc.common.no".loc).tag(MultitaskSpecified.no)
+                        Text("lc.common.yes".loc).tag(MultitaskSpecified.yes)
+                    } label: {
+                        Text("lc.appBanner.multitask".loc)
+                    }
+                }
+            }
+""",
+    "",
+    "remove the obsolete per-app multitasking mode selector"
+)
+
 # The old Dock width/collapse controls no longer affect the edge handle.
 # Keep the rest of the multitasking settings that govern guest-window lifecycle.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCMultitaskSettingView.swift"
