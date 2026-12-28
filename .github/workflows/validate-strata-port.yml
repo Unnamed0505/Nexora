@@ -76,6 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           python3 tools/strata-port/patch-multitask-switcher.py source
           python3 tools/strata-port/patch-memory-donor.py source
           python3 tools/strata-port/patch-launch-performance.py source
