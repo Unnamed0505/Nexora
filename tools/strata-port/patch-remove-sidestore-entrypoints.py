@@ -65,6 +65,22 @@ replace_once(
 main = root / "LiveProcess/main.m"
 replace_once(
     main,
+    """    bool access = false;
+    NSArray* bookmarks = appInfo[@"bookmarks"];
+    NSMutableArray<NSURL *>* bookmarkedUrls = [NSMutableArray array];
+    for(int i = 0; i < bookmarks.count; i++) {
+        bool isStale = false;
+        NSError* error = nil;
+        bookmarkedUrls[i] = [NSURL URLByResolvingBookmarkData:bookmarks[i] options:0 relativeToURL:nil bookmarkDataIsStale:&isStale error:&error];
+        access = [bookmarkedUrls[i] startAccessingSecurityScopedResource];
+    }
+    
+""",
+    "",
+    "remove SideStore-only security-scoped bookmark handoff"
+)
+replace_once(
+    main,
     '#import "../SideStoreSupport/XPCServer.h"\n',
     "",
     "remove SideStore XPC header from LiveProcess"
