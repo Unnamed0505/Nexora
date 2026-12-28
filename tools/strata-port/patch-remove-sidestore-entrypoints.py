@@ -62,6 +62,90 @@ replace_once(
     "remove sidestore URL dispatch"
 )
 
+# Remove the built-in SideStore deep-link route from the Launch App extension.
+launch_intent = root / "LaunchAppExtension/LaunchAppIntent.swift"
+replace_once(
+    launch_intent,
+    '        if !isLiveContainerURL && normalizedLaunchScheme != "sidestore" {\n',
+    '        if !isLiveContainerURL {\n',
+    "restrict Launch App intent to LiveContainer URL schemes"
+)
+replace_once(
+    launch_intent,
+    """        if normalizedLaunchScheme == "sidestore" {
+            lcSharedDefaults.set("livecontainer", forKey: "LCLaunchExtensionScheme")
+            lcSharedDefaults.set("builtinSideStore", forKey: "LCLaunchExtensionBundleID")
+            lcSharedDefaults.set(Date.now, forKey: "LCLaunchExtensionLaunchDate")
+            try await openURL(launchOptions: ["url": launchURL])
+            return .result()
+        }
+        
+""",
+    "",
+    "remove SideStore launch intent handoff"
+)
+replace_once(
+    launch_intent,
+    'If you use SideStore, choose "Keep App Extensions (Use Main Profile)". ',
+    "",
+    "remove SideStore-specific launch extension guidance"
+)
+
+# Remove SideStore URL interception from guest tweak hooks; ordinary URLs remain pass-through.
+tweak_hooks = root / "TweakLoader/UIKit+GuestHooks.m"
+source = tweak_hooks.read_text()
+start = source.find("void LCOpenSideStoreURL(NSURL* sidestoreUrl) {")
+end = source.find("void authenticateUser(void (^completion)(BOOL success, NSError *error)) {", start)
+if start < 0 or end < 0 or source.find("void LCOpenSideStoreURL(NSURL* sidestoreUrl) {", start + 1) >= 0:
+    raise SystemExit("Could not uniquely locate LCOpenSideStoreURL()")
+tweak_hooks.write_text(source[:start] + source[end:])
+print("Removed SideStore URL switch dialog")
+replace_once(
+    tweak_hooks,
+    """    // pass through sidestore urls
+    if(NSUserDefaults.isSideStore && ![url.scheme isEqualToString:@"livecontainer"]) {
+        return LCControlAppURLHandlingPassThrough;
+    }
+
+    if([url.scheme isEqualToString:@"sidestore"]) {
+        LCOpenSideStoreURL(url);
+        return LCControlAppURLHandlingStop;
+    }
+
+""",
+    "",
+    "remove SideStore URL interception"
+)
+replace_once(
+    tweak_hooks,
+    """        // current bundlename and container folder name matches OR sidestore is running and we are launching builtinSideStore
+        if (([bundleName isEqualToString:NSBundle.mainBundle.bundlePath.lastPathComponent] && [containerId isEqualToString:containerFolderName]) ||
+            (NSUserDefaults.isSideStore && [bundleName isEqualToString:@"builtinSideStore"])) {""",
+    """        if ([bundleName isEqualToString:NSBundle.mainBundle.bundlePath.lastPathComponent] && [containerId isEqualToString:containerFolderName]) {""",
+    "remove built-in SideStore launch special case"
+)
+replace_once(
+    tweak_hooks,
+    """            if([bundleName isEqualToString:@"builtinSideStore"]) {
+                LCShowSwitchAppConfirmation(url, @"SideStore", NO);
+                return LCControlAppURLHandlingStop;
+            }
+""",
+    "",
+    "remove SideStore launch confirmation"
+)
+replace_once(
+    tweak_hooks,
+    """    if(NSUserDefaults.isSideStore && ![url.scheme isEqualToString:@"livecontainer"]) {
+        [self hook_openURL:url options:options completionHandler:completion];
+        return;
+    }
+    
+""",
+    "",
+    "remove SideStore-specific openURL hook bypass"
+)
+
 # Remove the built-in SideStore tile and launch route from the Share Extension.
 share_vm = root / "ShareExtension/ShareExtensionViewModel.swift"
 replace_once(
