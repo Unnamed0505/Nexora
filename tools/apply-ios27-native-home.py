@@ -746,4 +746,29 @@ replace_once(
     "hide guest-window navigation buttons"
 )
 
+replace_once(
+    dock,
+    """    private func updateDockFrame(animated: Bool = true) {
+        guard let hostingController = hostingController else { return }
+
+        let screenBounds = keyWindow!.bounds""",
+    """    private func updateDockFrame(animated: Bool = true) {
+        guard let hostingController = hostingController else { return }
+        if isSwitcherVisible, let window = keyWindow {
+            if animated {
+                UIView.animate(withDuration: Constants.standardAnimationDuration,
+                               delay: 0,
+                               options: [.curveEaseInOut]) {
+                    hostingController.view.frame = window.bounds
+                }
+            } else {
+                hostingController.view.frame = window.bounds
+            }
+            return
+        }
+
+        let screenBounds = keyWindow!.bounds""",
+    "keep the switcher fullscreen when running-app cards are removed"
+)
+
 print("Native Home Screen and App Switcher patch completed.")
