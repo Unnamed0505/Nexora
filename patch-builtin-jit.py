@@ -900,7 +900,7 @@ struct LCBuiltInJITSetup: View {
 
 # ShareExtension links the StikJIT C transport library only in its own process.
 share_xcconfig = root / "xcconfigs/ShareExtension.xcconfig"
-share_xcconfig.write_text('''# Share extension and headless Built-in JIT helper dependencies.
+share_xcconfig.write_text('''// Share extension and headless Built-in JIT helper dependencies.
 #include "Global.xcconfig"
 
 PRODUCT_BUNDLE_IDENTIFIER = $(LIVECONTAINER_BUNDLE_IDENTIFIER).ShareExtension
