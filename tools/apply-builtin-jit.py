@@ -831,6 +831,7 @@ replace_once(
             navigation.presentationController?.delegate = log
             sharedModel.isJITModalOpen = true
             var guestAttached = false
+            var didStartSession = false
             var startError: String?
 
             let completed = await withCheckedContinuation { continuation in
@@ -853,6 +854,7 @@ replace_once(
                             }
                         }
                     )
+                    didStartSession = started
                     if !started {
                         startError = "Another Built-in JIT operation is already running."
                         log.append(startError!)
@@ -862,7 +864,9 @@ replace_once(
             }
             sharedModel.isJITModalOpen = false
             if !completed {
-                session.cancel()
+                if didStartSession {
+                    session.cancel()
+                }
                 kill(Int32(pid), SIGKILL)
                 if let startError {
                     showError(startError)
