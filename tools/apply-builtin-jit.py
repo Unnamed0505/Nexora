@@ -126,6 +126,18 @@ write_vendor_source(
 builtin_view = root / "LiveContainerSwiftUI/Views/LCBuiltInJIT.swift"
 replace_once(
     builtin_view,
+    "LCUtils.stopBuiltInJITHelper(helper)",
+    "LCUtils.stopBuilt(inJITHelper: helper)",
+    "use the Swift-imported Built-in JIT helper stop selector"
+)
+replace_once(
+    builtin_view,
+    "LCUtils.startBuiltInJITHelper(",
+    "LCUtils.startBuilt(inJITHelper: ",
+    "use the Swift-imported Built-in JIT helper start selector"
+)
+replace_once(
+    builtin_view,
     "import Foundation\nimport Combine",
     "import Foundation\nimport Combine\nimport Darwin",
     "import Darwin for host environment preflight"
@@ -744,51 +756,103 @@ replace_once(
 
 # Add the Built-in JIT path to the PID-based launcher. It waits for the helper
 # attachment before allowing AppSceneViewController to present the guest UI.
+# Reuse the stock native JIT progress sheet for the Built-in JIT PID handshake.
+prompts = root / "LiveContainerSwiftUI/Views/AppList/LCAppListPrompts.swift"
+replace_once(
+    prompts,
+    "private final class LCJITLogController: UIViewController, UIAdaptivePresentationControllerDelegate {",
+    "final class LCJITLogController: UIViewController, UIAdaptivePresentationControllerDelegate {",
+    "make the existing JIT progress controller reusable by the Built-in JIT launcher"
+)
+replace_once(
+    prompts,
+    """    var completion: CheckedContinuation<Bool, Never>?
+    private let textView = UITextView()""",
+    """    var completion: CheckedContinuation<Bool, Never>?
+    var showsLaunchNow = true
+    private let textView = UITextView()""",
+    "allow Built-in JIT to hide the early-launch action"
+)
+replace_once(
+    prompts,
+    """        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "lc.appBanner.jitLaunchNow".loc, primaryAction: UIAction { [weak self] _ in
+            self?.finish(true)
+        })""",
+    """        if showsLaunchNow {
+            navigationItem.rightBarButtonItem = UIBarButtonItem(title: "lc.appBanner.jitLaunchNow".loc, primaryAction: UIAction { [weak self] _ in
+                self?.finish(true)
+            })
+        }""",
+    "hide early launch action while Built-in JIT waits for debugger attachment"
+)
+replace_once(
+    prompts,
+    "    private func finish(_ launch: Bool) {",
+    "    func finish(_ launch: Bool) {",
+    "expose completion of the native JIT progress sheet to the Built-in JIT launcher"
+)
+
 replace_once(
     root / "LiveContainerSwiftUI/Views/AppList/LCAppListOperations.swift",
     """    func jitLaunch(withPID pid: Int, withScript script: String? = nil, appName: String) async {
         await MainActor.run {""",
     """    func jitLaunch(withPID pid: Int, withScript script: String? = nil, appName: String) async {
         if LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue {
-            let session = await MainActor.run { LCBuiltInJITSession.shared }
-            let started = await MainActor.run { () -> Bool in
-                jitLog = ""
-                var guestAttached = false
-                return session.startLaunch(pid: Int32(pid), script: script, onGuestAttached: {
-                    guestAttached = true
-                    jitAlert.close(result: true)
-                }, progress: { message in
-                    jitLog += message + "\\n"
-                }, completion: { success in
-                    if !guestAttached {
-                        jitAlert.close(result: success)
-                        if !success {
-                            errorInfo = jitLog.isEmpty ? session.message : jitLog
-                            errorShow = true
-                        }
-                    }
-                })
-            }
-            guard started else {
-                await MainActor.run {
-                    kill(Int32(pid), SIGKILL)
-                    errorInfo = "Another Built-in JIT operation is already running."
-                    errorShow = true
-                }
+            let session = LCBuiltInJITSession.shared
+            let presenter = promptPresenter
+            guard presenter.viewIfLoaded?.window != nil, presenter.presentedViewController == nil else {
+                kill(Int32(pid), SIGKILL)
+                showError("Close the current LiveContainer prompt and try Built-in JIT again.")
                 return
             }
-            let openTask = await MainActor.run { Task { await jitAlert.open() } }
-            let completed = await openTask.value
-            if completed != true {
-                await MainActor.run {
-                    session.cancel()
-                    kill(Int32(pid), SIGKILL)
+
+            let log = LCJITLogController()
+            log.showsLaunchNow = false
+            let navigation = UINavigationController(rootViewController: log)
+            navigation.presentationController?.delegate = log
+            sharedModel.isJITModalOpen = true
+            var guestAttached = false
+            var startError: String?
+
+            let completed = await withCheckedContinuation { continuation in
+                log.completion = continuation
+                presenter.present(navigation, animated: true) {
+                    let started = session.startLaunch(
+                        pid: Int32(pid),
+                        script: script,
+                        onGuestAttached: {
+                            guestAttached = true
+                            log.append("Debugger attached. Opening the app.")
+                            log.finish(true)
+                        },
+                        progress: { message in
+                            log.append(message)
+                        },
+                        completion: { success in
+                            if !guestAttached {
+                                log.finish(success)
+                            }
+                        }
+                    )
+                    if !started {
+                        startError = "Another Built-in JIT operation is already running."
+                        log.append(startError!)
+                        log.finish(false)
+                    }
+                }
+            }
+            sharedModel.isJITModalOpen = false
+            if !completed {
+                session.cancel()
+                kill(Int32(pid), SIGKILL)
+                if let startError {
+                    showError(startError)
                 }
             }
             return
         }
         await MainActor.run {""",
-    "start the Built-in JIT helper for the guest PID",
+    "start the Built-in JIT helper in the existing native progress sheet"
 )
 
 # Add the helper builder. It clones the already-built ShareExtension but makes
