@@ -270,8 +270,14 @@ workflows:
                       raise SystemExit("Required component missing: " + item)
               app = plistlib.loads(archive.read(app_path))
               helper = plistlib.loads(archive.read(helper_path))
+              guest_path = "Payload/LiveContainer.app/PlugIns/LiveProcess.appex/Info.plist"
+              guest = plistlib.loads(archive.read(guest_path))
               if app.get("CFBundleIdentifier") != "com.kdt.livecontainer":
                   raise SystemExit("Unexpected app bundle identifier")
+              if "audio" not in app.get("UIBackgroundModes", []):
+                  raise SystemExit("Final IPA lost LiveContainer background audio mode")
+              if "audio" not in guest.get("UIBackgroundModes", []):
+                  raise SystemExit("Final IPA lost LiveProcess background audio mode")
               if helper.get("CFBundleIdentifier") != app["CFBundleIdentifier"] + ".JITHelper":
                   raise SystemExit("Built-in JIT helper bundle identifier mismatch")
               if helper.get("NSExtension", {}).get("NSExtensionPrincipalClass") != "LCBuiltInJITRequestHandler":
