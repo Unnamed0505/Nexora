@@ -87,8 +87,8 @@ replace_once(
     "remove obsolete floating Dock width and collapse controls"
 )
 
-# The edge handle replaces the old Dock UI. Its running-app registry must
-# remain active regardless of the legacy Dock preference.
+# The Dock display is removed, but isDockEnabled() still protects the
+# virtual-window registry from nativeWindow scene launches. Do not remove those guards.
 replace_once(
     dock,
     """    func show() {
@@ -99,19 +99,6 @@ replace_once(
     }""",
     "start observing scene and application lifecycle when the edge handle appears"
 )
-
-replace_once(
-    dock,
-    """    @objc public func removeRunningApp(_ appUUID: String) {
-        guard isDockEnabled() else { return }
-
-        DispatchQueue.main.async {""",
-    """    @objc public func removeRunningApp(_ appUUID: String) {
-        DispatchQueue.main.async {""",
-    "keep app-removal tracking independent of the legacy Dock setting"
-)
-
-
 
 # A short press returns to the one existing LC home screen. A two-second hold
 # presents the new card switcher. A tap waits for the long-press recognizer to fail.
