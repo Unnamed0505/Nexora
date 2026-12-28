@@ -219,7 +219,7 @@ workflows:
           set -euo pipefail
           IPA="$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
           unzip -tq "$IPA"
-          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app/|SideStoreApp\.framework|Baristore'; then
+          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app/|SideStoreApp\.framework|Baristore|a-Shell'; then
             echo "Third-party store component found in IPA"
             exit 1
           fi
