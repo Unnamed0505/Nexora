@@ -54,7 +54,16 @@ workflows:
       - name: Validate patchers and apply Built-in JIT
         script: |
           set -euo pipefail
-          python3 -m py_compile tools/apply-builtin-jit.py tools/apply-ios27-native-home.py
+          python3 -m py_compile \
+            tools/apply-builtin-jit.py \
+            tools/apply-ios27-native-home.py \
+            tools/strata-port/patch-multitask-switcher.py \
+            tools/strata-port/patch-strata-deck.py \
+            tools/strata-port/patch-switcher-ios27.py
+          # Port the real Strata switcher on the unmodified LiveContainer window manager.
+          python3 tools/strata-port/patch-multitask-switcher.py source
+          python3 tools/strata-port/patch-strata-deck.py source
+          python3 tools/strata-port/patch-switcher-ios27.py source
           python3 tools/apply-builtin-jit.py source
           grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
           python3 - <<'PY'
