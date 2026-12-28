@@ -70,6 +70,14 @@ def write_vendor_source(source_path: str, destination_path: str, replacements=()
 # The JIT worker is a separate extension process. Its sources are pinned to
 # the exact Strata v4.0 implementation, but all user-facing names are LiveContainer.
 base_replacements = (
+    # Rename both sides of the internal JavaScript bridge. These are private
+    # helper symbols, not public Strata branding; keeping names paired preserves
+    # the StikJIT command protocol while making the binary neutral.
+    ("__strata_send_command", "__lcBuiltInJIT_send_command"),
+    ("__strata_prepare_memory_region", "__lcBuiltInJIT_prepare_memory_region"),
+    ("__strata_last_error", "__lcBuiltInJIT_last_error"),
+    ("strataReadRegister", "lcBuiltInJITReadRegister"),
+    ("Strata.JIT.helper", "LiveContainer.BuiltInJIT.helper"),
     ("StrataJITRequestHandler", "LCBuiltInJITRequestHandler"),
     ("StrataWaitForGuestDebugger", "LCWaitForBuiltInJITDebugger"),
     ("StrataJITWorker", "LCBuiltInJITWorker"),
@@ -1058,4 +1066,23 @@ print("Patched both ShareExtension target configurations to inherit Built-in JIT
 
 # Keep the normal share-sheet path intact; only the cloned extension's principal
 # class is the headless request handler.
+# Verify no old Strata bridge/queue identifiers remain in the newly added
+# JIT implementation. StikJIT is the transport's protocol name, not a product label.
+for relative in (
+    "ShareExtension/LCBuiltInJITWorker.swift",
+    "ShareExtension/LCBuiltInJITScriptSafety.swift",
+    "ShareExtension/StikJIT/ScriptRunner.swift",
+):
+    text = (root / relative).read_text()
+    for old_identifier in (
+        "__strata_send_command",
+        "__strata_prepare_memory_region",
+        "__strata_last_error",
+        "strataReadRegister",
+        "Strata.JIT.helper",
+    ):
+        if old_identifier in text:
+            raise SystemExit(f"Legacy Strata helper identifier remains in {relative}: {old_identifier}")
+print("Verified neutral Built-in JIT helper identifiers.")
+
 print("Built-in JIT source integration completed.")
