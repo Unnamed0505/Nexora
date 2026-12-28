@@ -224,10 +224,23 @@ workflows:
           restore_delays = dock.count("DispatchQueue.main.asyncAfter(deadline: .now() + 0.36)")
           if restore_delays != 2:
               raise SystemExit("Both switcher restore paths must wait for the native 0.30s minimize animation")
-          minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
-          if not minimize:
+          minimize_start = decorated.find("- (void)minimizeWindow {")
+          if minimize_start < 0:
               raise SystemExit("Could not inspect DecoratedAppSceneViewController.minimizeWindow")
-          body = minimize.group("body")
+          minimize_open = decorated.find("{", minimize_start)
+          depth = 0
+          minimize_end = -1
+          for index in range(minimize_open, len(decorated)):
+              if decorated[index] == "{":
+                  depth += 1
+              elif decorated[index] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      minimize_end = index
+                      break
+          if minimize_end < 0:
+              raise SystemExit("Could not find the end of native minimizeWindow")
+          body = decorated[minimize_open:minimize_end]
           forbidden = ("terminate", "appSceneVCAppDidExit", "invalidate", "exit(0)", "kill(")
           if any(token in body for token in forbidden):
               raise SystemExit("Minimize action unexpectedly terminates or invalidates the guest process")
