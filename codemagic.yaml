@@ -130,7 +130,7 @@ workflows:
           grep -q 'LCIconColumns' "$SETTINGS"
           grep -q 'search.searchResultsUpdater = self' "$APP_LIST"
           grep -q 'showHelp()' "$APP_LIST"
-          ! grep -q 'makeSideStoreItem' "$APP_LIST"
+          grep -q 'makeSideStoreItem' "$APP_LIST"
           grep -q 'chooseIPA()' "$APP_LIST"
           grep -q 'promptForLink()' "$APP_LIST"
           grep -q 'dragDelegate = self' "$GRID"
