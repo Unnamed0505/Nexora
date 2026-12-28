@@ -57,6 +57,41 @@ replace_method(
     "remove the legacy dock surface"
 )
 
+# The edge handle replaces the old Dock UI. Its running-app registry must
+# remain active regardless of the legacy Dock preference.
+replace_once(
+    dock,
+    """    func show() {
+        installForActiveScene()
+    }""",
+    """    func show() {
+        start()
+    }""",
+    "start observing scene and application lifecycle when the edge handle appears"
+)
+
+replace_once(
+    dock,
+    """    @objc public func removeRunningApp(_ appUUID: String) {
+        guard isDockEnabled() else { return }
+        
+        DispatchQueue.main.async {""",
+    """    @objc public func removeRunningApp(_ appUUID: String) {
+        DispatchQueue.main.async {""",
+    "keep app-removal tracking independent of the legacy Dock setting"
+)
+
+replace_once(
+    dock,
+    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
+        guard isDockEnabled() else { return }
+        
+        if apps.contains(where: { $0.appUUID == appUUID }) {""",
+    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
+        if apps.contains(where: { $0.appUUID == appUUID }) {""",
+    "track all guest apps even when the old Dock preference is disabled"
+)
+
 # A short press returns to the one existing LC home screen. A two-second hold
 # presents the new card switcher. A tap waits for the long-press recognizer to fail.
 replace_method(
