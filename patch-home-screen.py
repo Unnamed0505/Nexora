@@ -276,6 +276,78 @@ replace_once(
     "display custom icons in the app list"
 )
 
+
+controller = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift"
+replace_once(
+    controller,
+    "import UIKit",
+    "import UIKit\\nimport PhotosUI",
+    "PhotosUI support for custom app icons"
+)
+replace_once(
+    controller,
+    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {",
+    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate, PHPickerViewControllerDelegate {",
+    "custom app-icon picker delegate"
+)
+replace_once(
+    controller,
+    """        var sectionChildren: [UIMenuElement] = []
+        if !model.uiIsShared, model.uiSelectedContainer != nil {""",
+    """        var sectionChildren: [UIMenuElement] = []
+        sectionChildren.append(UIAction(
+            title: "Change App Icon",
+            image: UIImage(systemName: "photo")
+        ) { [weak self] _ in
+            self?.presentCustomIconPicker()
+        })
+        if LCCustomAppIconStore.image(for: appInfo) != nil {
+            sectionChildren.append(UIAction(
+                title: "Reset App Icon",
+                image: UIImage(systemName: "arrow.counterclockwise")
+            ) { [weak self] _ in
+                LCCustomAppIconStore.remove(for: appInfo)
+                self?.refreshView()
+            })
+        }
+        if !model.uiIsShared, model.uiSelectedContainer != nil {""",
+    "add custom icon actions to the long-press menu"
+)
+replace_once(
+    controller,
+    """    private func openSettings() {
+        delegate.openNavigationView(view: AnyView(LCAppSettingsView(model: configuration.model)))
+    }""",
+    """    private func presentCustomIconPicker() {
+        var pickerConfiguration = PHPickerConfiguration()
+        pickerConfiguration.filter = .images
+        pickerConfiguration.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: pickerConfiguration)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let provider = results.first?.itemProvider,
+              provider.canLoadObject(ofClass: UIImage.self) else { return }
+        let appInfo = configuration.model.appInfo
+        provider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
+            guard let image = object as? UIImage else { return }
+            DispatchQueue.main.async {
+                LCCustomAppIconStore.save(image, for: appInfo)
+                self?.refreshView()
+            }
+        }
+    }
+
+    private func openSettings() {
+        delegate.openNavigationView(view: AnyView(LCAppSettingsView(model: configuration.model)))
+    }""",
+    "select, save and refresh a custom app icon"
+)
+
+
 controller = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift"
 replace_once(
     controller,
