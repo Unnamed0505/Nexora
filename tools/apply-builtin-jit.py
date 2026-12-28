@@ -144,6 +144,16 @@ replace_once(
     "LCUtils.startBuilt(inJITHelper: ",
     "use the Swift-imported Built-in JIT helper start selector"
 )
+replace_once(
+    builtin_view,
+    """Label(LCUtils.builtInJITCanDebug() ? "Debugging permission available" : "Debugging permission missing",
+                          systemImage: LCUtils.builtInJITCanDebug() ? "checkmark.shield" : "exclamationmark.shield")""",
+    """Label(LCUtils.builtInJITCanDebug() ? "LiveContainer debugging permission available" : "LiveContainer debugging permission missing",
+                          systemImage: LCUtils.builtInJITCanDebug() ? "checkmark.shield" : "exclamationmark.shield")
+                    Label(LCUtils.builtInJITGuestCanDebug() ? "LiveProcess debugging permission available" : "LiveProcess debugging permission missing",
+                          systemImage: LCUtils.builtInJITGuestCanDebug() ? "checkmark.shield" : "exclamationmark.shield")""",
+    "show actual host and guest debugging entitlement status"
+)
 
 # Validate selector spellings immediately; validate the native presenter only
 # after the launch integration below has actually been applied.
