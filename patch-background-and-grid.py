@@ -248,17 +248,11 @@ replace_once(
     "calculate rows from the true viewport and scaled banner height"
 )
 
-# The TabView keeps its native interactive page gesture. Animate selection changes
-# only; never animate every item in filteredApps as that forces the entire grid to relayout.
-replace_once(
-    app_list,
-    """                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .environment(\\.layoutDirection, .leftToRight)""",
-    """                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .animation(.spring(response: 0.34, dampingFraction: 0.92), value: homePage)
-                        .environment(\\.layoutDirection, .leftToRight)""",
-    "keep native horizontal paging and animate only the selected page"
-)
+# Let the native page container track the finger and settle after release.
+# Do not attach an implicit SwiftUI animation to homePage: it overrides the
+# native paging interaction and adds a spring that is absent from the Home Screen.
+if ".tabViewStyle(.page(indexDisplayMode: .never))" not in app_list.read_text():
+    raise SystemExit("Native page-style TabView is missing.")
 
 replace_once(
     app_list,
@@ -373,8 +367,8 @@ if "verticalSizeClass == .compact ? 3 : 6" in final_list:
     raise SystemExit("Final preflight: fixed three/six-row desktop capacity remains.")
 if "private func updateGridRowCount(for viewportHeight: CGFloat)" not in final_list:
     raise SystemExit("Final preflight: measured row-count calculation is missing.")
-if ".animation(.spring(response: 0.34, dampingFraction: 0.92), value: homePage)" not in final_list:
-    raise SystemExit("Final preflight: page-selection animation is missing.")
+if any(".animation(" in line and "value: homePage" in line for line in final_list.splitlines()):
+    raise SystemExit("Final preflight: do not override the native interactive page transition.")
 if ".animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)" in final_list:
     raise SystemExit("Final preflight: heavy whole-grid data animation has returned.")
 if ".background {" not in final_list or "targetIndex: min(pageIndex * appPageCapacity + pageApps.count" not in final_list:
