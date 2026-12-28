@@ -341,3 +341,35 @@ if "appGridColumnCount * 5" in final_app_list:
 if ".animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)" in final_app_list:
     raise SystemExit("Final preflight: the whole-grid animation that caused paging jitter remains.")
 print("PASS: AMOLED removed; wallpaper preserved; page controls, orientation-aware capacity, and empty-area reordering are installed.")
+
+
+// Home-screen requirement: do not render a Hidden Apps section or unlock
+// placeholder beneath the paged app grid. Keep hidden-app storage, launch,
+// authentication, and visibility handling in the model untouched.
+app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+home_source = app_list.read_text()
+hidden_section_start = """                VStack {
+                    if LCUtils.appGroupUserDefault.bool(forKey: "LCStrictHiding") {"""
+hidden_section_end = """                .animation(searchContext.isTyping ? nil : .easeInOut, value: LCUtils.appGroupUserDefault.bool(forKey: "LCStrictHiding"))
+                .onTapGesture(count: 3) {
+                    Task { await authenticateUser() }
+                }"""
+if home_source.count(hidden_section_start) != 1:
+    raise SystemExit(
+        "Home hidden-section removal: expected exactly one section start; refusing an unsafe edit."
+    )
+if home_source.count(hidden_section_end) != 1:
+    raise SystemExit(
+        "Home hidden-section removal: expected exactly one section end; refusing an unsafe edit."
+    )
+section_start = home_source.index(hidden_section_start)
+section_end = home_source.index(hidden_section_end, section_start) + len(hidden_section_end)
+if section_end <= section_start:
+    raise SystemExit("Home hidden-section removal: source markers are out of order.")
+home_source = home_source[:section_start] + home_source[section_end:]
+if 'Text("lc.appList.hiddenApps".loc)' in home_source:
+    raise SystemExit("Home hidden-section removal: a visible hidden-apps heading remains.")
+if "LCStrictHiding" in home_source[home_source.index("var body: some View"):home_source.index(".navigationBarProgressBar")]:
+    raise SystemExit("Home hidden-section removal: strict-hiding UI remains in the Home body.")
+app_list.write_text(home_source)
+print("Patched Home: removed the entire Hidden Apps section and its triple-tap unlock surface.")
