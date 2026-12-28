@@ -171,7 +171,6 @@ workflows:
           mkdir -p "$LC_IPA_PATH/Payload"
           ditto "$APP_SOURCE" "$APP_DEST"
           test -d "$APP_DEST/PlugIns/BuiltInJITHelper.appex"
-          rm -rf "$APP_DEST/Frameworks/SideStoreSupport.framework"
           rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework"
           python3 - "$APP_DEST/Info.plist" <<'PY'
           import plistlib, sys
@@ -180,12 +179,9 @@ workflows:
           info = plistlib.loads(path.read_bytes())
           if info.get("CFBundleIdentifier") != "com.kdt.livecontainer":
               raise SystemExit("Unexpected app bundle identifier")
-          for entry in info.get("CFBundleURLTypes", []):
-              schemes = [str(x).lower() for x in entry.get("CFBundleURLSchemes", [])]
-              if "sidestore" in schemes or any(x.startswith("sidestore-") for x in schemes):
-                  raise SystemExit("SideStore URL handler found in clean app metadata")
+          # Keep LiveContainer's native URL/certificate callbacks and SideStoreSupport.
+          # Only the embedded SideStore application bundle is excluded.
           PY
-          test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
           test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
           mkdir -p "$CM_BUILD_DIR/out"
           (cd "$LC_IPA_PATH" && /usr/bin/zip -qry "$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
