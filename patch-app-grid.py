@@ -102,7 +102,7 @@ replace_once(
                             Button {
                                 let nextPage = savedHomePageCount
                                 savedHomePageCount += 1
-                                withAnimation(.easeInOut(duration: 0.32)) {
+                                withAnimation(.interactiveSpring(response: 0.42, dampingFraction: 0.88)) {
                                     homePage = nextPage
                                 }
                             } label: {
@@ -129,7 +129,7 @@ replace_once(
                                         .frame(width: page == homePage ? 16 : 6, height: 6)
                                         .contentShape(Rectangle().size(width: 18, height: 18))
                                         .onTapGesture {
-                                            withAnimation(.easeInOut(duration: 0.32)) {
+                                            withAnimation(.interactiveSpring(response: 0.42, dampingFraction: 0.88)) {
                                                 homePage = page
                                             }
                                         }
