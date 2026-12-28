@@ -86,7 +86,7 @@ workflows:
           python3 tools/strata-port/patch-switcher-ios27.py source
           python3 tools/apply-builtin-jit.py source
           python3 tools/strata-port/patch-jit-launch-mode.py source
-          # Keep generic LiveContainer/LiveProcess memory diagnostics; exclude BariStore-specific guest entitlement preservation.
+          # Keep generic LiveContainer/LiveProcess memory diagnostics; exclude store-specific guest entitlement preservation.
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
           python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
           grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
@@ -233,7 +233,7 @@ workflows:
           set -euo pipefail
           IPA="$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
           unzip -tq "$IPA"
-          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app/|SideStoreApp\.framework|Baristore|a-Shell'; then
+          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app/|SideStoreApp\.framework|Bari[Ss]tore|a-Shell'; then
             echo "Third-party store component found in IPA"
             exit 1
           fi
