@@ -119,7 +119,9 @@ replace_once(
 
         let home = LCHomeScreenView(
             sharedModel: sharedModel,
-            controller: self,
+            menuForApp: { [weak self] app in
+                self?.menu(for: app) ?? UIMenu(children: [])
+            },
             onLaunch: { [weak self] app in self?.launch(app, multitask: true) },
             onInstallIPA: { [weak self] in self?.chooseIPA() },
             onInstallURL: { [weak self] in Task { await self?.startInstallFromUrl() } }
