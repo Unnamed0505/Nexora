@@ -128,7 +128,7 @@ replace_once(
 
 if "var lcBuiltInJITLaunchMode: LCBuiltInJITLaunchMode" not in selection.read_text():
     raise SystemExit("JIT launch-mode preflight: model preference is missing.")
-if "let appModeJIT = lcBuiltInJITLaunchMode.requestedJIT" not in appModel.read_text():
+if "let appModeJIT = builtInJITProvider ? lcBuiltInJITLaunchMode.requestedJIT : nil" not in appModel.read_text():
     raise SystemExit("JIT launch-mode preflight: resolved per-app decision is not used.")
 if 'Picker("Launch mode"' not in appSettings.read_text():
     raise SystemExit("JIT launch-mode preflight: per-app mode picker is missing.")
