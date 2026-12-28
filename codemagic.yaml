@@ -208,8 +208,8 @@ workflows:
           guest_info = plistlib.loads(Path("source/LiveProcess/Info.plist").read_bytes())
           if "audio" not in guest_info.get("UIBackgroundModes", []):
               raise SystemExit("LiveProcess background audio mode is missing")
-          # Keep LiveContainer's native URL/certificate callbacks and SideStoreSupport.
-          # Only the embedded SideStore application bundle is excluded.
+          # SideStoreSupport is a native target in the pinned LiveContainer baseline, not the SideStore app.
+          # Keep the baseline framework; remove the separately embedded SideStoreApp framework.
           PY
           test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
           mkdir -p "$CM_BUILD_DIR/out"
@@ -223,7 +223,7 @@ workflows:
           set -euo pipefail
           IPA="$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
           unzip -tq "$IPA"
-          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app|SideStoreApp\.framework|Baristore'; then
+          if unzip -Z1 "$IPA" | grep -Eiq 'SideStore\.app/|SideStoreApp\.framework|Baristore'; then
             echo "Third-party store component found in IPA"
             exit 1
           fi
