@@ -62,6 +62,136 @@ replace_once(
     "remove sidestore URL dispatch"
 )
 
+# Remove the built-in SideStore tile and launch route from the Share Extension.
+share_vm = root / "ShareExtension/ShareExtensionViewModel.swift"
+replace_once(
+    share_vm,
+    """        var apps = recommendedApps()
+        if shouldShowInstallAction(),
+           let sideStoreApp = visibleApps.first(where: { $0.isBuiltInSideStore }),
+           !apps.contains(where: { $0.id == sideStoreApp.id }) {
+            apps.append(sideStoreApp)
+        }
+        return apps""",
+    """        recommendedApps()""",
+    "remove built-in SideStore from suggested share targets"
+)
+replace_once(
+    share_vm,
+    """        var visible = gridApps(hidden: false)
+        if let builtInSideStore = loadBuiltInSideStoreApp() {
+            visible.append(builtInSideStore)
+        }
+        visibleApps = visible""",
+    """        visibleApps = gridApps(hidden: false)""",
+    "remove built-in SideStore from Share Extension app grid"
+)
+replace_once(
+    share_vm,
+    "            isBuiltInSideStore: false\n",
+    "",
+    "remove built-in SideStore model flag from regular apps"
+)
+source = share_vm.read_text()
+start = source.find("    private func loadBuiltInSideStoreApp() -> ShareApp? {")
+end = source.find("    private func iconURL(for appURL: URL) -> URL? {", start)
+if start < 0 or end < 0 or source.find("    private func loadBuiltInSideStoreApp() -> ShareApp? {", start + 1) >= 0:
+    raise SystemExit("Could not uniquely locate built-in SideStore share-app loader")
+share_vm.write_text(source[:start] + source[end:])
+print("Removed built-in SideStore Share Extension loader")
+replace_once(
+    share_vm,
+    """            if app.isBuiltInSideStore {
+                try launchBuiltInSideStore(context: context)
+                return
+            }
+
+""",
+    "",
+    "remove built-in SideStore share launch branch"
+)
+source = share_vm.read_text()
+start = source.find("    private func launchBuiltInSideStore(context: NSExtensionContext?) throws {")
+end = source.find("    private func storeBookmark(for fileURL: URL) throws {", start)
+if start < 0 or end < 0 or source.find("    private func launchBuiltInSideStore(context: NSExtensionContext?) throws {", start + 1) >= 0:
+    raise SystemExit("Could not uniquely locate built-in SideStore share launch method")
+share_vm.write_text(source[:start] + source[end:])
+print("Removed built-in SideStore Share Extension launcher")
+
+share_models = root / "ShareExtension/ShareModels.swift"
+replace_once(share_models, "    let isBuiltInSideStore: Bool\n", "", "remove built-in SideStore flag from ShareApp model")
+
+# Remove the built-in SideStore install choice; retain normal IPA sharing.
+multi = root / "LiveContainerSwiftUI/Views/Settings/LCMultiLCManagementView.swift"
+replace_once(
+    multi,
+    """            if(UserDefaults.sideStoreExist()) {
+                Button {
+                    installLC2Alert.close(result: 2)
+                } label: {
+                    Text("lc.settings.multiLCInstall.installWithBuiltInSideStore".loc)
+                }
+            }
+            
+""",
+    "",
+    "remove built-in SideStore install option"
+)
+replace_once(
+    multi,
+    """            if(result == 2) {
+                let launchURLStr = packedIpaUrl.absoluteString
+                let bookmark = try packedIpaUrl.bookmarkData(
+                    options: URL.BookmarkCreationOptions(rawValue: 1 << 11),
+                    includingResourceValuesForKeys: nil,
+                    relativeTo: nil
+                )
+                LCUtils.appGroupUserDefault.set(bookmark, forKey: "LCLaunchExtensionFileBookmark")
+                LCUtils.openSideStore(urlStr: launchURLStr)
+                return
+            }
+            
+""",
+    "",
+    "remove built-in SideStore install handoff"
+)
+
+# Remove SideStore-only debug control and its destructive file operation.
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+replace_once(
+    settings,
+    """                        Button {
+                            Task { await nukeSideStore() }
+                        } label: {
+                            Text("Nuke SideStore")
+                        }
+""",
+    "",
+    "remove Nuke SideStore settings button"
+)
+source = settings.read_text()
+start = source.find("    func nukeSideStore() async {")
+end = source.find("    func exportDyld() {", start)
+if start < 0 or end < 0 or source.find("    func nukeSideStore() async {", start + 1) >= 0:
+    raise SystemExit("Could not uniquely locate nukeSideStore()")
+settings.write_text(source[:start] + source[end:])
+print("Removed SideStore-only destructive settings action")
+
+# Remove SideStore as a Built-in JIT acquisition route; retain StikJIT and StosDebug options.
+replace_once(settings, "    case SideStore = 4\n", "", "remove SideStore Built-in JIT option")
+replace_once(settings, '        case .SideStore: "SideStore"\n', "", "remove SideStore Built-in JIT label")
+utils_ext = root / "LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift"
+replace_once(
+    utils_ext,
+    """        } else if jitEnabler == .SideStore {
+            onServerMessage?("JIT acquisition will continue in SideStore.")
+            let launchURL = URL(string: "sidestore://enable-jit?bundle-id=\\(Bundle.main.bundleIdentifier!)")!
+            await UIApplication.shared.open(launchURL)
+""",
+    "",
+    "remove SideStore JIT acquisition URL"
+)
+
 main = root / "LiveProcess/main.m"
 replace_once(
     main,
