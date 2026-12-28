@@ -247,6 +247,7 @@ workflows:
           if "self.view.hidden = YES;" not in body or "self.view.alpha = 0;" not in body:
               raise SystemExit("Minimize action no longer uses the native hide-only behavior")
           print("PASS: previews captured before native hide-only minimize; guest process remains alive")
+          PY
           grep -q 'gesture.cancelsTouchesInView = NO' source/LiveProcess/LivePlugIn.m
           grep -q 'gesture.delaysTouchesBegan = NO' source/LiveProcess/LivePlugIn.m
           grep -q 'gesture.delaysTouchesEnded = NO' source/LiveProcess/LivePlugIn.m
