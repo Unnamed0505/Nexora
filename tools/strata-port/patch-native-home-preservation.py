@@ -241,7 +241,8 @@ replace_once(
     grid_layout,
     """        iconSide = floor(min(isPad ? 76 : 66, cellWidth * 0.8))""",
     """        let scale = min(max(iconScale, 0.70), 1.35)
-        iconSide = floor(min(isPad ? 76 : 66, cellWidth * 0.8) * scale)""",
+        let baseSide = min(isPad ? 76 : 66, cellWidth * 0.8)
+        iconSide = floor(min(baseSide * scale, cellWidth * 0.94))""",
     "scale the actual native icon cell and row height together"
 )
 
