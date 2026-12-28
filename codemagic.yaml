@@ -37,6 +37,7 @@ workflows:
           test -f source/LiveContainer.xcodeproj/project.pbxproj
           test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
           test -s source/litehook/src/litehook.h
+          test -s source/litehook/external/include/dyld_cache_format.h
           python3 - <<'PY'
           from pathlib import Path
           project_path = Path("source/LiveContainer.xcodeproj/project.pbxproj")
@@ -53,7 +54,7 @@ workflows:
               if end < 0:
                   raise SystemExit(f"Could not locate end of LiveContainerShared {config_name} build configuration")
               block = project[start:end]
-              setting = 'HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/litehook/src";'
+              setting = 'HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/litehook/src $(SRCROOT)/litehook/external/include";'
               if setting not in block:
                   if "buildSettings = {" not in block:
                       raise SystemExit(f"Missing buildSettings in LiveContainerShared {config_name}")
