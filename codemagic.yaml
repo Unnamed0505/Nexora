@@ -192,6 +192,13 @@ workflows:
           info = plistlib.loads(path.read_bytes())
           if info.get("CFBundleIdentifier") != "com.kdt.livecontainer":
               raise SystemExit("Unexpected app bundle identifier")
+          if info.get("LSSupportsGameMode") is not True:
+              raise SystemExit("Game Mode memory support declaration is missing")
+          if "audio" not in info.get("UIBackgroundModes", []):
+              raise SystemExit("Host background audio mode is missing")
+          guest_info = plistlib.loads(Path("source/LiveProcess/Info.plist").read_bytes())
+          if "audio" not in guest_info.get("UIBackgroundModes", []):
+              raise SystemExit("LiveProcess background audio mode is missing")
           # Keep LiveContainer's native URL/certificate callbacks and SideStoreSupport.
           # Only the embedded SideStore application bundle is excluded.
           PY
