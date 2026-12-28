@@ -312,13 +312,13 @@ replace_once(
 utils_impl = root / "LiveContainerSwiftUI/Utilities/LCUtils.m"
 replace_once(
     utils_impl,
-    """ + (NSString *)storeInstallURLScheme {
-     if ([self store] == SideStore) {
-         return @"sidestore://install?url=%@";
-     } else {
-         return @"altstore://install?url=%@";
-     }
- }
+    """+ (NSString *)storeInstallURLScheme {
+    if ([self store] == SideStore) {
+        return @"sidestore://install?url=%@";
+    } else {
+        return @"altstore://install?url=%@";
+    }
+}
 """,
     "",
     "remove unused SideStore install URL scheme helper"
