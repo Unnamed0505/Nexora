@@ -78,7 +78,7 @@ enum LCHomeCustomIconStore {
 
 struct LCHomePhotoPicker: UIViewControllerRepresentable {
     let onPick: (UIImage) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+    public func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
 
     func makeUIViewController(context: Context) -> PHPickerViewController {
         var configuration = PHPickerConfiguration()
@@ -107,7 +107,7 @@ struct LCHomePhotoPicker: UIViewControllerRepresentable {
     }
 }
 
-final class LCHomeAppTileControl: UIControl {
+public final class LCHomeAppTileControl: UIControl {
     let iconView = UIImageView()
     let titleLabel = UILabel()
 
@@ -150,7 +150,7 @@ final class LCHomeAppTileControl: UIControl {
     }
 }
 
-struct LCHomeAppIconTile: UIViewRepresentable {
+public struct LCHomeAppIconTile: UIViewRepresentable {
     let app: LCAppModel
     let menuForApp: (LCAppModel) -> UIMenu
     let iconIdentifier: String
@@ -170,7 +170,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
         )
     }
 
-    func makeUIView(context: Context) -> LCHomeAppTileControl {
+    public func makeUIView(context: Context) -> LCHomeAppTileControl {
         let control = LCHomeAppTileControl(frame: .zero)
         control.addTarget(context.coordinator, action: #selector(Coordinator.didTap), for: .touchUpInside)
         control.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
@@ -178,7 +178,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
         return control
     }
 
-    func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
+    public func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
         context.coordinator.update(
             app: app,
             menuForApp: menuForApp,
@@ -190,7 +190,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
         control.configure(image: image, title: app.displayName)
     }
 
-    final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
+    public final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
         private var app: LCAppModel
         private var menuForApp: (LCAppModel) -> UIMenu
         private var iconIdentifier: String
