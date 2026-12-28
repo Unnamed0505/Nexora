@@ -628,7 +628,7 @@ private struct LCHomeRecentAppCard: View {
         .buttonStyle(.plain)
         .offset(y: min(0, upwardDrag))
         .animation(.interactiveSpring(response: 0.24, dampingFraction: 0.84), value: upwardDrag)
-        .simultaneousGesture(
+        .highPriorityGesture(
             DragGesture(minimumDistance: 10)
                 .updating($upwardDrag) { value, state, _ in
                     guard value.translation.height < 0,
