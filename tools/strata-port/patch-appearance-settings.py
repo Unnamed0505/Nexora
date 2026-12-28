@@ -45,4 +45,23 @@ replace_once(
     "place standard appearance control beside native settings"
 )
 
+app = root / "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift"
+replace_once(
+    """                .preferredColorScheme(
+                    interfaceTheme == "dark" ? .dark :
+                    (interfaceTheme == "light" ? .light : nil)
+                )""",
+    """                .preferredColorScheme(
+                    interfaceTheme == "dark" ? .dark :
+                    (interfaceTheme == "light" ? .light : nil)
+                )
+                .onAppear {
+                    let saved = LCUtils.appGroupUserDefault.string(forKey: "LCInterfaceTheme") ?? "system"
+                    if !["system", "light", "dark"].contains(saved) {
+                        LCUtils.appGroupUserDefault.set("system", forKey: "LCInterfaceTheme")
+                    }
+                }""",
+    "migrate unsupported legacy appearance values to System"
+)
+
 print("PASS: appearance supports only System, Light and Dark.")
