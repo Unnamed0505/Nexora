@@ -89,6 +89,11 @@ workflows:
           python3 tools/strata-port/patch-jit-launch-mode.py source
           # Keep generic LiveContainer/LiveProcess memory diagnostics; exclude store-specific guest entitlement preservation.
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
+          test -s source/LiveProcess/StrataProcessMemory.m
+          test -s source/LiveProcess/StrataProcessMemory.h
+          grep -q 'void StrataStartProcessMemoryDiagnostics' source/LiveProcess/StrataProcessMemory.m
+          grep -q 'void StrataStartMemoryOverlaySampler' source/LiveProcess/StrataProcessMemory.m
+          grep -q '#import "StrataProcessMemory.h"' source/LiveProcess/StrataGuestMemory.m
           python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
           grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
           python3 - <<'PY'
