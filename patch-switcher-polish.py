@@ -133,12 +133,12 @@ replace_once(
         .clipShape(RoundedRectangle(cornerRadius: 30))""",
     """        .background(Color.black.opacity(0.99))
         .overlay {
-            RoundedRectangle(cornerRadius: 30)
+            RoundedRectangle(cornerRadius: 34, style: .continuous)
                 .fill(.ultraThinMaterial)
                 .environment(\\.colorScheme, .dark)
                 .opacity(0.08)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 30))""",
+        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))""",
     "make card surface near-black while retaining subtle glass"
 )
 
@@ -241,7 +241,7 @@ replace_once(
         .offset(y: verticalOffset)
         .scaleEffect(isClosing ? 0.82 : 1)""",
     """        .overlay(
-            RoundedRectangle(cornerRadius: 24)
+            RoundedRectangle(cornerRadius: 34, style: .continuous)
                 .stroke(
                     app.appUUID == dockManager.switcherForegroundAppUUID
                         ? Color.white.opacity(0.72)
