@@ -700,8 +700,8 @@ replace_once(
 # Explicitly import Darwin for kill(2)/SIGKILL in the JIT cancellation path.
 replace_once(
     root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift",
-    "import Combine\\nimport SwiftUI",
-    "import Combine\\nimport Darwin\\nimport SwiftUI",
+    "import Combine\\nimport SwiftUI\\nimport UniformTypeIdentifiers",
+    "import Combine\\nimport Darwin\\nimport SwiftUI\\nimport UniformTypeIdentifiers",
     "import Darwin for stopping an abandoned JIT guest process",
 )
 
