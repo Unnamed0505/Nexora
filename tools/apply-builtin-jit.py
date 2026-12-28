@@ -305,9 +305,44 @@ if "@import Security;" not in source and "#import <Security/Security.h>" not in 
     source = source.replace("#import \"LiveContainerSwiftUI-Swift.h\"", "#import \"LiveContainerSwiftUI-Swift.h\"\n@import Security;")
 if '#import "../../LiveContainer/FoundationPrivate.h"' not in source:
     source = source.replace('#import "LCUtils.h"\n', '#import "LCUtils.h"\n#import "../../LiveContainer/FoundationPrivate.h"\n')
-if '#import "../../LiveContainer/LCMachOUtils.h"' not in source:
-    source = source.replace('#import "LCUtils.h"\n', '#import "LCUtils.h"\n#import "../../LiveContainer/LCMachOUtils.h"\n')
+if "#import <objc/message.h>" not in source:
+    source = source.replace('#import "LCUtils.h"\n', '#import "LCUtils.h"\n#import <objc/message.h>\n')
 utils_impl.write_text(source)
+
+# The entitlement parser lives in the LiveContainer app target, not in the
+# LiveContainerSwiftUI framework. Bridge to that host implementation at runtime
+# so the framework never links against symbols from its containing app.
+shared_header = root / "LiveContainer/LCSharedUtils.h"
+replace_once(
+    shared_header,
+    "+ (NSString*) teamIdentifier;",
+    "+ (BOOL)builtInJITGuestCanDebug;\n+ (NSString*) teamIdentifier;",
+    "declare host-side LiveProcess entitlement inspection"
+)
+shared_impl = root / "LiveContainer/LCSharedUtils.m"
+if '#import "LCMachOUtils.h"' not in shared_impl.read_text():
+    replace_once(
+        shared_impl,
+        '#import "LCSharedUtils.h"\n',
+        '#import "LCSharedUtils.h"\n#import "LCMachOUtils.h"\n',
+        "import the host Mach-O entitlement parser"
+    )
+replace_once(
+    shared_impl,
+    "@implementation LCSharedUtils\n",
+    """@implementation LCSharedUtils
+
++ (BOOL)builtInJITGuestCanDebug {
+    NSString *guestPath = [NSBundle.mainBundle.builtInPlugInsPath stringByAppendingPathComponent:@"LiveProcess.appex"];
+    NSBundle *guest = [NSBundle bundleWithPath:guestPath];
+    NSString *xml = guest.executablePath ? getExecutableEntitlementXML(guest.executablePath) : nil;
+    NSData *data = [xml dataUsingEncoding:NSUTF8StringEncoding];
+    NSDictionary *entitlements = data ? [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil] : nil;
+    return [entitlements[@"get-task-allow"] boolValue];
+}
+""",
+    "inspect LiveProcess debugger entitlement in the host app target"
+)
 replace_once(
     utils_impl,
     """+ (void)launchMultitaskGuestApp:(NSString *)displayName completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler {
@@ -422,12 +457,11 @@ replace_once(
 }
 
 + (BOOL)builtInJITGuestCanDebug {
-    NSString *guestPath = [NSBundle.mainBundle.builtInPlugInsPath stringByAppendingPathComponent:@"LiveProcess.appex"];
-    NSBundle *guest = [NSBundle bundleWithPath:guestPath];
-    NSString *xml = guest.executablePath ? getExecutableEntitlementXML(guest.executablePath) : nil;
-    NSData *data = [xml dataUsingEncoding:NSUTF8StringEncoding];
-    NSDictionary *entitlements = data ? [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil] : nil;
-    return [entitlements[@"get-task-allow"] boolValue];
+    Class sharedUtils = NSClassFromString(@"LCSharedUtils");
+    SEL selector = NSSelectorFromString(@"builtInJITGuestCanDebug");
+    if (!sharedUtils || ![sharedUtils respondsToSelector:selector]) return NO;
+    BOOL (*send)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+    return send(sharedUtils, selector);
 }
 
 + (NSObject *)startBuiltInJITHelper:(NSDictionary *)payload error:(NSError **)error {
