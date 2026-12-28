@@ -92,7 +92,11 @@ workflows:
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
           test "$(grep -c 'Choose Wallpaper' "$SETTINGS")" -eq 1
           grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
+          grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           git -C source diff --check
 
       - name: Install build utility
