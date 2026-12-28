@@ -227,6 +227,7 @@ workflows:
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.h
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.m
           grep -q 'LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Views/LCBuiltInJIT.swift
+          grep -q 'operation == "enable" && !LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Views/LCBuiltInJIT.swift
           grep -q 'LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Models/LCAppModel.swift
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
           ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
