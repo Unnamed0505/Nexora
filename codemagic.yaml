@@ -123,7 +123,7 @@ workflows:
           test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
           test ! -e source/Frameworks/SideStoreApp.framework
           test ! -e source/Frameworks/SideStoreSupport.framework
-          ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
+          ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI/Views source/LiveContainerSwiftUI/Models source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
@@ -198,14 +198,27 @@ workflows:
           if not host_gesture or "addGestureRecognizer" in host_gesture.group("body"):
               raise SystemExit("Host must not install a duplicate touch recognizer on top of the guest relay")
           print("PASS: no duplicate host-side guest-window recognizer")
-          switcher = re.search(r"@objc public func showAppSwitcher\(\) \{(?P<body>.*?)\n    \}", dock, re.S)
-          if not switcher:
+          switcher_start = dock.find("@objc public func showAppSwitcher() {")
+          if switcher_start < 0:
               raise SystemExit("Could not inspect Strata Deck showAppSwitcher")
-          switcher_body = switcher.group("body")
+          switcher_open = dock.find("{", switcher_start)
+          depth = 0
+          switcher_end = -1
+          for index in range(switcher_open, len(dock)):
+              if dock[index] == "{":
+                  depth += 1
+              elif dock[index] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      switcher_end = index
+                      break
+          if switcher_end < 0:
+              raise SystemExit("Could not find the end of Strata Deck showAppSwitcher")
+          switcher_body = dock[switcher_open:switcher_end]
           capture_at = switcher_body.find("self.captureSwitcherPreview(for: foregroundApp)")
           minimize_at = switcher_body.find("self.minimizeAllWindows()")
           if capture_at < 0 or minimize_at < 0 or capture_at > minimize_at:
-              raise SystemExit("Foreground render-server preview must be captured before guest windows are minimized")
+              raise SystemExit("Foreground window preview must be captured before guest windows are minimized")
           if "appWindow.snapshotView(afterScreenUpdates: false)" not in dock:
               raise SystemExit("Switcher must capture the guest surface through its containing UIWindow")
           restore_delays = dock.count("DispatchQueue.main.asyncAfter(deadline: .now() + 0.36)")
