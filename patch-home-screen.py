@@ -286,8 +286,8 @@ replace_once(
 )
 replace_once(
     controller,
+    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate {",
     "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, PHPickerViewControllerDelegate {",
-    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate, PHPickerViewControllerDelegate {",
     "custom app-icon picker delegate"
 )
 replace_once(
