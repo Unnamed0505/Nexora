@@ -25,10 +25,10 @@ def replace_once(old: str, new: str, label: str) -> None:
 
 
 replace_once(
-    """        ScrollView {
-            NavigationLink(""",
-    """        VStack(alignment: .leading, spacing: 0) {
-            NavigationLink(""",
+    """            ScrollView {
+                NavigationLink(""",
+    """            VStack(alignment: .leading, spacing: 0) {
+                NavigationLink(""",
     "remove the outer vertical ScrollView"
 )
 replace_once(
@@ -59,7 +59,7 @@ replace_once(
     "keep the Home content pinned to the measured viewport"
 )
 
-if "        ScrollView {\n            NavigationLink(" in source:
+if "            ScrollView {\n                NavigationLink(" in source:
     raise SystemExit("Outer Home ScrollView remains.")
 if source.count("ScrollView {\n                                    LazyVGrid") != 1:
     raise SystemExit("Expected exactly one vertical ScrollView per paged grid.")
