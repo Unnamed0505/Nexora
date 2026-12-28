@@ -815,9 +815,9 @@ dependency = """\t\t173545AD2E2C7913001B3B4C /* PBXTargetDependency */ = {
 replace_once(project, dependency, "", "remove SideStoreSupport PBXTargetDependency")
 replace_once(
     project,
-    '\t\t\t\t173545A92E2C7913001B3B4C /* SideStoreSupport */,\n',
-    "",
-    "remove SideStoreSupport source group from project navigator"
+    '\t\t\t\tE1292AE72DCA3A660065E12D /* LiveProcess */,\n\t\t\t\t173545A92E2C7913001B3B4C /* SideStoreSupport */,\n\t\t\t\t17CAE6182F230449008B1977 /* LaunchAppExtension */,\n',
+    '\t\t\t\tE1292AE72DCA3A660065E12D /* LiveProcess */,\n\t\t\t\t17CAE6182F230449008B1977 /* LaunchAppExtension */,\n',
+    "remove SideStoreSupport source group from main project navigator"
 )
 replace_once(
     project,
@@ -831,6 +831,33 @@ replace_once(
     "",
     "remove SideStoreSupport from project target list"
 )
+def remove_pbx_object(path: Path, marker: str, label: str) -> None:
+    source = path.read_text()
+    if source.count(marker) != 1:
+        raise SystemExit(f"{label}: expected exactly one object, found {source.count(marker)}")
+    start = source.find(marker)
+    end = source.find("\n\t\t};", start)
+    if end < 0:
+        raise SystemExit(f"{label}: could not find object terminator")
+    path.write_text(source[:start] + source[end + len("\n\t\t};"):])
+    print("Removed " + label)
+
+for marker, label in (
+    ('\t\t173545A72E2C7913001B3B4C /* SideStoreSupport */ = {', 'SideStoreSupport native target'),
+    ('\t\t173545A92E2C7913001B3B4C /* SideStoreSupport */ = {', 'SideStoreSupport synchronized source group'),
+    ('\t\t173545A82E2C7913001B3B4C /* SideStoreSupport.framework */ = {', 'SideStoreSupport product file reference'),
+    ('\t\t173545B02E2C7913001B3B4C /* Build configuration list for PBXNativeTarget "SideStoreSupport" */ = {', 'SideStoreSupport build configuration list'),
+    ('\t\t173545B12E2C7913001B3B4C /* Debug */ = {', 'SideStoreSupport Debug build configuration'),
+    ('\t\t173545B22E2C7913001B3B4C /* Release */ = {', 'SideStoreSupport Release build configuration'),
+    ('\t\t173545A32E2C7913001B3B4C /* Headers */ = {', 'SideStoreSupport Headers build phase'),
+    ('\t\t173545A42E2C7913001B3B4C /* Sources */ = {', 'SideStoreSupport Sources build phase'),
+    ('\t\t173545A52E2C7913001B3B4C /* Frameworks */ = {', 'SideStoreSupport Frameworks build phase'),
+    ('\t\t173545A62E2C7913001B3B4C /* Resources */ = {', 'SideStoreSupport Resources build phase'),
+    ('\t\t173546D32E2C82AE001B3B4C /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {', 'SideStoreSupport synchronized build-file exceptions'),
+    ('\t\t176614FC2E2C851800B1F478 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {', 'SideStoreSupport synchronized group exceptions'),
+):
+    remove_pbx_object(project, marker, label)
+
 project_text = project.read_text()
 if ("SideStoreSupport.framework in Embed Frameworks" in project_text
         or "173545AD2E2C7913001B3B4C /* PBXTargetDependency */" in project_text
