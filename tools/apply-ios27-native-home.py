@@ -248,7 +248,7 @@ replace_once(
                         Text("lc.settings.multitaskDesc".loc)
                     }
                 }
-                
+         
 """,
     "",
     "remove the obsolete stock multitasking settings screen"
