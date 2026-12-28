@@ -141,7 +141,7 @@ replace_method(
 replace_method(
     dock,
     "@objc private func openSwitcher() {",
-    "@objc private func handleSwipe(",
+    "func gestureRecognizer(",
     """@objc private func returnToHome() {
         let manager = MultitaskDockManager.shared
         manager.dismissAppSwitcher()
