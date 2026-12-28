@@ -103,7 +103,7 @@ workflows:
           print("PASS: Built-in JIT linker configuration")
           PY
 
-      - name: Preserve native Home Screen and settings; add one wallpaper feature
+      - name: Preserve native grid/settings; add wallpaper, icon scaling and optional background keep-alive
         script: |
           set -euo pipefail
           python3 tools/strata-port/patch-native-home-preservation.py source
