@@ -126,8 +126,8 @@ write_vendor_source(
 builtin_view = root / "LiveContainerSwiftUI/Views/LCBuiltInJIT.swift"
 replace_once(
     builtin_view,
-    "import Foundation\\nimport Combine",
-    "import Foundation\\nimport Combine\\nimport Darwin",
+    "import Foundation\nimport Combine",
+    "import Foundation\nimport Combine\nimport Darwin",
     "import Darwin for host environment preflight"
 )
 replace_once(
