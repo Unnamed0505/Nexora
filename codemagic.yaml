@@ -111,6 +111,8 @@ workflows:
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
           python3 tools/strata-port/patch-remove-sidestore-entrypoints.py source
+          test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
+          test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
           ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
@@ -257,7 +259,6 @@ workflows:
           if "audio" not in guest_info.get("UIBackgroundModes", []):
               raise SystemExit("Clean LiveProcess background audio capability was lost")
           PY
-          test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
           mkdir -p "$CM_BUILD_DIR/out"
           (cd "$LC_IPA_PATH" && /usr/bin/zip -qry "$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
           test -s "$CM_BUILD_DIR/out/LiveContainer-StrataDeck-BuiltInJIT.ipa"
