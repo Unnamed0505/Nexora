@@ -311,8 +311,10 @@ replace_once(
         iconPickerModel = nil
         provider.loadObject(ofClass: UIImage.self) { [weak self, weak model] object, _ in
             guard let image = object as? UIImage, let self, let model else { return }
-            LCCustomAppIconStore.save(image, for: model.appInfo)
-            DispatchQueue.main.async { self.refreshCustomIcons() }
+            DispatchQueue.main.async {
+                LCCustomAppIconStore.save(image, for: model.appInfo)
+                self.refreshCustomIcons()
+            }
         }
     }
 
