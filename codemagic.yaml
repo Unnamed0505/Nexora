@@ -76,7 +76,6 @@ workflows:
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-launch-performance.py \
             tools/strata-port/patch-appearance-settings.py \
-            tools/strata-port/patch-background-keepalive.py
           # Install guest relay before donor mode so both share one LiveProcess entrypoint.
           python3 tools/strata-port/patch-multitask-switcher.py source
           python3 tools/strata-port/patch-memory-donor.py source
@@ -110,7 +109,6 @@ workflows:
           set -euo pipefail
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
-          python3 tools/strata-port/patch-background-keepalive.py source
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
@@ -146,8 +144,6 @@ workflows:
           ! grep -q 'forKey: "LCMultitaskMode"' "$APP_LIST"
           ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
           grep -q 'Memory diagnostics' "$SETTINGS"
-          grep -q 'LCBackgroundKeepAliveSettingsSection()' "$SETTINGS"
-          grep -q 'StrataKeepGuestAlive' source/LiveContainer/LCBootstrap.m
           test -s source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           grep -q 'Floating memory overlay' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           grep -q 'StrataMemoryOverlay.shared.apply()' source/LiveContainerSwiftUI/Views/LCTabView.swift
@@ -164,6 +160,13 @@ workflows:
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
+          ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
+          ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
+          ! grep -q 'StrataKeepGuestAlive' source/LiveContainer/LCBootstrap.m
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
+            echo "Unexpected custom audio-session/background keep-alive code was added."
+            exit 1
+          fi
           git -C source diff --check
 
       - name: Install build utility
