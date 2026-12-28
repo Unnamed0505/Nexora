@@ -405,12 +405,21 @@ replace_once(
     self = [super initWithNibName:nil bundle:nil];""",
     "add a JIT-aware decorated guest initializer",
 )
-replace_once(
-    decor_impl,
-    '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
-    '_isMaximized = fullScreen || [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
-    "present Built-in JIT guests fullscreen",
-)
+decorated_source = decor_impl.read_text()
+original_maximize = '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];'
+if original_maximize in decorated_source:
+    decorated_source = decorated_source.replace(
+        original_maximize,
+        '_isMaximized = fullScreen || [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
+        1,
+    )
+    decor_impl.write_text(decorated_source)
+    print("Patched present Built-in JIT guests fullscreen")
+elif '_isMaximized = YES;' in decorated_source:
+    # The iOS 27 switcher patch already makes all guest windows fullscreen.
+    print("Built-in JIT guest already fullscreen from the iOS 27 multitasking patch")
+else:
+    raise SystemExit("Cannot find the guest-window fullscreen configuration.")
 replace_once(
     decor_impl,
     '_appSceneVC = [[AppSceneViewController alloc] initWithBundleId:bundleId dataUUID:dataUUID delegate:self];',
