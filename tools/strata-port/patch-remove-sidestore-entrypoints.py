@@ -245,6 +245,7 @@ replace_once(
     "remove built-in SideStore launcher helper"
 )
 
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 storage_ui = root / "LiveContainerSwiftUI/Views/Settings/DataManagement/LCStorageManagementSections.swift"
 replace_once(
     storage_ui,
