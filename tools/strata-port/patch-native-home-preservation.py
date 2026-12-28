@@ -258,6 +258,31 @@ replace_once(
     "refresh visible native cells after a custom icon changes"
 )
 
+replace_once(
+    app_list,
+    """        if UserDefaults.sideStoreExist() {
+            left.append(makeSideStoreItem())
+        } else {
+            left.append(UIBarButtonItem(image: UIImage(systemName: "questionmark"), primaryAction: UIAction(title: "lc.helpView.title".loc) { [weak self] _ in
+                self?.showHelp()
+            }))
+        }""",
+    """        left.append(UIBarButtonItem(image: UIImage(systemName: "questionmark"), primaryAction: UIAction(title: "lc.helpView.title".loc) { [weak self] _ in
+            self?.showHelp()
+        }))""",
+    "remove the embedded SideStore launcher while keeping the native Help action"
+)
+
+app_list_source = app_list.read_text()
+side_store_helper = "    private func makeSideStoreItem() -> UIBarButtonItem {"
+edit_action = "    func editLayoutAction() -> UIAction {"
+if app_list_source.count(side_store_helper) != 1 or app_list_source.count(edit_action) != 1:
+    raise SystemExit("SideStore launcher preflight: expected one helper and one following edit action.")
+helper_start = app_list_source.index(side_store_helper)
+helper_end = app_list_source.index(edit_action, helper_start)
+app_list.write_text(app_list_source[:helper_start] + app_list_source[helper_end:])
+print("Removed the unused embedded SideStore toolbar helper.")
+
 actions = root / "LiveContainerSwiftUI/Views/AppList/LCAppActions.swift"
 replace_once(
     actions,
