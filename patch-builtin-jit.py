@@ -123,6 +123,26 @@ write_vendor_source(
     ),
 )
 
+builtin_view = root / "LiveContainerSwiftUI/Views/LCBuiltInJIT.swift"
+replace_once(
+    builtin_view,
+    "import Foundation\\nimport Combine",
+    "import Foundation\\nimport Combine\\nimport Darwin",
+    "import Darwin for host environment preflight"
+)
+replace_once(
+    builtin_view,
+    '''        guard #available(iOS 17.4, *) else { report("Built-in JIT requires iOS 17.4 or later."); return false }
+        guard LCUtils.builtInJITCanDebug() else {''',
+    '''        guard #available(iOS 17.4, *) else { report("Built-in JIT requires iOS 17.4 or later."); return false }
+        guard getenv("LC_HOME_PATH") == nil else {
+            report("Built-in JIT cannot run when this LiveContainer is itself hosted inside another container.")
+            return false
+        }
+        guard LCUtils.builtInJITCanDebug() else {''',
+    "disable helper launch when LiveContainer is itself hosted inside another container"
+)
+
 write_vendor_source(
     "ShareExtension/EXExtensionContextImplementationHook.m",
     "ShareExtension/EXExtensionContextImplementationHook.m",
