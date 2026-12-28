@@ -237,7 +237,6 @@ workflows:
           rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework" "$APP_DEST/Frameworks/SideStoreSupport.framework"
           test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
           test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
-          test -d "$APP_DEST/Frameworks/SideStoreSupport.framework"
           python3 - "$APP_DEST/Info.plist" <<'PY'
           import plistlib, sys
           from pathlib import Path
@@ -252,8 +251,6 @@ workflows:
           guest_info = plistlib.loads(Path("source/LiveProcess/Info.plist").read_bytes())
           if "audio" not in guest_info.get("UIBackgroundModes", []):
               raise SystemExit("Clean LiveProcess background audio capability was lost")
-          # SideStoreSupport is a native target in the pinned LiveContainer baseline, not the SideStore app.
-          # Keep the baseline framework; remove the separately embedded SideStoreApp framework.
           PY
           test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
           mkdir -p "$CM_BUILD_DIR/out"
