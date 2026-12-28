@@ -235,13 +235,6 @@ print("Patched full-bleed switcher cards without footer metadata")
 
 replace_once(
     dock,
-    """.clipShape(RoundedRectangle(cornerRadius: 30))""",
-    """.clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))""",
-    "use continuous iOS-style card corners"
-)
-
-replace_once(
-    dock,
     """.offset(y: verticalOffset)
         .scaleEffect(isClosing ? 0.96 : 1)
         .opacity(isClosing ? 0 : 1)""",
