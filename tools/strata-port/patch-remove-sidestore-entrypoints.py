@@ -156,6 +156,95 @@ replace_once(
     "remove built-in SideStore install handoff"
 )
 
+# Remove the BuiltInSideStoreAppInfo model and its storage/container special cases.
+storage = root / "LiveContainerSwiftUI/Models/LCStorageManagementModel.swift"
+replace_once(
+    storage,
+    """        if UserDefaults.sideStoreExist() {
+            allApps.append(LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared))
+        }
+
+""",
+    "",
+    "remove built-in SideStore from storage app inventory"
+)
+replace_once(
+    storage,
+    """        var sideStoreContainerSize: Int64 = 0
+        for appItem in appItems {
+            if !(appItem.appModel.appInfo is BuiltInSideStoreAppInfo) {
+                sizesByCategory[.appBundle]! += appItem.bundleSize ?? 0
+            } else {
+                sideStoreContainerSize = appItem.containersSize
+            }
+            
+            for containerDetail in appItem.containerDetails {""",
+    """        for appItem in appItems {
+            sizesByCategory[.appBundle]! += appItem.bundleSize ?? 0
+            
+            for containerDetail in appItem.containerDetails {""",
+    "remove SideStore-specific storage accounting"
+)
+replace_once(
+    storage,
+    """        let totalSize: Int64
+        if input.appInfo is BuiltInSideStoreAppInfo {
+            totalSize = containersSize
+        } else {
+            totalSize = (bundleSize ?? 0) + containersSize
+        }
+
+""",
+    """        let totalSize = (bundleSize ?? 0) + containersSize
+
+""",
+    "remove SideStore-specific app storage size"
+)
+data_management = root / "LiveContainerSwiftUI/Views/Settings/DataManagement/LCDataManagementView.swift"
+replace_once(
+    data_management,
+    """        if UserDefaults.sideStoreExist() {
+            allApps.append(LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared))
+        }
+        
+""",
+    "",
+    "remove built-in SideStore from cache cleanup inventory"
+)
+container_model = root / "LiveContainerSwiftUI/Models/LCContainer.swift"
+replace_once(
+    container_model,
+    """            if self is BuiltInSideStoreAppInfo {
+                let container = LCContainer(folderName: "", name: "SideStore", isShared: false)
+                container.resolvedContainerURL = LCPath.docPath.appendingPathComponent("SideStore")
+                return [container]
+            }
+            
+""",
+    "",
+    "remove built-in SideStore container special case"
+)
+built_in_info = root / "LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift"
+if not built_in_info.exists():
+    raise SystemExit("BuiltInSideStoreAppInfo.swift missing before removal")
+built_in_info.unlink()
+print("Removed BuiltInSideStoreAppInfo model")
+
+utils_ext = root / "LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift"
+replace_once(
+    utils_ext,
+    """    static func openSideStore(delegate: LCAppModelDelegate? = nil, urlStr: String? = nil) {
+        let sideStoreApp = LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared, delegate: delegate)
+        
+        Task {
+            try await sideStoreApp.runApp(multitask: false, bundleIdOverride: "builtinSideStore", urlStr: urlStr)
+        }
+    }
+""",
+    "",
+    "remove built-in SideStore launcher helper"
+)
+
 # Remove SideStore-only debug control and its destructive file operation.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
