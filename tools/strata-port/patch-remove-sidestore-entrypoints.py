@@ -733,11 +733,13 @@ def remove_braced_block(path: Path, marker: str, label: str) -> None:
     path.write_text(source[:start] + source[end:])
     print("Removed " + label)
 
+print("Starting SideStore-only LiveProcess XPC block removal", flush=True)
 remove_braced_block(
     main,
     '    if ([appInfo[@"selected"] isEqualToString:@"builtinSideStore"]) {',
     "SideStore-only LiveProcess XPC startup"
 )
+print("Completed SideStore-only LiveProcess XPC block removal", flush=True)
 
 plugin = root / "LiveProcess/LivePlugIn.m"
 replace_once(
