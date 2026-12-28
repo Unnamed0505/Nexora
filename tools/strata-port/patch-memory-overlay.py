@@ -63,11 +63,11 @@ replace_once(
 replace_once(
     utils,
     "#pragma mark Certificate & password",
-    "+ (void)startMemoryOverlaySampler:(NSString *)role name:(NSString *)name {\\n"
-    "    NSString *group = [LCSharedUtils appGroupID];\\n"
-    "    if (group.length) StrataStartMemoryOverlaySampler(group, role ?: @\\"process\\", name ?: @\\"\\");\\n"
-    "}\\n"
-    "\\n#pragma mark Certificate & password",
+    "+ (void)startMemoryOverlaySampler:(NSString *)role name:(NSString *)name {\n"
+    "    NSString *group = [LCSharedUtils appGroupID];\n"
+    "    if (group.length) StrataStartMemoryOverlaySampler(group, role ?: @\"process\", name ?: @\"\");\n"
+    "}\n"
+    "\n#pragma mark Certificate & password",
     "implement host memory overlay sampler bridge"
 )
 
