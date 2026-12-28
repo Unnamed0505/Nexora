@@ -152,7 +152,7 @@ private final class LCHomeAppTileControl: UIControl {
 
 struct LCHomeAppIconTile: UIViewRepresentable {
     let app: LCAppModel
-    let controller: LCAppListViewController
+    let menuForApp: (LCAppModel) -> UIMenu
     let iconIdentifier: String
     let image: UIImage
     let onLaunch: () -> Void
@@ -162,7 +162,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
     func makeCoordinator() -> Coordinator {
         Coordinator(
             app: app,
-            controller: controller,
+            menuForApp: menuForApp,
             iconIdentifier: iconIdentifier,
             onLaunch: onLaunch,
             onChangeIcon: onChangeIcon,
@@ -181,7 +181,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
     func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
         context.coordinator.update(
             app: app,
-            controller: controller,
+            menuForApp: menuForApp,
             iconIdentifier: iconIdentifier,
             onLaunch: onLaunch,
             onChangeIcon: onChangeIcon,
@@ -192,7 +192,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
         private var app: LCAppModel
-        private weak var controller: LCAppListViewController?
+        private var menuForApp: (LCAppModel) -> UIMenu
         private var iconIdentifier: String
         private var onLaunch: () -> Void
         private var onChangeIcon: () -> Void
@@ -200,14 +200,14 @@ struct LCHomeAppIconTile: UIViewRepresentable {
 
         init(
             app: LCAppModel,
-            controller: LCAppListViewController,
+            menuForApp: @escaping (LCAppModel) -> UIMenu,
             iconIdentifier: String,
             onLaunch: @escaping () -> Void,
             onChangeIcon: @escaping () -> Void,
             onResetIcon: @escaping () -> Void
         ) {
             self.app = app
-            self.controller = controller
+            self.menuForApp = menuForApp
             self.iconIdentifier = iconIdentifier
             self.onLaunch = onLaunch
             self.onChangeIcon = onChangeIcon
@@ -216,14 +216,14 @@ struct LCHomeAppIconTile: UIViewRepresentable {
 
         func update(
             app: LCAppModel,
-            controller: LCAppListViewController,
+            menuForApp: @escaping (LCAppModel) -> UIMenu,
             iconIdentifier: String,
             onLaunch: @escaping () -> Void,
             onChangeIcon: @escaping () -> Void,
             onResetIcon: @escaping () -> Void
         ) {
             self.app = app
-            self.controller = controller
+            self.menuForApp = menuForApp
             self.iconIdentifier = iconIdentifier
             self.onLaunch = onLaunch
             self.onChangeIcon = onChangeIcon
@@ -236,10 +236,10 @@ struct LCHomeAppIconTile: UIViewRepresentable {
             _ interaction: UIContextMenuInteraction,
             configurationForMenuAtLocation location: CGPoint
         ) -> UIContextMenuConfiguration? {
-            guard !app.isAppRunning, !app.isSigningInProgress, let controller else { return nil }
+            guard !app.isAppRunning, !app.isSigningInProgress else { return nil }
             return UIContextMenuConfiguration(identifier: iconIdentifier as NSString, previewProvider: nil) { [weak self] _ in
                 guard let self else { return UIMenu(children: []) }
-                let stockMenu = controller.menu(for: self.app)
+                let stockMenu = self.menuForApp(self.app)
                 var actions: [UIMenuElement] = [
                     UIAction(title: "Change App Icon", image: UIImage(systemName: "photo")) { _ in
                         self.onChangeIcon()
@@ -263,7 +263,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
 
 struct LCHomeScreenView: View {
     @ObservedObject var sharedModel: SharedModel
-    let controller: LCAppListViewController
+    let menuForApp: (LCAppModel) -> UIMenu
     let onLaunch: (LCAppModel) -> Void
     let onInstallIPA: () -> Void
     let onInstallURL: () -> Void
@@ -293,7 +293,7 @@ struct LCHomeScreenView: View {
                             let position = position(for: app, index: index, width: geometry.size.width)
                             LCHomeAppIconTile(
                                 app: app,
-                                controller: controller,
+                                menuForApp: menuForApp,
                                 iconIdentifier: identifier,
                                 image: LCHomeCustomIconStore.image(identifier: identifier)
                                     ?? app.appInfo.iconIsDarkIcon(darkModeIcon)
