@@ -224,7 +224,7 @@ jobs:
               if "audio" not in modes:
                   raise SystemExit(f"Audio background mode missing from {name}")
           PY
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess LiveContainerSwiftUI ShareExtension | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
             echo "Unexpected custom audio-session/background keep-alive code was added."
             exit 1
           fi
