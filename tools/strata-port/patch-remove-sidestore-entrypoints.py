@@ -2,6 +2,7 @@
 """Remove user-visible SideStore launch entry points from the pinned LiveContainer baseline."""
 from pathlib import Path
 import sys
+import shutil
 
 if len(sys.argv) != 2:
     raise SystemExit("usage: patch-remove-sidestore-entrypoints.py <LiveContainer source directory>")
@@ -859,11 +860,16 @@ for marker, label in (
     remove_pbx_object(project, marker, label)
 
 project_text = project.read_text()
-if ("SideStoreSupport.framework in Embed Frameworks" in project_text
-        or "173545AD2E2C7913001B3B4C /* PBXTargetDependency */" in project_text
-        or "173545A72E2C7913001B3B4C /* SideStoreSupport */," in project_text):
-    raise SystemExit("SideStoreSupport is still embedded or built as a LiveContainer target dependency")
-print("PASS: SideStoreSupport is no longer an app embed or implicit build dependency")
+if "SideStoreSupport" in project_text:
+    raise SystemExit("SideStoreSupport references remain in the Xcode project")
+print("PASS: SideStoreSupport target, product, phases and build settings removed")
+
+side_store_source = root / "SideStoreSupport"
+if side_store_source.exists():
+    shutil.rmtree(side_store_source)
+if side_store_source.exists():
+    raise SystemExit("SideStoreSupport source directory was not removed")
+print("PASS: SideStoreSupport source directory removed")
 
 bootstrap = root / "LiveContainer/LCBootstrap.m"
 replace_once(
