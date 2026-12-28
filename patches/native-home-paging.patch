@@ -1,0 +1,103 @@
+--- a/LiveContainerSwiftUI/MultitaskSupport/LiveContainerHomeView.swift
++++ b/LiveContainerSwiftUI/MultitaskSupport/LiveContainerHomeView.swift
+@@ -167,6 +167,7 @@
+     @AppStorage("LCHomeFolders", store: LCUtils.appGroupUserDefault) private var foldersData = "[]"
+     @AppStorage("LCHomeFolderOrder", store: LCUtils.appGroupUserDefault) private var folderOrder = ""
+     @State private var searchText = ""
++    @State private var homePage = 0
+     @State private var showingCreateFolder = false
+     @State private var newFolderName = ""
+     @State private var appToPlaceInFolder: LCAppModel?
+@@ -340,6 +341,20 @@
+         Array(repeating: GridItem(.flexible(), spacing: 16), count: min(max(columns, 2), 7))
+     }
+ 
++    // Keep each Home page to five rows at the configured column count. Each page
++    // remains vertically scrollable on compact layouts, while horizontal movement
++    // is handled by SwiftUI's native page-style TabView.
++    private var homePageCapacity: Int {
++        min(max(columns, 2), 7) * 5
++    }
++
++    private var appPages: [[LCAppModel]] {
++        guard !apps.isEmpty else { return [[]] }
++        return stride(from: 0, to: apps.count, by: homePageCapacity).map { start in
++            Array(apps[start..<min(start + homePageCapacity, apps.count)])
++        }
++    }
++
+     var body: some View {
+         GeometryReader { geometry in
+             ZStack {
+@@ -406,9 +421,11 @@
+                     }
+                 }
+ 
+-                ScrollView {
+-                    LazyVGrid(columns: gridColumns, spacing: 22) {
+-                        ForEach(apps, id: \.bundleIdentifier) { app in
++                TabView(selection: $homePage) {
++                    ForEach(Array(appPages.enumerated()), id: \.offset) { pageIndex, pageApps in
++                        ScrollView {
++                            LazyVGrid(columns: gridColumns, spacing: 22) {
++                                ForEach(pageApps, id: \.bundleIdentifier) { app in
+                             Button {
+                                 launch(app)
+                             } label: {
+@@ -479,20 +496,27 @@
+                             }
+                         }
+                     }
+-                    .padding(.horizontal, 12)
+-                    .padding(.top, 8)
+-                    .overlay {
+-                        if apps.isEmpty {
+-                            VStack(spacing: 10) {
+-                                Image(systemName: "app.dashed").font(.largeTitle).foregroundStyle(.secondary)
+-                                Text("No apps found").font(.headline)
+-                                Text(searchText.isEmpty ? "Install or import apps into LiveContainer to see them here." : "Try a different search term.")
+-                                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
++                            .padding(.horizontal, 12)
++                            .padding(.top, 8)
++                            .overlay {
++                                if pageApps.isEmpty {
++                                    VStack(spacing: 10) {
++                                        Image(systemName: "app.dashed").font(.largeTitle).foregroundStyle(.secondary)
++                                        Text("No apps found").font(.headline)
++                                        Text(searchText.isEmpty ? "Install or import apps into LiveContainer to see them here." : "Try a different search term.")
++                                            .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
++                                    }
++                                    .padding(24)
++                                }
+                             }
+-                            .padding(24)
+                         }
++                        .tag(pageIndex)
+                     }
+                 }
++                .tabViewStyle(.page(indexDisplayMode: .never))
++                .onChange(of: apps.count) { _ in
++                    homePage = min(homePage, max(appPages.count - 1, 0))
++                }
+ 
+                 if showDock {
+                     HStack(spacing: 14) {
+@@ -529,6 +553,7 @@
+             }
+             .padding(.horizontal, 18)
+             .padding(.top, 12)
++            .onChange(of: searchText) { _ in homePage = 0 }
+             .overlay(alignment: .bottomTrailing) {
+                 if showFloatingHomeButton {
+                     Button {
+@@ -626,7 +651,9 @@
+         } message: {
+             Text(launchError ?? "The app could not be opened.")
+         }
+-        .gesture(
++        // Observe Home edge gestures without taking ownership away from the
++        // page-style TabView's native horizontal swipe recognizer.
++        .simultaneousGesture(
+             DragGesture(minimumDistance: 24, coordinateSpace: .local)
+                 .onEnded { value in
+                     // Gesture locations are local to the Home container. Use the
