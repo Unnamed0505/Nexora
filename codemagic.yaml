@@ -179,8 +179,8 @@ workflows:
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
           ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           ! grep -q 'AVAudioPlayer' source/LiveContainer/LCBootstrap.m
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
-            echo "Unexpected custom audio-session/background keep-alive code was added."
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
+            echo "Unexpected custom audio-session/background lifecycle code was added."
             exit 1
           fi
           git -C source diff --check
