@@ -311,7 +311,7 @@ replace_once(
         let changed = self.columns != columns || self.darkIcon != darkIcon
             || self.strictHiding != strictHiding || sharedModel.apps != lastApps""",
     """    func update(columns: Int, darkIcon: Bool, strictHiding: Bool, iconScale: Double) {
-        let changed = self.columns != columns || self.iconScale != iconScale || self.darkIcon != darkIcon
+        let changed = self.columns != columns || self.iconScale != CGFloat(iconScale) || self.darkIcon != darkIcon
             || self.strictHiding != strictHiding || sharedModel.apps != lastApps""",
     "refresh the native grid when the icon size preference changes"
 )
