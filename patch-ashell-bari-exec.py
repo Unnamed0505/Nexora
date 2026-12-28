@@ -154,16 +154,28 @@ private func bariStoreBase64URLPartIsValid(_ value: String) -> Bool {
     return true
 }
 
+private func bariStoreInstallCommand() -> String? {
+    guard let rawPath = getenv("BARISTORE_INSTALLER") else { return nil }
+    let installerPath = String(cString: rawPath)
+    guard installerPath.hasPrefix("/"),
+          FileManager.default.isReadableFile(atPath: installerPath) else { return nil }
+
+    // ios_system dispatches this URL command directly; it does not expand shell
+    // variables or interpret &&. Explicitly start dash so shell syntax is parsed there.
+    let shellScript = "sh " + bariStoreShellQuote(installerPath) + " && baristore"
+    return "sh -c " + bariStoreShellQuote(shellScript)
+}
+
 private func bariStoreValidatedCommand(_ words: [String]) -> String? {
-    let doubleQuote = String(UnicodeScalar(34)!)
-    let installer = "sh " + doubleQuote + "$BARISTORE_INSTALLER" + doubleQuote + " && baristore"
+    let installer = bariStoreInstallCommand()
     if words == ["install"] { return installer }
     guard !words.isEmpty, words.count <= 20, words[0] == "baristore" else { return nil }
 
-    let bootstrap = "if [ -x " + doubleQuote + "$HOME/Documents/bin/baristore" + doubleQuote +
-        " ]; then baristore; else " + installer + "; fi"
-
-    if words.count == 1 { return bootstrap }
+    let installedCLI = NSHomeDirectory() + "/Documents/bin/baristore"
+    let isInstalled = FileManager.default.isExecutableFile(atPath: installedCLI)
+    if words.count == 1 {
+        return isInstalled ? "baristore" : installer
+    }
     if words == ["baristore", "install"] { return installer }
 
     let verb = words[1]
