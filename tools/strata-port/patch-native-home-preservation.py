@@ -30,7 +30,7 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 grid = root / "LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
 replace_once(
     grid,
-    "import UIKit\\n\\n@MainActor",
+    "import UIKit\n\n@MainActor",
     """import UIKit
 
 enum LCHomeWallpaperStore {
