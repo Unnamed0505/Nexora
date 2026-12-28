@@ -148,10 +148,16 @@ def remove_dock_guard(method_start: str, next_method: str, label: str) -> None:
     if end < 0:
         raise SystemExit(f"{label}: next method boundary was not found.")
     block = source[start:end]
-    guard = "        guard isDockEnabled() else { return }\n"
-    if block.count(guard) != 1:
-        raise SystemExit(f"{label}: expected exactly one legacy Dock guard, found {block.count(guard)}.")
-    block = block.replace(guard, "", 1)
+    guard_line = "guard isDockEnabled() else { return }"
+    block_lines = block.splitlines(keepends=True)
+    guard_indices = [index for index, line in enumerate(block_lines) if line.strip() == guard_line]
+    if len(guard_indices) == 0:
+        print(f"Legacy Dock guard already absent: {label}")
+        return
+    if len(guard_indices) != 1:
+        raise SystemExit(f"{label}: expected one legacy Dock guard, found {len(guard_indices)}.")
+    del block_lines[guard_indices[0]]
+    block = "".join(block_lines)
     dock.write_text(source[:start] + block + source[end:])
     print(f"Patched {label}")
 
