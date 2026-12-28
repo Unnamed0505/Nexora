@@ -268,7 +268,9 @@ replace_once(
     """    @State private var certificateDataFound = false""",
     """    @State private var certificateDataFound = false
     @State private var showHomeWallpaperPicker = false
-    @State private var hasHomeWallpaper = LCHomeWallpaperStore.exists""",
+    @State private var hasHomeWallpaper = LCHomeWallpaperStore.exists
+    @AppStorage("LCNativeHomeColumns", store: LCUtils.appGroupUserDefault) private var homeColumns = SharedModel.isPhone ? 4 : 6
+    @AppStorage("LCNativeHomeIconScale", store: LCUtils.appGroupUserDefault) private var homeIconScale = 1.0""",
     "add the existing Home Screen wallpaper control state"
 )
 replace_once(
@@ -277,6 +279,20 @@ replace_once(
                 if sharedModel.multiLCStatus != 2 {""",
     """            Form {
                 Section("Home Screen") {
+                    Stepper(value: $homeColumns, in: 3...8) {
+                        HStack {
+                            Text("Columns")
+                            Spacer()
+                            Text("\\(homeColumns)").foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    }
+                    HStack {
+                        Text("Icon size")
+                        Spacer()
+                        Text("\\(Int((homeIconScale * 100).rounded()))%")
+                            .foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    Slider(value: $homeIconScale, in: 0.75...1.25, step: 0.05)
                     Button {
                         showHomeWallpaperPicker = true
                     } label: {
