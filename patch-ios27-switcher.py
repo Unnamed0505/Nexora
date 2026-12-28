@@ -57,6 +57,36 @@ replace_method(
     "remove the legacy dock surface"
 )
 
+# The old Dock width/collapse controls no longer affect the edge handle.
+# Keep the rest of the multitasking settings that govern guest-window lifecycle.
+settings = root / "LiveContainerSwiftUI/Views/Settings/LCMultitaskSettingView.swift"
+replace_once(
+    settings,
+    """            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("lc.settings.dockWidth".loc)
+                            .foregroundColor(.primary)
+                        Spacer()
+                        Text("\\(Int(dockWidth))px")
+                            .foregroundColor(.secondary)
+                            .font(.caption)
+                    }
+                    Slider(value: $dockWidth, in: 20...120) {
+                        Text("lc.settings.dockWidth".loc)
+                    }
+                    .tint(.accentColor)
+                }
+                .padding(.vertical, 4)
+                Toggle(isOn: $hideCollapsedDock) {
+                    Text("lc.settings.hideCollapsedDock".loc)
+                }
+            }
+""",
+    "",
+    "remove obsolete floating Dock width and collapse controls"
+)
+
 # The edge handle replaces the old Dock UI. Its running-app registry must
 # remain active regardless of the legacy Dock preference.
 replace_once(
