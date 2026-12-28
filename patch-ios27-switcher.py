@@ -144,7 +144,7 @@ replace_method(
     "func gestureRecognizer(",
     """@objc private func returnToHome() {
         let manager = MultitaskDockManager.shared
-        manager.dismissAppSwitcher()
+        manager.dismissAppSwitcherToAppMenu()
         manager.minimizeForegroundWindowForHome()
     }
 
