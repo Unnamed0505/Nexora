@@ -12,7 +12,9 @@ on:
       - patch-multitask-switcher.py
       - patch-switcher-polish.py
       - patch-ios27-switcher.py
+      - patch-builtin-jit.py
       - patch-memory-donor.py
+      - codemagic.yaml
       - .github/workflows/validate-source-patches.yml
   workflow_dispatch:
 
@@ -43,6 +45,7 @@ jobs:
             patch-multitask-switcher.py \
             patch-switcher-polish.py \
             patch-ios27-switcher.py \
+            patch-builtin-jit.py \
             patch-memory-donor.py
 
       - name: Fetch the exact upstream source revision
@@ -61,6 +64,7 @@ jobs:
           python3 patch-multitask-switcher.py source
           python3 patch-switcher-polish.py source
           python3 patch-ios27-switcher.py source
+          python3 patch-builtin-jit.py source
           python3 patch-memory-donor.py source
           git -C source diff --check
 
@@ -68,22 +72,58 @@ jobs:
         run: |
           set -euo pipefail
           EXPECTED="$(printf '%s\n' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppSkeletonBanner.swift' \
-            'LiveContainerSwiftUI/Views/AppList/LCAppListView.swift' \
-            'LiveContainerSwiftUI/Views/LCTabView.swift' \
-            'LiveContainerSwiftUI/Utilities/Shared.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
-            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
-            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
-            'LiveContainerSwiftUI/Views/Settings/LCMultitaskSettingView.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
-            'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
-            'LiveProcess/LivePlugIn.m' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
-            'LiveContainer/LCBootstrap.m' | sort)"
+            'LiveContainer/LCBootstrap.m' \\
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \\
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \\
+            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \\
+            'LiveContainerSwiftUI/Models/LCAppModel.swift' \\
+            'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \\
+            'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h' \\
+            'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m' \\
+            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h' \\
+            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \\
+            'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \\
+            'LiveContainerSwiftUI/Utilities/LCUtils.h' \\
+            'LiveContainerSwiftUI/Utilities/LCUtils.m' \\
+            'LiveContainerSwiftUI/Utilities/Shared.swift' \\
+            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift' \\
+            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift' \\
+            'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppSkeletonBanner.swift' \\
+            'LiveContainerSwiftUI/Views/AppList/LCAppListView.swift' \\
+            'LiveContainerSwiftUI/Views/LCBuiltInJIT.swift' \\
+            'LiveContainerSwiftUI/Views/LCBuiltInJITHandoff.swift' \\
+            'LiveContainerSwiftUI/Views/LCBuiltInJITPairingRecord.swift' \\
+            'LiveContainerSwiftUI/Views/LCBuiltInJITScriptPolicy.swift' \\
+            'LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift' \\
+            'LiveContainerSwiftUI/Views/LCBuiltInJITSetup.swift' \\
+            'LiveContainerSwiftUI/Views/LCTabView.swift' \\
+            'LiveContainerSwiftUI/Views/Settings/LCMultitaskSettingView.swift' \\
+            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \\
+            'LiveProcess/LCBuiltInJITGuestGate.h' \\
+            'LiveProcess/LCBuiltInJITGuestGate.m' \\
+            'LiveProcess/LivePlugIn.m' \\
+            'LiveProcess/main.m' \\
+            'Scripts/embed-builtin-jit-helper.py' \\
+            'ShareExtension/EXExtensionContextImplementationHook.m' \\
+            'ShareExtension/LCBuiltInJITScriptSafety.swift' \\
+            'ShareExtension/LCBuiltInJITWorker.swift' \\
+            'ShareExtension/StikJIT/BundledScript.swift' \\
+            'ShareExtension/StikJIT/DDISession.swift' \\
+            'ShareExtension/StikJIT/DeveloperDiskImageService.swift' \\
+            'ShareExtension/StikJIT/EndpointProbe.swift' \\
+            'ShareExtension/StikJIT/IdeviceFFI.swift' \\
+            'ShareExtension/StikJIT/JITSession.swift' \\
+            'ShareExtension/StikJIT/ProcessInfo+TXM.swift' \\
+            'ShareExtension/StikJIT/ScriptRunner.swift' \\
+            'ShareExtension/StikJIT/StikJIT.swift' \\
+            'ShareExtension/StikJIT/StikJITError.swift' \\
+            'ShareExtension/StikJIT/SynchronousDDIDownloader.swift' \\
+            'Vendor/StikJIT/idevice/idevice.h' \\
+            'Vendor/StikJIT/idevice/libidevice_ffi.a' \\
+            'Vendor/StikJIT/idevice/module.modulemap' \\
+            'Vendor/StikJIT/iokit/StikJITIOKit.h' \\
+            'Vendor/StikJIT/iokit/module.modulemap' \\
+            'xcconfigs/ShareExtension.xcconfig' | sort)"
           ACTUAL="$(git -C source status --porcelain | sed 's/^...//' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Unexpected changed files; refusing validation:"
