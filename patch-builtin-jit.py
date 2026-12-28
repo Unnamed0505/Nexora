@@ -405,7 +405,12 @@ replace_once(
     self = [super initWithNibName:nil bundle:nil];""",
     "add a JIT-aware decorated guest initializer",
 )
-# The preceding multitask patch already forces decorated guests fullscreen.
+replace_once(
+    decor_impl,
+    '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
+    '_isMaximized = fullScreen || [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
+    "present Built-in JIT guests fullscreen",
+)
 replace_once(
     decor_impl,
     '_appSceneVC = [[AppSceneViewController alloc] initWithBundleId:bundleId dataUUID:dataUUID delegate:self];',
@@ -468,7 +473,7 @@ replace_once(
                 return nil;
             }
             self.lcBuiltInJITToken = NSUUID.UUID.UUIDString;
-            self.lcBuiltInJITRecordURL = [[groupRoot URLByAppendingPathComponent:@"Library/BuiltInJITGuest" isDirectory:YES] URLByAppendingPathComponent:[self.lcBuiltInJITToken stringByAppendingPathExtension:@"json"]];
+            self.lcBuiltInJITRecordURL = [[groupRoot URLByAppendingPathComponent:@"Library/LCBuiltInJITGuest" isDirectory:YES] URLByAppendingPathComponent:[self.lcBuiltInJITToken stringByAppendingPathExtension:@"json"]];
             userInfo[@"lcBuiltInJITToken"] = self.lcBuiltInJITToken;
             userInfo[@"lcBuiltInJITGroup"] = group;
         } else {
