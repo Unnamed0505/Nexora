@@ -224,6 +224,10 @@ workflows:
           PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
+          grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.h
+          grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.m
+          grep -q 'LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Views/LCBuiltInJIT.swift
+          grep -q 'LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Models/LCAppModel.swift
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
           ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           ! grep -q 'AVAudioPlayer' source/LiveContainer/LCBootstrap.m
