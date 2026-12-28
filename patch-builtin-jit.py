@@ -281,13 +281,22 @@ replace_once(
             if (completionHandler) completionHandler(nil, error);
             return;
         }
-        DecoratedAppSceneViewController *launcherView = [[DecoratedAppSceneViewController alloc]
-            initWindowName:displayName
-            bundleId:bundleId
-            dataUUID:dataUUID
-            rootVC:rootVC
-            fullScreen:(fullScreen || waitForJIT)
-            waitForJIT:waitForJIT];
+        DecoratedAppSceneViewController *launcherView = nil;
+        if (@available(iOS 17.4, *)) {
+            launcherView = [[DecoratedAppSceneViewController alloc]
+                initWindowName:displayName
+                bundleId:bundleId
+                dataUUID:dataUUID
+                rootVC:rootVC
+                fullScreen:(fullScreen || waitForJIT)
+                waitForJIT:waitForJIT];
+        } else {
+            launcherView = [[DecoratedAppSceneViewController alloc]
+                initWindowName:displayName
+                bundleId:bundleId
+                dataUUID:dataUUID
+                rootVC:rootVC];
+        }
         if (!launcherView) {
             NSError *error = [NSError errorWithDomain:@"BuiltInJIT" code:3 userInfo:@{NSLocalizedDescriptionKey:@"The guest window could not be created."}];
             if (completionHandler) completionHandler(nil, error);
