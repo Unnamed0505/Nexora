@@ -1,4 +1,5 @@
 name: LiveContainer — iOS 27 Native Home
+# Rebuild from the exact clean LiveContainer source revision.
 
 on:
   workflow_dispatch:
