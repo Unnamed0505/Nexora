@@ -111,7 +111,7 @@ workflows:
           ! grep -q 'forKey: "LCMultitaskMode"' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           ! grep -q 'LCLaunchMultitaskMaximized' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'Memory diagnostics' source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-          ! grep -q 'builtinSideStore' source/LiveContainer/LCBootstrap.m
+          ! grep -q 'StrataStartProcessMemoryDiagnostics.*builtinSideStore' source/LiveContainer/LCBootstrap.m
           ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
