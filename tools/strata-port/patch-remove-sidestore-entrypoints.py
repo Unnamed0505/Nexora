@@ -713,31 +713,30 @@ replace_once(
     "",
     "remove SideStore XPC header from LiveProcess"
 )
-replace_once(
+def remove_braced_block(path: Path, marker: str, label: str) -> None:
+    source = path.read_text()
+    start = source.find(marker)
+    if start < 0 or source.find(marker, start + 1) >= 0:
+        raise SystemExit(f"{label}: expected exactly one block marker")
+    depth = 0
+    end = None
+    for index in range(start, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                end = index + 1
+                break
+    if end is None:
+        raise SystemExit(f"{label}: unmatched block braces")
+    path.write_text(source[:start] + source[end:])
+    print("Removed " + label)
+
+remove_braced_block(
     main,
-    """    if ([appInfo[@"selected"] isEqualToString:@"builtinSideStore"]) {
-        if(access && bookmarkedUrls.count > 0) {
-            [lcUserDefaults setObject:bookmarkedUrls.firstObject.path forKey:@"specifiedSideStoreContainerPath"];
-        }
-        NSXPCListenerEndpoint* endpoint = appInfo[@"endpoint"];
-
-        NSXPCConnection* connection = [[NSXPCConnection alloc] initWithListenerEndpoint:endpoint];
-        connection.remoteObjectInterface = [NSXPCInterface interfaceWithProtocol:@protocol(RefreshServer)];
-        connection.interruptionHandler = ^{
-            NSLog(@"interrupted!!!");
-        };
-
-        [connection activate];
-
-        NSObject<RefreshServer>* proxy = [connection remoteObjectProxy];
-        LiveProcessSideStoreHandler.shared.server = proxy;
-        LiveProcessSideStoreHandler.shared.connection = connection;
-
-    }
-
-""",
-    "",
-    "remove SideStore-only LiveProcess XPC startup"
+    '    if ([appInfo[@"selected"] isEqualToString:@"builtinSideStore"]) {',
+    "SideStore-only LiveProcess XPC startup"
 )
 
 plugin = root / "LiveProcess/LivePlugIn.m"
