@@ -369,7 +369,7 @@ if source.count(invalid_availability) != 1:
     raise SystemExit("Built-in JIT availability condition was not found exactly once.")
 source = source.replace(
     invalid_availability,
-    "if (@available(iOS 17.4, *)) {\\n    } else if (waitForJIT) {",
+    "if (@available(iOS 17.4, *) {\n    } else if (waitForJIT) {",
     1,
 )
 utils_impl.write_text(source)
