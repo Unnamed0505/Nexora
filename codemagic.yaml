@@ -201,6 +201,9 @@ workflows:
               raise SystemExit("Foreground render-server preview must be captured before guest windows are minimized")
           if "appWindow.snapshotView(afterScreenUpdates: false)" not in dock:
               raise SystemExit("Switcher must capture the guest surface from the render server, not a stale UIView snapshot")
+          restore_delays = dock.count("DispatchQueue.main.asyncAfter(deadline: .now() + 0.36)")
+          if restore_delays != 2:
+              raise SystemExit("Both switcher restore paths must wait for the native 0.30s minimize animation")
           minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
           if not minimize:
               raise SystemExit("Could not inspect DecoratedAppSceneViewController.minimizeWindow")
