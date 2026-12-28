@@ -158,8 +158,18 @@ workflows:
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
-          grep -Fq 'tap.cancelsTouchesInView = false' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
-          grep -Fq 'if hit === rootViewController?.view { return nil }' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          python3 - <<'PY'
+          from pathlib import Path
+          dock = Path("source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift").read_text()
+          checks = {
+              "three-finger gesture does not cancel guest touches": "tap.cancelsTouchesInView = false",
+              "switcher overlay passes non-handle touches through": "if hit === rootViewController?.view { return nil }",
+          }
+          for label, needle in checks.items():
+              if needle not in dock:
+                  raise SystemExit(f"Touch-safety check failed: {label}; missing {needle!r}")
+              print(f"PASS: {label}")
+          PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
