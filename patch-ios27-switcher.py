@@ -115,10 +115,80 @@ replace_once(
     dock,
     """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
         guard isDockEnabled() else { return }
-        
-        if apps.contains(where: { $0.appUUID == appUUID }) {""",
+
+        DispatchQueue.main.async {
+            if let index = self.apps.firstIndex(where: { $0.appUUID == appUUID }) {
+                let existing = self.apps[index]
+                let resolvedInfo = appInfo ?? existing.appInfo
+                let resolvedView = view ?? existing.view
+                let resolvedName = resolvedInfo?.displayName() ?? existing.appName
+                if let resolvedView {
+                    EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: resolvedView)
+                }
+                self.apps[index] = DockAppModel(
+                    appName: resolvedName,
+                    appUUID: appUUID,
+                    appInfo: resolvedInfo,
+                    view: resolvedView
+                )
+                if self.isVisible {
+                    self.updateDockFrame()
+                }
+                return
+            }
+
+            let appName = appInfo?.displayName() ?? "Unknown App"
+            let appModel = DockAppModel(appName: appName, appUUID: appUUID, appInfo: appInfo, view: view)
+            if let view {
+                EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: view)
+            }
+            self.apps.append(appModel)
+
+            if self.apps.count == 1 {
+                self.showDock()
+            } else if self.isVisible {
+                self.updateDockFrame()
+            }
+        }
+    }
+""",
     """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
-        if apps.contains(where: { $0.appUUID == appUUID }) {""",
+        DispatchQueue.main.async {
+            if let index = self.apps.firstIndex(where: { $0.appUUID == appUUID }) {
+                let existing = self.apps[index]
+                let resolvedInfo = appInfo ?? existing.appInfo
+                let resolvedView = view ?? existing.view
+                let resolvedName = resolvedInfo?.displayName() ?? existing.appName
+                if let resolvedView {
+                    EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: resolvedView)
+                }
+                self.apps[index] = DockAppModel(
+                    appName: resolvedName,
+                    appUUID: appUUID,
+                    appInfo: resolvedInfo,
+                    view: resolvedView
+                )
+                if self.isVisible {
+                    self.updateDockFrame()
+                }
+                return
+            }
+
+            let appName = appInfo?.displayName() ?? "Unknown App"
+            let appModel = DockAppModel(appName: appName, appUUID: appUUID, appInfo: appInfo, view: view)
+            if let view {
+                EdgeMultitaskHandleController.shared.installThreeFingerGesture(on: view)
+            }
+            self.apps.append(appModel)
+
+            if self.apps.count == 1 {
+                self.showDock()
+            } else if self.isVisible {
+                self.updateDockFrame()
+            }
+        }
+    }
+""",
     "track all guest apps even when the old Dock preference is disabled"
 )
 
