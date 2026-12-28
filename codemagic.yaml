@@ -174,15 +174,21 @@ workflows:
           decorated = Path("source/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m").read_text()
           checks = {
               "guest three-finger recognizer does not cancel app touches": "gesture.cancelsTouchesInView = NO;",
+              "guest three-finger recognizer does not delay touch endings": "gesture.delaysTouchesEnded = NO;",
               "switcher overlay passes non-handle touches through": "if hit === rootViewController?.view { return nil }",
           }
           for label, needle, source in (
               ("guest three-finger recognizer does not cancel app touches", checks["guest three-finger recognizer does not cancel app touches"], guest),
+              ("guest three-finger recognizer does not delay touch endings", checks["guest three-finger recognizer does not delay touch endings"], guest),
               ("switcher overlay passes non-handle touches through", checks["switcher overlay passes non-handle touches through"], dock),
           ):
               if needle not in source:
                   raise SystemExit(f"Touch-safety check failed: {label}; missing {needle!r}")
               print(f"PASS: {label}")
+          host_gesture = re.search(r"func installThreeFingerGesture\\(on view: UIView\\) \\{(?P<body>.*?)\\n    \\}", dock, re.S)
+          if not host_gesture or "addGestureRecognizer" in host_gesture.group("body"):
+              raise SystemExit("Host must not install a duplicate touch recognizer on top of the guest relay")
+          print("PASS: no duplicate host-side guest-window recognizer")
           minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
           if not minimize:
               raise SystemExit("Could not inspect DecoratedAppSceneViewController.minimizeWindow")
