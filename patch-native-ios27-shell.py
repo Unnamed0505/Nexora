@@ -50,7 +50,7 @@ if ".navigationBarHidden(true)" not in source:
 source, toolbar_count = re.subn(r"\n\s*\.toolbar\s*\{\s*\}", "", source, count=1)
 if toolbar_count:
     app_list.write_text(source)
-elif ".toolbar" in source and "ToolbarItem" in source:
+elif ".toolbar" in source.split("var JITEnablingModal", 1)[0] and "ToolbarItem" in source.split("var JITEnablingModal", 1)[0]:
     raise SystemExit("Unexpected residual toolbar controls remain on the Home Screen.")
 
 # Persistent, unrestricted icon positions. The canvas expands when icons are
