@@ -167,10 +167,6 @@ workflows:
           PY
           shasum -a 256 "$IPA"
 
-    artifacts:
-      - out/LiveContainer-iOS27-Native-Home.ipa
-      - build-xcodebuild.log
-
       - name: Send IPA to Telegram
         script: |
           set -euo pipefail
@@ -187,3 +183,7 @@ workflows:
             --form "chat_id=${TELEGRAM_CHAT_ID}" \
             --form "document=@${IPA}" \
             --form "caption=LiveContainer iOS 27 Native Home — Build ${CM_BUILD_ID}"
+
+    artifacts:
+      - out/LiveContainer-iOS27-Native-Home.ipa
+      - build-xcodebuild.log
