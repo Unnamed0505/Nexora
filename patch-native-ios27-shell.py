@@ -47,7 +47,7 @@ for forbidden in (
         raise SystemExit(f"Desktop chrome verification failed: unexpected {forbidden}")
 if ".navigationBarHidden(true)" not in source:
     raise SystemExit("The existing Home Screen navigation bar is not hidden.")
-source, toolbar_count = re.subn(r"\\n\\s*\\.toolbar\\s*\\{\\s*\\}", "", source, count=1)
+source, toolbar_count = re.subn(r"\n\s*\.toolbar\s*\{\s*\}", "", source, count=1)
 if toolbar_count:
     app_list.write_text(source)
 elif ".toolbar" in source and "ToolbarItem" in source:
