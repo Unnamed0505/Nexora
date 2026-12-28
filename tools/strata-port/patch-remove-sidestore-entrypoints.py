@@ -598,6 +598,24 @@ dependency = """\t\t173545AD2E2C7913001B3B4C /* PBXTargetDependency */ = {
 \t\t};
 """
 replace_once(project, dependency, "", "remove SideStoreSupport PBXTargetDependency")
+replace_once(
+    project,
+    '\t\t\t\t173545A92E2C7913001B3B4C /* SideStoreSupport */,\n',
+    "",
+    "remove SideStoreSupport source group from project navigator"
+)
+replace_once(
+    project,
+    '\t\t\t\t173545A82E2C7913001B3B4C /* SideStoreSupport.framework */,\n',
+    "",
+    "remove SideStoreSupport product from project navigator"
+)
+replace_once(
+    project,
+    '\t\t\t\t173545A72E2C7913001B3B4C /* SideStoreSupport */,\n',
+    "",
+    "remove SideStoreSupport from project target list"
+)
 project_text = project.read_text()
 if "SideStoreSupport.framework in Embed Frameworks" in project_text or "173545AD2E2C7913001B3B4C /* PBXTargetDependency */" in project_text:
     raise SystemExit("SideStoreSupport is still embedded or built as a LiveContainer target dependency")
