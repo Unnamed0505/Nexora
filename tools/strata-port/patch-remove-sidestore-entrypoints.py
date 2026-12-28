@@ -713,6 +713,7 @@ replace_once(
     "",
     "remove SideStore XPC header from LiveProcess"
 )
+
 def remove_braced_block(path: Path, marker: str, label: str) -> None:
     source = path.read_text()
     start = source.find(marker)
@@ -733,13 +734,11 @@ def remove_braced_block(path: Path, marker: str, label: str) -> None:
     path.write_text(source[:start] + source[end:])
     print("Removed " + label)
 
-print("Starting SideStore-only LiveProcess XPC block removal", flush=True)
 remove_braced_block(
     main,
     '    if ([appInfo[@"selected"] isEqualToString:@"builtinSideStore"]) {',
     "SideStore-only LiveProcess XPC startup"
 )
-print("Completed SideStore-only LiveProcess XPC block removal", flush=True)
 
 plugin = root / "LiveProcess/LivePlugIn.m"
 replace_once(
@@ -750,6 +749,18 @@ replace_once(
 )
 
 project = root / "LiveContainer.xcodeproj/project.pbxproj"
+
+def remove_pbx_object(path: Path, marker: str, label: str) -> None:
+    source = path.read_text()
+    if source.count(marker) != 1:
+        raise SystemExit(f"{label}: expected exactly one object, found {source.count(marker)}")
+    start = source.find(marker)
+    end = source.find("\n\t\t};", start)
+    if end < 0:
+        raise SystemExit(f"{label}: could not find object terminator")
+    path.write_text(source[:start] + source[end + len("\n\t\t};"):])
+    print("Removed " + label)
+
 replace_once(
     project,
     '\t\t173545AF2E2C7913001B3B4C /* SideStoreSupport.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 173545A82E2C7913001B3B4C /* SideStoreSupport.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };\n',
@@ -768,48 +779,14 @@ replace_once(
     "",
     "remove SideStoreSupport app target dependency"
 )
-proxy = """\t\t173545AC2E2C7913001B3B4C /* PBXContainerItemProxy */ = {
-\t\t\tisa = PBXContainerItemProxy;
-\t\t\tcontainerPortal = 17DCE9952C7067EC00731D42 /* Project object */;
-\t\t\tproxyType = 1;
-\t\t\tremoteGlobalIDString = 173545A72E2C7913001B3B4C;
-\t\t\tremoteInfo = SideStoreSupport;
-\t\t};
-"""
-def remove_braced_block(path: Path, marker: str, label: str) -> None:
-    source = path.read_text()
-    start = source.find(marker)
-    if start < 0 or source.find(marker, start + 1) >= 0:
-        raise SystemExit(f"{label}: expected exactly one block marker")
-    depth = 0
-    end = None
-    for index in range(start, len(source)):
-        if source[index] == "{":
-            depth += 1
-        elif source[index] == "}":
-            depth -= 1
-            if depth == 0:
-                end = index + 1
-                break
-    if end is None:
-        raise SystemExit(f"{label}: unmatched block braces")
-    path.write_text(source[:start] + source[end:])
-    print("Removed " + label)
-
-remove_braced_block(
-    main,
-    '    if ([appInfo[@"selected"] isEqualToString:@"builtinSideStore"]) {',
-    "SideStore-only LiveProcess XPC startup"
+remove_pbx_object(project, '\t\t173545AC2E2C7913001B3B4C /* PBXContainerItemProxy */ = {', "SideStoreSupport target proxy")
+remove_pbx_object(project, '\t\t173545AD2E2C7913001B3B4C /* PBXTargetDependency */ = {', "SideStoreSupport target dependency")
+replace_once(
+    project,
+    '\t\t\t\tE1292AE72DCA3A660065E12D /* LiveProcess */,\n\t\t\t\t173545A92E2C7913001B3B4C /* SideStoreSupport */,\n\t\t\t\t17CAE6182F230449008B1977 /* LaunchAppExtension */,\n',
+    '\t\t\t\tE1292AE72DCA3A660065E12D /* LiveProcess */,\n\t\t\t\t17CAE6182F230449008B1977 /* LaunchAppExtension */,\n',
+    "remove SideStoreSupport source group from main project navigator"
 )
-replace_once(project, proxy, "", "remove SideStoreSupport target proxy")
-dependency = """\t\t173545AD2E2C7913001B3B4C /* PBXTargetDependency */ = {
-\t\t\tisa = PBXTargetDependency;
-\t\t\ttarget = 173545A72E2C7913001B3B4C /* SideStoreSupport */;
-\t\t\ttargetProxy = 173545AC2E2C7913001B3B4C /* PBXContainerItemProxy */;
-\t\t};
-"""
-replace_once(project, dependency, "", "remove SideStoreSupport PBXTargetDependency")
-replace_once(project, '\t\t\t\t173545A92E2C7913001B3B4C /* SideStoreSupport */,\n', "", "remove SideStoreSupport source group from project navigator")
 replace_once(
     project,
     '\t\t\t\t173545A82E2C7913001B3B4C /* SideStoreSupport.framework */,\n',
@@ -822,14 +799,39 @@ replace_once(
     "",
     "remove SideStoreSupport from project target list"
 )
+replace_once(
+    project,
+    '\t\t\t\tTargetAttributes = {\n\t\t\t\t\t173545A72E2C7913001B3B4C = {\n\t\t\t\t\t\tCreatedOnToolsVersion = 26.0;\n\t\t\t\t\t};\n',
+    '\t\t\t\tTargetAttributes = {\n',
+    "remove orphaned SideStore target attributes"
+)
+for marker, label in (
+    ('\t\t173545A72E2C7913001B3B4C /* SideStoreSupport */ = {', 'SideStoreSupport native target'),
+    ('\t\t173545A92E2C7913001B3B4C /* SideStoreSupport */ = {', 'SideStoreSupport synchronized source group'),
+    ('\t\t173545A82E2C7913001B3B4C /* SideStoreSupport.framework */ = {', 'SideStoreSupport product file reference'),
+    ('\t\t173545B02E2C7913001B3B4C /* Build configuration list for PBXNativeTarget "SideStoreSupport" */ = {', 'SideStoreSupport build configuration list'),
+    ('\t\t173545B12E2C7913001B3B4C /* Debug */ = {', 'SideStoreSupport Debug build configuration'),
+    ('\t\t173545B22E2C7913001B3B4C /* Release */ = {', 'SideStoreSupport Release build configuration'),
+    ('\t\t173545A32E2C7913001B3B4C /* Headers */ = {', 'SideStoreSupport Headers build phase'),
+    ('\t\t173545A42E2C7913001B3B4C /* Sources */ = {', 'SideStoreSupport Sources build phase'),
+    ('\t\t173545A52E2C7913001B3B4C /* Frameworks */ = {', 'SideStoreSupport Frameworks build phase'),
+    ('\t\t173545A62E2C7913001B3B4C /* Resources */ = {', 'SideStoreSupport Resources build phase'),
+    ('\t\t173546D32E2C82AE001B3B4C /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {', 'SideStoreSupport synchronized build-file exceptions'),
+    ('\t\t176614FC2E2C851800B1F478 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {', 'SideStoreSupport synchronized group exceptions'),
+):
+    remove_pbx_object(project, marker, label)
 
 project_text = project.read_text()
-if ("SideStoreSupport.framework in Embed Frameworks" in project_text
-        or "173545AD2E2C7913001B3B4C /* PBXTargetDependency */" in project_text
-        or "173545A72E2C7913001B3B4C /* SideStoreSupport */," in project_text):
-    raise SystemExit("SideStoreSupport is still embedded or built as a LiveContainer target dependency")
-print("PASS: SideStoreSupport is no longer an app embed or implicit build dependency")
+if "SideStoreSupport" in project_text:
+    raise SystemExit("SideStoreSupport references remain in the Xcode project")
+print("PASS: SideStoreSupport target, product, phases and build settings removed")
 
+side_store_source = root / "SideStoreSupport"
+if side_store_source.exists():
+    shutil.rmtree(side_store_source)
+if side_store_source.exists():
+    raise SystemExit("SideStoreSupport source directory was not removed")
+print("PASS: SideStoreSupport source directory removed")
 bootstrap = root / "LiveContainer/LCBootstrap.m"
 replace_once(
     bootstrap,
