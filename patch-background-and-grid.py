@@ -223,12 +223,11 @@ replace_once(
             let candidateCapacity = max(1, appGridColumnCount * candidateRows)
             let requiredPages = max(1, (itemCount + candidateCapacity - 1) / candidateCapacity)
             let pageCount = isSearching ? requiredPages : max(savedHomePageCount, requiredPages)
-            let isLastPage = homePage >= pageCount - 1
-            let showsAddPage = !isSearching && isLastPage
-            let showsDeletePage = !isSearching && isLastPage && savedHomePageCount > requiredPages
-            let controlsHeight: CGFloat = (showsAddPage ? 38 : 0)
-                + (pageCount > 1 ? 26 : 0)
-                + (showsDeletePage ? 28 : 0)
+            // Keep the paging viewport identical on every page. Reserving the
+            // footer space up front prevents a page swipe from changing the
+            // TabView's height or the grid's row count mid-gesture.
+            let controlsHeight: CGFloat = 38 + 26
+                + (savedHomePageCount > minimumHomePageCount ? 28 : 0)
             let usableHeight = max(0, viewportHeight - controlsHeight - 4)
             let fittedRows = Int(floor((usableHeight + rowSpacing) / (rowHeight + rowSpacing)))
             let nextRows = min(max(fittedRows, minimumRows), 12)
