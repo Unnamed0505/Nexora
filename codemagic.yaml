@@ -237,6 +237,10 @@ workflows:
           rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework" "$APP_DEST/Frameworks/SideStoreSupport.framework"
           test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
           test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
+          APP_EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP_DEST/Info.plist")"
+          GUEST_EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP_DEST/PlugIns/LiveProcess.appex/Info.plist")"
+          ! otool -L "$APP_DEST/$APP_EXECUTABLE" | grep -q "SideStoreSupport"
+          ! otool -L "$APP_DEST/PlugIns/LiveProcess.appex/$GUEST_EXECUTABLE" | grep -q "SideStoreSupport"
           python3 - "$APP_DEST/Info.plist" <<'PY'
           import plistlib, sys
           from pathlib import Path
