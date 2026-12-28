@@ -364,7 +364,7 @@ struct LCHomeScreenView: View {
                         HStack(spacing: 8) {
                             ForEach(0..<homePageCount, id: \.self) { page in
                                 Capsule()
-                                    .fill(page == homePage ? Color.white : Color.white.opacity(0.38))
+                                    .fill(page == homePage ? Color.primary : Color.secondary.opacity(0.38))
                                     .frame(width: page == homePage ? 16 : 6, height: 6)
                                     .contentShape(Rectangle())
                                     .onTapGesture { homePage = page }
@@ -379,7 +379,7 @@ struct LCHomeScreenView: View {
                             } label: {
                                 Image(systemName: "plus.circle.fill")
                                     .font(.system(size: 19, weight: .medium))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(.primary)
                             }
                             .accessibilityLabel("Add Home Screen page")
                         }
