@@ -469,13 +469,6 @@ replace_once(
     "func onStoreCertificateCallback(certificateData: Data, password: String)",
     "rename generic certificate callback handler"
 )
-replace_once(
-    settings,
-    "onSideStoreCertificateCallback(certificateData: data, password: password)",
-    "onStoreCertificateCallback(certificateData: data, password: password)",
-    "rename certificate callback from imported store data"
-)
-
 # Remove SideStore-only debug control and its destructive file operation.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
