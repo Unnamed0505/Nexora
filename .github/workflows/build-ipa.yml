@@ -152,16 +152,6 @@ jobs:
           print("Patched Home reset preferences, icon sliders, JIT history, and Home navigation")
           PY
           echo "Home v35 source overlay applied."
-
-      - name: Apply Native Home paging patch
-        working-directory: source
-        run: |
-          set -euo pipefail
-          test -f ../patches/native-home-paging.patch
-          git apply --check ../patches/native-home-paging.patch
-          git apply ../patches/native-home-paging.patch
-          grep -q 'tabViewStyle(.page(indexDisplayMode: .never))' LiveContainerSwiftUI/MultitaskSupport/LiveContainerHomeView.swift
-          echo "Native Home paging patch applied."
           test -f source/LiveContainer.xcodeproj/project.pbxproj
           test -f source/.github/build_github.sh
 
