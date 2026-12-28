@@ -93,8 +93,8 @@ replace_once(
         })?.appUUID
         guard frontmostUUID == app.appUUID else { return }
 
-        // Guest scenes run out-of-process. A render-server screen snapshot preserves
-        // their remote surfaces; drawHierarchy/layer.render often produce black frames.
+        // Guest scenes run out-of-process. Snapshot the containing UIWindow so the
+        // remote guest surface is captured with the same coordinate space as cropRect.
         appWindow.layoutIfNeeded()
         appView.layoutIfNeeded()
         let cropRect = appView.convert(appView.bounds, to: appWindow).intersection(appWindow.bounds)
