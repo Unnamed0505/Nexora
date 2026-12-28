@@ -81,24 +81,26 @@ replace_once(
 
 # Hide the old multitasking settings screen; its window/Dock model is no longer user-facing.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-replace_once(
-    settings,
-    """                if #available(iOS 16.1, *) {
-                    Section {
-                        NavigationLink {
-                            LCMultitaskSettingView()
-                        } label: {
-                            Text("lc.appBanner.multitask".loc)
-                        }
-                    } footer: {
+settings_source = settings.read_text()
+settings_start = "                if #available(iOS 16.1, *) {\\n                    Section {\\n                        NavigationLink {\\n                            LCMultitaskSettingView()"
+settings_end = "                        Text(\\"lc.settings.multitaskDesc\\".loc)\\n                    } footer: {\\n                        Text(\\"lc.settings.multitaskDesc\\".loc)\\n                    }\\n                }"
+start_index = settings_source.find(settings_start)
+if start_index < 0:
+    raise SystemExit("Legacy multitasking settings section was not found.")
+footer_index = settings_source.find('''                    } footer: {
                         Text("lc.settings.multitaskDesc".loc)
                     }
-                }
-                
-""",
-    "",
-    "remove the legacy multitasking settings screen"
-)
+                }''', start_index)
+if footer_index < 0:
+    raise SystemExit("Legacy multitasking settings section end was not found.")
+end_index = footer_index + len('''                    } footer: {
+                        Text("lc.settings.multitaskDesc".loc)
+                    }
+                }''')
+settings_source = settings_source[:start_index] + settings_source[end_index:]
+settings.write_text(settings_source)
+print("Removed the legacy multitasking Settings section.")
+
 
 # The old Dock width/collapse controls no longer affect the edge handle.
 # Keep the rest of the multitasking settings that govern guest-window lifecycle.
@@ -142,6 +144,31 @@ replace_once(
     }""",
     "start observing scene and application lifecycle when the edge handle appears"
 )
+
+# Every normal launch now uses the virtual guest window. Keep registration/removal
+# independent of the retired Dock-mode preference so all guests appear as cards.
+replace_once(
+    dock,
+    """    @objc public func removeRunningApp(_ appUUID: String) {
+        guard isDockEnabled() else { return }
+        
+        DispatchQueue.main.async {""",
+    """    @objc public func removeRunningApp(_ appUUID: String) {
+        DispatchQueue.main.async {""",
+    "track closed guest apps regardless of the retired Dock setting"
+)
+
+replace_once(
+    dock,
+    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
+        guard isDockEnabled() else { return }
+
+        DispatchQueue.main.async {""",
+    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
+        DispatchQueue.main.async {""",
+    "register every virtual guest in the new switcher"
+)
+
 
 # A short press returns to the one existing LC home screen. A two-second hold
 # presents the new card switcher. A tap waits for the long-press recognizer to fail.
