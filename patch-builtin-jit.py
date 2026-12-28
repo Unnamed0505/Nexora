@@ -171,7 +171,7 @@ for name in stikjit_swift:
     )
 
 # BundledScript resolves these files from the helper extension's main bundle.
-# Without universal.js the debugger can attach but the TXM/S​​PTM JIT bootstrap fails.
+# Without universal.js the debugger can attach but the TXM/SPTM JIT bootstrap fails.
 for name in ("universal.js", "legacy.js"):
     write_vendor_source(
         f"ShareExtension/{name}",
@@ -267,10 +267,13 @@ replace_once(
 }
 
 + (void)launchMultitaskGuestApp:(NSString *)displayName fullScreen:(BOOL)fullScreen waitForJIT:(BOOL)waitForJIT completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler {
-    if (waitForJIT && !@available(iOS 17.4, *)) {
-        NSError *error = [NSError errorWithDomain:@"BuiltInJIT" code:1 userInfo:@{NSLocalizedDescriptionKey:@"Built-in JIT requires iOS 17.4 or later."}];
-        if (completionHandler) completionHandler(nil, error);
-        return;
+    if (waitForJIT) {
+        if (@available(iOS 17.4, *)) {
+        } else {
+            NSError *error = [NSError errorWithDomain:@"BuiltInJIT" code:1 userInfo:@{NSLocalizedDescriptionKey:@"Built-in JIT requires iOS 17.4 or later."}];
+            if (completionHandler) completionHandler(nil, error);
+            return;
+        }
     }
     if(!self.liveProcessBundleIdentifier) {
         NSError *error = [NSError errorWithDomain:displayName code:2 userInfo:@{NSLocalizedDescriptionKey: @"LiveProcess extension not found. Please reinstall LiveContainer and select Keep Extensions"}];
@@ -360,19 +363,6 @@ replace_once(
 }""",
     "add a separate-process Built-in JIT helper launch path",
 )
-
-# Use a valid Objective-C availability condition. Negating @available inside a
-# compound boolean expression is not accepted by Clang.
-source = utils_impl.read_text()
-invalid_availability = "if (waitForJIT && !@available(iOS 17.4, *)) {"
-if source.count(invalid_availability) != 1:
-    raise SystemExit("Built-in JIT availability condition was not found exactly once.")
-source = source.replace(
-    invalid_availability,
-    "if (@available(iOS 17.4, *)) {\n    } else if (waitForJIT) {",
-    1,
-)
-utils_impl.write_text(source)
 
 # Add a wait-for-JIT initializer without changing the existing launch path.
 scene_header = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
