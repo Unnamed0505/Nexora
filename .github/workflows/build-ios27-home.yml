@@ -31,7 +31,6 @@ jobs:
     timeout-minutes: 100
     env:
       SCHEME: LiveContainer
-      ARCHIVE_PATH: ${{ runner.temp }}/LiveContainer
     steps:
       - name: Checkout patch repository
         uses: actions/checkout@v4
@@ -88,20 +87,20 @@ jobs:
             -sdk iphoneos \
             -arch arm64 \
             -configuration Release \
-            -archivePath "${ARCHIVE_PATH}.xcarchive" \
+            -archivePath "$RUNNER_TEMP/LiveContainer.xcarchive" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-xcodebuild.log | xcbeautify
 
       - name: Embed the headless Built-in JIT helper
         run: |
           set -euo pipefail
           python3 source/Scripts/embed-builtin-jit-helper.py \
-            "${ARCHIVE_PATH}.xcarchive/Products/Applications/LiveContainer.app"
+            "$RUNNER_TEMP/LiveContainer.xcarchive/Products/Applications/LiveContainer.app"
 
       - name: Package the official SideStore integration
         run: |
           set -euo pipefail
           cd source
-          export archive_path="${ARCHIVE_PATH}"
+          export archive_path="$RUNNER_TEMP/LiveContainer"
           export scheme="${SCHEME}"
           sh .github/build_github.sh
           test -s "LiveContainer+SideStore.ipa"
