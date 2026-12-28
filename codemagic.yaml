@@ -179,6 +179,7 @@ workflows:
           ditto "$APP_SOURCE" "$APP_DEST"
           test -d "$APP_DEST/PlugIns/BuiltInJITHelper.appex"
           rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework"
+          test -d "$APP_DEST/Frameworks/SideStoreSupport.framework"
           python3 - "$APP_DEST/Info.plist" <<'PY'
           import plistlib, sys
           from pathlib import Path
