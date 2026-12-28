@@ -76,6 +76,13 @@ workflows:
           python3 tools/apply-ios27-native-home.py --source source
           git -C source diff --check
 
+      - name: Install build utility
+        script: |
+          set -euo pipefail
+          if ! command -v xcbeautify >/dev/null 2>&1; then
+            brew install xcbeautify
+          fi
+
       - name: Archive LiveContainer
         script: |
           set -o pipefail
