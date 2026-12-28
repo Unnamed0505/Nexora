@@ -469,6 +469,41 @@ private struct AppGridReorderDelegate: DropDelegate {
 controller = root / 'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift'
 replace_once(
     controller,
+    """        bannerView.runControl.addTarget(self, action: #selector(runButtonTapped), for: .touchUpInside)
+        bannerView.addInteraction(UIContextMenuInteraction(delegate: self))""",
+    """        bannerView.addInteraction(UIContextMenuInteraction(delegate: self))
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(runButtonTapped))
+        tapGesture.cancelsTouchesInView = false
+        bannerView.addGestureRecognizer(tapGesture)""",
+    "launch an app from a single tap on its Home Screen icon"
+)
+replace_once(
+    controller,
+    """    @objc private func bannerDoubleTapped(_ gestureRecognizer: UITapGestureRecognizer) {
+        let location = gestureRecognizer.location(in: bannerView.runControl)
+        guard !bannerView.runControl.bounds.contains(location) else {
+            return
+        }
+        openSettings()
+    }
+
+""",
+    "",
+    "remove the old double-tap gesture from Home Screen icons"
+)
+replace_once(
+    controller,
+    """        let doubleTapGesture = UITapGestureRecognizer(target: self, action: #selector(bannerDoubleTapped))
+        doubleTapGesture.numberOfTapsRequired = 2
+        doubleTapGesture.cancelsTouchesInView = false
+        bannerView.addGestureRecognizer(doubleTapGesture)""",
+    "",
+    "remove duplicate double-tap recognizer"
+)
+
+controller = root / 'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift'
+replace_once(
+    controller,
     """        let doubleTapGesture = UITapGestureRecognizer(target: self, action: #selector(bannerDoubleTapped))
         doubleTapGesture.numberOfTapsRequired = 2
         doubleTapGesture.cancelsTouchesInView = false
