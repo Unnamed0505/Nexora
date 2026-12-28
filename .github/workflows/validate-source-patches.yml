@@ -4,11 +4,14 @@ on:
   push:
     branches:
       - grid-app-list
+      - ios27-home-and-switcher
     paths:
       - patch-app-grid.py
       - patch-home-screen.py
+      - patch-ios27-home.py
       - patch-multitask-switcher.py
       - patch-switcher-polish.py
+      - patch-ios27-switcher.py
       - patch-memory-donor.py
       - .github/workflows/validate-source-patches.yml
   workflow_dispatch:
@@ -36,8 +39,10 @@ jobs:
           python3 -m py_compile \
             patch-app-grid.py \
             patch-home-screen.py \
+            patch-ios27-home.py \
             patch-multitask-switcher.py \
             patch-switcher-polish.py \
+            patch-ios27-switcher.py \
             patch-memory-donor.py
 
       - name: Fetch the exact upstream source revision
@@ -52,8 +57,10 @@ jobs:
           set -euo pipefail
           python3 patch-app-grid.py source
           python3 patch-home-screen.py source
+          python3 patch-ios27-home.py source
           python3 patch-multitask-switcher.py source
           python3 patch-switcher-polish.py source
+          python3 patch-ios27-switcher.py source
           python3 patch-memory-donor.py source
           git -C source diff --check
 
