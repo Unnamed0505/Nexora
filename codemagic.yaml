@@ -116,6 +116,8 @@ workflows:
           grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'LCNativeHomeColumns' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'LCNativeHomeIconScale' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          grep -q 'LCNativeHomePageCount' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          grep -q 'Add Home Screen page' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           ! grep -q 'forKey: "LCMultitaskMode"' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           ! grep -q 'LCLaunchMultitaskMaximized' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
