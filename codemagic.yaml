@@ -146,30 +146,6 @@ workflows:
           python3 tools/strata-port/patch-remove-sidestore-entrypoints.py source
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("source/LiveContainer.xcodeproj/project.pbxproj")
-          x = p.read_text()
-          build_id = "B20000000000000000000001"
-          file_id = "B20000000000000000000002"
-          if "litehook/src/litehook.c" not in x:
-              build_file = "\t\t" + build_id + " /* litehook.c in Sources */ = {isa = PBXBuildFile; fileRef = " + file_id + " /* litehook.c */; };\n"
-              file_ref = "\t\t" + file_id + " /* litehook.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = litehook/src/litehook.c; sourceTree = SOURCE_ROOT; };\n"
-              x = x.replace("/* End PBXBuildFile section */", build_file + "/* End PBXBuildFile section */", 1)
-              x = x.replace("/* End PBXFileReference section */", file_ref + "/* End PBXFileReference section */", 1)
-              phase_marker = "E1292BD22DCA3B660065E12D /* Sources */ = {"
-              ps = x.find(phase_marker)
-              pe = x.find("\n\t\t};", ps)
-              if ps < 0 or pe < 0:
-                  raise SystemExit("LiveContainerShared Sources phase not found")
-              phase = x[ps:pe]
-              phase = phase.replace("files = (", "files = (\n\t\t\t\t" + build_id + " /* litehook.c in Sources */,", 1)
-              x = x[:ps] + phase + x[pe:]
-          if build_id not in x or file_id not in x:
-              raise SystemExit("litehook.c source registration failed")
-          p.write_text(x)
-          print("PASS: litehook.c is compiled into LiveContainerShared")
-          PY
-          python3 - <<'PY'
-          from pathlib import Path
           import re
           root = Path("source")
           project_path = root / "LiveContainer.xcodeproj/project.pbxproj"
