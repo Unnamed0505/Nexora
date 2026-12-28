@@ -107,7 +107,7 @@ struct LCHomePhotoPicker: UIViewControllerRepresentable {
     }
 }
 
-private final class LCHomeAppTileControl: UIControl {
+final class LCHomeAppTileControl: UIControl {
     let iconView = UIImageView()
     let titleLabel = UILabel()
 
