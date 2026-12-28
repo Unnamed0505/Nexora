@@ -172,33 +172,35 @@ workflows:
           set -euo pipefail
 
           IPA="$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa"
-
           test -s "$IPA"
           test -n "$TELEGRAM_BOT_TOKEN"
 
-          # Accept a raw BotFather token or a value prefixed with "bot".
           TELEGRAM_BOT_TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
           TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN#bot}"
-          if ! printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]+
+          if ! printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]+$'; then
+            echo "TELEGRAM_BOT_TOKEN has an invalid format."
+            exit 1
+          fi
+
+          TELEGRAM_API="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          UPDATES="$(curl --fail --silent --show-error "${TELEGRAM_API}/getUpdates")"
 
           TELEGRAM_CHAT_ID="$(printf '%s' "$UPDATES" | python3 -c '
           import json, sys
           data = json.load(sys.stdin)
           if not data.get("ok"):
               raise SystemExit("Telegram getUpdates failed")
-          updates = data.get("result", [])
-          for update in reversed(updates):
+          for update in reversed(data.get("result", [])):
               message = update.get("message") or update.get("channel_post")
               if message and message.get("chat", {}).get("id") is not None:
                   print(message["chat"]["id"])
                   break
           else:
-              raise SystemExit("No Telegram chat found. Send a message to your bot first.")
+              raise SystemExit("No chat found. Send /start to the bot before building.")
           ')"
 
           curl --fail --silent --show-error \
-            --request POST \
-            "${TELEGRAM_API}/sendDocument" \
+            --request POST "${TELEGRAM_API}/sendDocument" \
             --form "chat_id=${TELEGRAM_CHAT_ID}" \
             --form "document=@${IPA}" \
             --form "caption=LiveContainer iOS 27 Native Home — Build ${CM_BUILD_ID}"
