@@ -600,7 +600,7 @@ live_main = root / "LiveProcess/main.m"
 replace_once(
     live_main,
     '#import "../LiveContainer/LCSharedUtils.h"',
-    '#import "../LiveContainer/LCSharedUtils.h"\n#import "LCBuiltInJITGuestGate.h"\n#import <sys/codesign.h>',
+    '#import "../LiveContainer/LCSharedUtils.h"\n#import "LCBuiltInJITGuestGate.h"',
     "import the guest debugger gate and CS_DEBUGGED flag",
 )
 replace_once(
