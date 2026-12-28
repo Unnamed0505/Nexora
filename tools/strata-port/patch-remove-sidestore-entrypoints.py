@@ -828,7 +828,7 @@ replace_once(
 replace_once(
     project,
     '\t\t\t\tTargetAttributes = {\n\t\t\t\t\t173545A72E2C7913001B3B4C = {\n\t\t\t\t\t\tCreatedOnToolsVersion = 26.0;\n\t\t\t\t\t};\n',
-    '\\t\\t\\t\\tTargetAttributes = {\\n',
+    '\t\t\t\tTargetAttributes = {\n',
     "remove orphaned SideStore target attributes"
 )
 def remove_pbx_object(path: Path, marker: str, label: str) -> None:
