@@ -117,6 +117,7 @@ workflows:
           grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           grep -q 'LCInterfaceTheme' "$SETTINGS"
           grep -q 'preferredColorScheme' source/LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift
+          grep -q 'contains(saved)' source/LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
           grep -q 'LCStorageManagementView()' "$SETTINGS"
           grep -q 'LCDataManagementView()' "$SETTINGS"
