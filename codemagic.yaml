@@ -36,6 +36,32 @@ workflows:
           test "$actual" = "$LC_SOURCE_REVISION"
           test -f source/LiveContainer.xcodeproj/project.pbxproj
           test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
+          test -s source/litehook/src/litehook.h
+          python3 - <<'PY'
+          from pathlib import Path
+          project_path = Path("source/LiveContainer.xcodeproj/project.pbxproj")
+          project = project_path.read_text()
+          for config_id, config_name in (
+              ("E1292BED2DCA3B670065E12D", "Debug"),
+              ("E1292BEE2DCA3B670065E12D", "Release"),
+          ):
+              token = f"{config_id} /* {config_name} */ = {{"
+              start = project.find(token)
+              if start < 0:
+                  raise SystemExit(f"LiveContainerShared {config_name} build configuration not found")
+              end = project.find("\\n\\t\\t};", start)
+              if end < 0:
+                  raise SystemExit(f"Could not locate end of LiveContainerShared {config_name} build configuration")
+              block = project[start:end]
+              setting = 'HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/litehook/src";'
+              if setting not in block:
+                  if "buildSettings = {" not in block:
+                      raise SystemExit(f"Missing buildSettings in LiveContainerShared {config_name}")
+                  block = block.replace("buildSettings = {", "buildSettings = {\\n\\t\\t\\t\\t" + setting, 1)
+                  project = project[:start] + block + project[end:]
+          project_path.write_text(project)
+          print("PASS: LiveContainerShared searches litehook/src in Debug and Release")
+          PY
           python3 - <<'PY'
           import plistlib
           from pathlib import Path
