@@ -396,6 +396,12 @@ struct LCHomeScreenView: View {
             .onChange(of: sharedModel.apps.count) { _ in
                 homePage = min(homePage, homePageCount - 1)
             }
+            .onChange(of: savedColumns) { _ in
+                homePage = min(homePage, homePageCount - 1)
+            }
+            .onChange(of: savedPageCount) { _ in
+                homePage = min(homePage, homePageCount - 1)
+            }
             .onReceive(NotificationCenter.default.publisher(for: .LCHomeWallpaperDidChange)) { _ in
                 wallpaperRevision += 1
             }
