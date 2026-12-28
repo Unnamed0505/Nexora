@@ -79,28 +79,37 @@ replace_once(
     "remove the legacy Run/Multitask mode action from the icon menu"
 )
 
-# Hide the old multitasking settings screen; its window/Dock model is no longer user-facing.
+# Hide the old multitasking settings screen; the new edge handle and card
+# switcher are the only user-facing multitasking controls.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 settings_source = settings.read_text()
-settings_start = "                if #available(iOS 16.1, *) {\\n                    Section {\\n                        NavigationLink {\\n                            LCMultitaskSettingView()"
-settings_end = "                        Text(\\"lc.settings.multitaskDesc\\".loc)\\n                    } footer: {\\n                        Text(\\"lc.settings.multitaskDesc\\".loc)\\n                    }\\n                }"
-start_index = settings_source.find(settings_start)
-if start_index < 0:
-    raise SystemExit("Legacy multitasking settings section was not found.")
-footer_index = settings_source.find('''                    } footer: {
-                        Text("lc.settings.multitaskDesc".loc)
-                    }
-                }''', start_index)
-if footer_index < 0:
-    raise SystemExit("Legacy multitasking settings section end was not found.")
-end_index = footer_index + len('''                    } footer: {
-                        Text("lc.settings.multitaskDesc".loc)
-                    }
-                }''')
-settings_source = settings_source[:start_index] + settings_source[end_index:]
-settings.write_text(settings_source)
-print("Removed the legacy multitasking Settings section.")
-
+setting_link = "LCMultitaskSettingView()"
+link_index = settings_source.find(setting_link)
+if link_index >= 0:
+    marker = "if #available(iOS 16.1, *) {"
+    marker_index = settings_source.rfind(marker, 0, link_index)
+    if marker_index < 0:
+        raise SystemExit("Found the legacy multitasking link but not its enclosing availability block.")
+    start_index = settings_source.rfind("\\n", 0, marker_index) + 1
+    depth = 0
+    end_index = None
+    for index in range(marker_index, len(settings_source)):
+        character = settings_source[index]
+        if character == "{":
+            depth += 1
+        elif character == "}":
+            depth -= 1
+            if depth == 0:
+                end_index = index + 1
+                break
+    if end_index is None:
+        raise SystemExit("Legacy multitasking Settings block has unbalanced braces.")
+    # Drop the enclosing availability section, not any neighboring Settings items.
+    settings_source = settings_source[:start_index] + settings_source[end_index:]
+    settings.write_text(settings_source)
+    print("Removed the legacy multitasking Settings section.")
+else:
+    print("Legacy multitasking Settings section already absent.")
 
 # The old Dock width/collapse controls no longer affect the edge handle.
 # Keep the rest of the multitasking settings that govern guest-window lifecycle.
