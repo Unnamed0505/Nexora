@@ -200,7 +200,7 @@ workflows:
               if file_id in project or build_id in project:
                   raise SystemExit("Explicit hook source PBX identifier is already occupied: " + relative)
               refs.append(
-                  f"\t\t{file_id} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = {kind}; path = {relative}; sourceTree = SOURCE_ROOT; }};\n"
+                  f\t\t{file_id} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = {kind}; path = \"{relative}\"; sourceTree = SOURCE_ROOT; }};\n"
               )
               builds.append(
                   f"\t\t{build_id} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {name} */; }};\n"
@@ -234,6 +234,7 @@ workflows:
           project_path.write_text(project)
           print("PASS: all generic guest hooks, dyld hooks, Strata memory and LiteHook are explicitly registered in LiveContainerShared")
           PY
+          plutil -lint source/LiveContainer.xcodeproj/project.pbxproj
           xcodebuild -list -project source/LiveContainer.xcodeproj
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
