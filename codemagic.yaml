@@ -185,7 +185,7 @@ workflows:
               if needle not in source:
                   raise SystemExit(f"Touch-safety check failed: {label}; missing {needle!r}")
               print(f"PASS: {label}")
-          host_gesture = re.search(r"func installThreeFingerGesture\\(on view: UIView\\) \\{(?P<body>.*?)\\n    \\}", dock, re.S)
+          host_gesture = re.search(r"func installThreeFingerGesture\(on view: UIView\) \{(?P<body>.*?)\n    \}", dock, re.S)
           if not host_gesture or "addGestureRecognizer" in host_gesture.group("body"):
               raise SystemExit("Host must not install a duplicate touch recognizer on top of the guest relay")
           print("PASS: no duplicate host-side guest-window recognizer")
