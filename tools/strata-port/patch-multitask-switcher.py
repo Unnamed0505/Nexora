@@ -1174,7 +1174,7 @@ replace_once(
                     { _, _, name, _, _ in
                         let event = name.map { String(describing: $0) } ?? "unknown"
                         DispatchQueue.main.async {
-                            LCTripleTapFileLogger.append("Guest: \(event)")
+                            LCTripleTapFileLogger.append("Guest: \\(event)")
                         }
                     },
                     eventName as CFString,
