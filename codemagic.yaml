@@ -72,9 +72,11 @@ workflows:
             tools/strata-port/patch-memory-donor.py \
             tools/strata-port/patch-memory-support.py \
             tools/strata-port/patch-guest-memory-entitlement.py \
-            tools/strata-port/add-memory-entitlement-request.py
+            tools/strata-port/add-memory-entitlement-request.py \
+            tools/strata-port/patch-launch-performance.py
           # Add the generic guest memory donor, then port the real Strata switcher.
           python3 tools/strata-port/patch-memory-donor.py source
+          python3 tools/strata-port/patch-launch-performance.py source
           python3 tools/strata-port/patch-multitask-switcher.py source
           python3 tools/strata-port/patch-switcher-polish.py source
           python3 tools/strata-port/patch-strata-deck.py source
