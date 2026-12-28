@@ -94,7 +94,7 @@ replace_once(
 )
 replace_once(
     launch_intent,
-    'If you use SideStore, choose "Keep App Extensions (Use Main Profile)". ',
+    'If you use SideStore, choose \\"Keep App Extensions (Use Main Profile)\\". ',
     "",
     "remove SideStore-specific launch extension guidance"
 )
