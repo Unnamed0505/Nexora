@@ -44,6 +44,15 @@ print(f"Copied Home Screen template into clean source: {home.relative_to(root)}"
 tabs = root / "LiveContainerSwiftUI/Views/LCTabView.swift"
 replace_once(
     tabs,
+    """        case "apps":
+            LCAppListView()
+                .ignoresSafeArea(.container)""",
+    """        case "apps":
+            LCAppListView()""",
+    "keep the Home desktop above the bottom control bar"
+)
+replace_once(
+    tabs,
     """            ForEach(sharedModel.visibleTabs) { tab in
                 tabContent(tab)
                     .tabItem {
