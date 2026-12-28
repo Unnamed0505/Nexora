@@ -178,95 +178,15 @@ replace_between(
     "replace the rigid app grid with a freeform desktop"
 )
 
-# Change the per-app icon on a long-press menu using the system Photos picker.
+# patch-home-screen.py already installs persistent custom app-icon storage,
+# a Photos picker and Change App Icon / Reset App Icon in the native long-press
+# menu. Keep this single implementation; only verify that it remains present.
 banner = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift"
-replace_once(
-    banner,
-    "        let icon = appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage()",
-    "        let icon = LCHomeAppIconStore.image(for: model.bundleIdentifier) ?? appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage()",
-    "render a user-selected app icon when one is saved"
-)
-banner.write_text(banner.read_text().rstrip() + """
-
-enum LCHomeAppIconStore {
-    private static var directory: URL {
-        LCPath.lcGroupDocPath.appendingPathComponent("HomeScreenAppIcons", isDirectory: true)
-    }
-
-    private static func fileURL(for bundleIdentifier: String) -> URL {
-        let safeName = bundleIdentifier.replacingOccurrences(of: "/", with: "_")
-        return directory.appendingPathComponent(safeName + ".png")
-    }
-
-    static func image(for bundleIdentifier: String) -> UIImage? {
-        guard let data = try? Data(contentsOf: fileURL(for: bundleIdentifier)) else { return nil }
-        return UIImage(data: data)
-    }
-
-    static func save(_ image: UIImage, for bundleIdentifier: String) throws {
-        guard let data = image.pngData() else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: fileURL(for: bundleIdentifier), options: .atomic)
-    }
-}
-""")
-
 controller = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift"
-replace_once(controller, "import UIKit\n", "import UIKit\nimport PhotosUI\n", "import PhotosUI for custom app icons")
-replace_once(
-    controller,
-    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {",
-    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate, PHPickerViewControllerDelegate {",
-    "adopt the system photo picker delegate"
-)
-replace_once(
-    controller,
-    "        var sectionChildren: [UIMenuElement] = []\n",
-    """        var sectionChildren: [UIMenuElement] = []
-        sectionChildren.append(UIAction(
-            title: "Change Icon",
-            image: UIImage(systemName: "photo")
-        ) { [weak self] _ in
-            self?.presentIconPicker()
-        })
-""",
-    "add Change Icon to the app long-press menu"
-)
-replace_once(
-    controller,
-    "    private func openSettings() {\n",
-    """    private func presentIconPicker() {
-        var pickerConfiguration = PHPickerConfiguration(photoLibrary: .shared())
-        pickerConfiguration.filter = .images
-        pickerConfiguration.selectionLimit = 1
-        let picker = PHPickerViewController(configuration: pickerConfiguration)
-        picker.delegate = self
-        present(picker, animated: true)
-    }
-
-    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true)
-        guard let provider = results.first?.itemProvider,
-              provider.canLoadObject(ofClass: UIImage.self) else {
-            return
-        }
-        provider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
-            guard let self, let image = object as? UIImage else { return }
-            do {
-                try LCHomeAppIconStore.save(image, for: self.configuration.model.bundleIdentifier)
-                DispatchQueue.main.async { self.refreshView() }
-            } catch {
-                DispatchQueue.main.async { self.showError(error.localizedDescription) }
-            }
-        }
-    }
-
-    private func openSettings() {
-""",
-    "save the selected icon and refresh its desktop tile"
-)
+if "LCCustomAppIconStore" not in banner.read_text():
+    raise SystemExit("The existing per-app icon store is missing.")
+if 'title: "Change App Icon"' not in controller.read_text():
+    raise SystemExit("The existing long-press Change App Icon action is missing.")
 
 # Only the edge handle owns switcher activation. Disable the guest-side
 # three-finger relay; the two-second edge hold and short edge tap stay intact.
