@@ -170,6 +170,12 @@ replace_once(
         guard LCUtils.builtInJITCanDebug() else {''',
     "disable helper launch when LiveContainer is itself hosted inside another container"
 )
+replace_once(
+    builtin_view,
+    'guard LCUtils.builtInJITCanDebug() else { report("This installation lacks debugging permission (get-task-allow). Re-sign using a compatible signing method."); return false }',
+    'guard LCUtils.builtInJITCanDebug() else { report("LiveContainer is missing get-task-allow. Re-sign it with a compatible debugging profile."); return false }\n        guard LCUtils.builtInJITGuestCanDebug() else { report("LiveProcess.appex is missing get-task-allow. Re-sign while keeping all extensions and using the same debugging profile."); return false }',
+    "require debugger permission on both host and LiveProcess"
+)
 
 write_vendor_source(
     "ShareExtension/EXExtensionContextImplementationHook.m",
@@ -288,6 +294,7 @@ replace_once(
     """+ (void)launchMultitaskGuestApp:(NSString *)displayName completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler API_AVAILABLE(ios(16.0));
 + (void)launchMultitaskGuestApp:(NSString *)displayName fullScreen:(BOOL)fullScreen waitForJIT:(BOOL)waitForJIT completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler;
 + (BOOL)builtInJITCanDebug;
++ (BOOL)builtInJITGuestCanDebug;
 + (NSObject * _Nullable)startBuiltInJITHelper:(NSDictionary *)payload error:(NSError **)error;
 + (void)stopBuiltInJITHelper:(NSObject *)helper;""",
     "declare Built-in JIT helper and fullscreen guest launch APIs",
@@ -409,6 +416,15 @@ replace_once(
     if (value) CFRelease(value);
     CFRelease(task);
     return allowed;
+}
+
++ (BOOL)builtInJITGuestCanDebug {
+    NSString *guestPath = [NSBundle.mainBundle.builtInPlugInsPath stringByAppendingPathComponent:@"LiveProcess.appex"];
+    NSBundle *guest = [NSBundle bundleWithPath:guestPath];
+    NSString *xml = guest.executablePath ? getExecutableEntitlementXML(guest.executablePath) : nil;
+    NSData *data = [xml dataUsingEncoding:NSUTF8StringEncoding];
+    NSDictionary *entitlements = data ? [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil] : nil;
+    return [entitlements[@"get-task-allow"] boolValue];
 }
 
 + (NSObject *)startBuiltInJITHelper:(NSDictionary *)payload error:(NSError **)error {
@@ -700,7 +716,8 @@ replace_once(
         if builtInJIT {
             guard #available(iOS 17.4, *) else { throw "Built-in JIT requires iOS 17.4 or later." }
             guard classicMode == 0 else { throw "Built-in JIT requires normal compatibility mode. Turn off Classic Mode for this app." }
-            guard LCUtils.builtInJITCanDebug() else { throw "This LiveContainer installation does not have get-task-allow. Re-sign it with a method that preserves debugging permission." }
+            guard LCUtils.builtInJITCanDebug() else { throw "LiveContainer is missing get-task-allow. Re-sign it with a compatible debugging profile." }
+             guard LCUtils.builtInJITGuestCanDebug() else { throw "LiveProcess.appex is missing get-task-allow. Re-sign while keeping all extensions and using the same debugging profile." }
         }
         if jitNeeded {
             if (multitask == true || builtInJIT), #available(iOS 17.4, *) {
