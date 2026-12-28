@@ -21,18 +21,6 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     print(f"Patched {label}: {path.relative_to(root)}")
 
 
-controller = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift"
-replace_once(
-    controller,
-    """        Task { [weak self] in
-            await self?.runApp()
-        }""",
-    """        Task(priority: .userInitiated) { [weak self] in
-            await self?.runApp()
-        }""",
-    "schedule app launches at user-initiated priority"
-)
-
 model = root / "LiveContainerSwiftUI/Models/LCAppModel.swift"
 replace_once(
     model,
