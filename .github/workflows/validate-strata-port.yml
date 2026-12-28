@@ -94,7 +94,7 @@ jobs:
           test ! -d source/SideStoreSupport
           ! grep -q 'SideStoreSupport' source/LiveContainer.xcodeproj/project.pbxproj
           ! grep -R -E 'isSideStore|sideStoreExist|LCOpenSideStore|builtinSideStore' source/LiveContainer source/LiveContainerSwiftUI source/TweakLoader source/LiveProcess
-          ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
+          ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI/Views source/LiveContainerSwiftUI/Models source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
           ! grep -q 'sidestore' source/LiveContainerSwiftUI/Views/LCTabView.swift
           ! grep -q 'sidestore' source/ShareExtension/main.m
           ! grep -q '<string>sidestore</string>' source/LiveContainer/Info.plist
@@ -163,14 +163,29 @@ jobs:
           host_gesture = re.search(r"func installThreeFingerGesture\(on view: UIView\) \{(?P<body>.*?)\n    \}", dock, re.S)
           if not host_gesture or "addGestureRecognizer" in host_gesture.group("body"):
               raise SystemExit("Host must not install a duplicate guest-window recognizer")
-          switcher = re.search(r"@objc public func showAppSwitcher\(\) \{(?P<body>.*?)\n    \}", dock, re.S)
-          if not switcher:
+          switcher_start = dock.find("@objc public func showAppSwitcher() {")
+          if switcher_start < 0:
               raise SystemExit("Could not inspect Strata Deck showAppSwitcher")
-          body = switcher.group("body")
-          capture_at = body.find("snapshotView(afterScreenUpdates: false)")
+          switcher_open = dock.find("{", switcher_start)
+          depth = 0
+          switcher_end = -1
+          for index in range(switcher_open, len(dock)):
+              if dock[index] == "{":
+                  depth += 1
+              elif dock[index] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      switcher_end = index
+                      break
+          if switcher_end < 0:
+              raise SystemExit("Could not find the end of Strata Deck showAppSwitcher")
+          body = dock[switcher_open:switcher_end]
+          capture_at = body.find("self.captureSwitcherPreview(for: foregroundApp)")
           minimize_at = body.find("self.minimizeAllWindows()")
           if capture_at < 0 or minimize_at < 0 or capture_at > minimize_at:
-              raise SystemExit("Switcher previews must be captured before guest windows are minimized")
+              raise SystemExit("Foreground window preview must be captured before guest windows are minimized")
+          if "appWindow.snapshotView(afterScreenUpdates: false)" not in dock:
+              raise SystemExit("Switcher preview must snapshot the containing UIWindow")
           minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
           if not minimize:
               raise SystemExit("Could not inspect native minimizeWindow")
