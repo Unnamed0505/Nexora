@@ -236,7 +236,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
             _ interaction: UIContextMenuInteraction,
             configurationForMenuAtLocation location: CGPoint
         ) -> UIContextMenuConfiguration? {
-            guard let controller else { return nil }
+            guard !app.isAppRunning, !app.isSigningInProgress, let controller else { return nil }
             return UIContextMenuConfiguration(identifier: iconIdentifier as NSString, previewProvider: nil) { [weak self] _ in
                 guard let self else { return UIMenu(children: []) }
                 let stockMenu = controller.menu(for: self.app)
