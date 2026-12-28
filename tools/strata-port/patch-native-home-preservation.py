@@ -334,7 +334,7 @@ replace_once(
     "send icon scale to the native collection view"
 )
 
-app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+
 replace_once(
     app_list,
     """    private var query = ""
