@@ -5,7 +5,7 @@ workflows:
     instance_type: mac_mini_m2
 
     environment:
-      xcode: 27.2
+      xcode: '27.2'
 
     scripts:
       - name: Fetch clean upstream LiveContainer source
