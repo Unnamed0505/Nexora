@@ -122,13 +122,6 @@ replace_once(
     "",
     "remove SideStore URL query registration"
 )
-bootstrap_error = root / "LiveContainer/LCBootstrap.m"
-replace_once(
-    bootstrap_error,
-    'Please go to LiveContainer settings -> tap \\"Import Certificate from SideStore\\" / \\"Import Certificate\\"',
-    'Please go to LiveContainer settings -> tap \\"Import Certificate\\"',
-    "remove SideStore-specific certificate guidance"
-)
 
 # Remove SideStore URL interception from guest tweak hooks; ordinary URLs remain pass-through.
 tweak_hooks = root / "TweakLoader/UIKit+GuestHooks.m"
