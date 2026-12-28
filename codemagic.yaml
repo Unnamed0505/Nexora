@@ -229,6 +229,7 @@ workflows:
                   "Payload/LiveContainer.app/PlugIns/LiveProcess.appex/Info.plist",
                   "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/Info.plist",
                   "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex/Info.plist",
+                  "Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework/Info.plist",
                   helper_path,
               )
               for item in required:
