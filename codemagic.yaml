@@ -240,9 +240,9 @@ workflows:
               build_id = f"C3000000000000000000{index:04X}"
               file_id = f"D3000000000000000000{index:04X}"
               if relative not in project:
-                  build_lines.append(f"\\t\\t{build_id} /* {Path(relative).name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {Path(relative).name} */; }};\\n")
-                  ref_lines.append(f"\\t\\t{file_id} /* {Path(relative).name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; path = {relative}; sourceTree = SOURCE_ROOT; }};\\n")
-                  phase_lines.append(f"\\t\\t\\t\\t{build_id} /* {Path(relative).name} in Sources */,\\n")
+                  build_lines.append(f"\t\t{build_id} /* {Path(relative).name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {Path(relative).name} */; }};\n")
+                  ref_lines.append(f"\t\t{file_id} /* {Path(relative).name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; path = {relative}; sourceTree = SOURCE_ROOT; }};\n")
+                  phase_lines.append(f"\t\t\t\t{build_id} /* {Path(relative).name} in Sources */,\n")
           if build_lines:
               project = project.replace("/* End PBXBuildFile section */", "".join(build_lines) + "/* End PBXBuildFile section */", 1)
               project = project.replace("/* End PBXFileReference section */", "".join(ref_lines) + "/* End PBXFileReference section */", 1)
@@ -257,7 +257,7 @@ workflows:
               if pos < 0:
                   raise SystemExit("LiveContainerShared Sources file list not found")
               pos += len(anchor)
-              phase = phase[:pos] + "\\n" + "".join(phase_lines) + phase[pos:]
+              phase = phase[:pos] + "\n" + "".join(phase_lines) + phase[pos:]
               project = project[:ps] + phase + project[pe:]
           project_path.write_text(project)
           print("PASS: LiveContainerShared explicitly compiles all generic guest-hook sources")
