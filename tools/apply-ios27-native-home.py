@@ -244,24 +244,6 @@ replace_once(
 
 # The old dock settings are no longer relevant; the existing guest process
 # mechanism remains, but its presentation is replaced by the new edge switcher.
-replace_once(
-    settings,
-    """                if #available(iOS 16.1, *) {
-                    Section {
-                        NavigationLink {
-                            LCMultitaskSettingView()
-                        } label: {
-                            Text("lc.appBanner.multitask".loc)
-                        }
-                    } footer: {
-                        Text("lc.settings.multitaskDesc".loc)
-                    }
-                }
-         
-""",
-    "",
-    "remove the obsolete stock multitasking settings screen"
-)
 
 
 
