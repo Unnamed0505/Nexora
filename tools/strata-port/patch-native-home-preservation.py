@@ -222,6 +222,18 @@ replace_once(
     "render custom icons in native app grid cells"
 )
 
+replace_once(
+    icon_cell,
+    """        icon.frame = iconFrame(in: bounds)
+        let side = icon.bounds.width""",
+    """        icon.frame = iconFrame(in: bounds)
+        let storedScale = LCUtils.appGroupUserDefault.double(forKey: "LCNativeGridIconScale")
+        let iconScale = CGFloat(storedScale == 0 ? 1.0 : min(max(storedScale, 0.70), 1.35))
+        icon.transform = CGAffineTransform(scaleX: iconScale, y: iconScale)
+        let side = icon.bounds.width""",
+    "apply saved icon size without changing cell hit targets"
+)
+
 app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
 replace_once(
     app_list,
@@ -308,6 +320,14 @@ replace_once(
     "save selected custom icons and refresh only the existing grid"
 )
 
+replace_once(
+    settings,
+    """    @AppStorage("LCIconColumns", store: LCUtils.appGroupUserDefault) private var iconColumns = LCAppGridLayout.defaultColumns""",
+    """    @AppStorage("LCIconColumns", store: LCUtils.appGroupUserDefault) private var iconColumns = LCAppGridLayout.defaultColumns
+    @AppStorage("LCNativeGridIconScale", store: LCUtils.appGroupUserDefault) private var gridIconScale = 1.0""",
+    "persist native app icon scale beside the existing column preference"
+)
+
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
@@ -335,6 +355,14 @@ replace_once(
 
                     if #available(iOS 18.0, *) {""",
     """                    Stepper("lc.settings.iconColumns %lld".localizeWithFormat(iconColumns), value: $iconColumns, in: 3...(SharedModel.isPhone ? 6 : 10))
+                    HStack {
+                        Text("Icon size")
+                        Spacer()
+                        Text("\\(Int((gridIconScale * 100).rounded()))%")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    Slider(value: $gridIconScale, in: 0.70...1.35, step: 0.05)
                     Button {
                         showHomeWallpaperPicker = true
                     } label: {
