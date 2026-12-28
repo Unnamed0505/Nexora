@@ -160,7 +160,7 @@ settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
     """                Section("Appearance") {
-                    Picker("Appearance", selection: $interfaceTheme) {
+                    Picker("Mode", selection: $interfaceTheme) {
                         Text("System").tag("system")
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
@@ -169,7 +169,7 @@ replace_once(
 
                 Section {""",
     """                Section("Appearance") {
-                    Picker("Appearance", selection: $interfaceTheme) {
+                    Picker("Mode", selection: $interfaceTheme) {
                         Text("System").tag("system")
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
