@@ -128,6 +128,9 @@ workflows:
           grep -q 'promptForLink()' "$APP_LIST"
           grep -q 'dragDelegate = self' "$GRID"
           grep -q 'dropDelegate = self' "$GRID"
+          grep -q 'LCCustomAppIconStore' source/LiveContainerSwiftUI/Views/AppList/LCAppIconCell.swift
+          grep -q 'Change App Icon' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
+          grep -q 'PHPickerViewControllerDelegate' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
           ! grep -q 'LCNativeHomeColumns' "$SETTINGS"
           ! grep -q 'LCNativeHomeIconScale' "$SETTINGS"
           ! grep -q 'forKey: "LCMultitaskMode"' "$APP_LIST"
