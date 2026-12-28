@@ -698,12 +698,16 @@ replace_once(
 )
 
 # Explicitly import Darwin for kill(2)/SIGKILL in the JIT cancellation path.
-replace_once(
-    root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift",
-    "import Combine\\nimport SwiftUI\\nimport UniformTypeIdentifiers",
-    "import Combine\\nimport Darwin\\nimport SwiftUI\\nimport UniformTypeIdentifiers",
-    "import Darwin for stopping an abandoned JIT guest process",
-)
+app_list_source = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+app_list_lines = app_list_source.read_text().splitlines()
+if "import Darwin" not in app_list_lines:
+    try:
+        import_index = app_list_lines.index("import Combine")
+    except ValueError:
+        raise SystemExit("Cannot find the import section for the JIT cancellation APIs.")
+    app_list_lines.insert(import_index + 1, "import Darwin")
+    app_list_source.write_text("\n".join(app_list_lines) + "\n")
+    print("Added Darwin import for stopping an abandoned JIT guest process")
 
 # Add the Built-in JIT path to the PID-based launcher. It waits for the helper
 # attachment before allowing AppSceneViewController to present the guest UI.
