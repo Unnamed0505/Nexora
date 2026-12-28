@@ -246,6 +246,27 @@ replace_once(
 # The old dock settings are no longer relevant; the existing guest process
 # mechanism remains, but its presentation is replaced by the new edge switcher.
 
+legacy_multitask_settings = """                if #available(iOS 16.1, *) {
+                    Section {
+                        NavigationLink {
+                            LCMultitaskSettingView()
+                        } label: {
+                            Text("lc.appBanner.multitask".loc)
+                        }
+                    } footer: {
+                        Text("lc.settings.multitaskDesc".loc)
+                    }
+                }"""
+settings_source = settings.read_text()
+if legacy_multitask_settings in settings_source:
+    settings.write_text(settings_source.replace(legacy_multitask_settings, "", 1))
+    print("PASS: remove the obsolete stock multitasking settings screen")
+elif "LCMultitaskSettingView()" not in settings_source:
+    print("PASS: the obsolete stock multitasking settings screen is already absent")
+else:
+    raise SystemExit("The stock multitasking settings section changed unexpectedly; refusing a broad edit.")
+
+
 
 
 
@@ -698,12 +719,6 @@ replace_once(
     "remove floating-window corner radius from fullscreen guest apps"
 )
 
-replace_once(
-    decor_impl,
-    """    self.view.layer.cornerRadius = 10;""",
-    """    self.view.layer.cornerRadius = _isMaximized ? 0 : 10;""",
-    "remove floating-window corner radius from fullscreen guest apps"
-)
 replace_once(
     decor_impl,
     """    } else {
