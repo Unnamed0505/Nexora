@@ -158,8 +158,8 @@ workflows:
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
-          grep -q 'tap.cancelsTouchesInView = false' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
-          grep -q 'if hit === rootViewController?.view { return nil }' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          grep -Fq 'tap.cancelsTouchesInView = false' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          grep -Fq 'if hit === rootViewController?.view { return nil }' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
