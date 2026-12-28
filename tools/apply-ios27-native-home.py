@@ -328,11 +328,11 @@ replace_once(
 replace_between(
     dock,
     """    public var dockWidth: CGFloat {""",
-    """    // Original dock width from user settings""",
-    """    public var dockWidth: CGFloat { 12.0 }
+    """    // Calculate icon size based on dock width""",
+    """    public var dockWidth: CGFloat { 32.0 }
 
 """,
-    "reduce the old floating dock to a thin right-edge handle"
+    "set the right-edge handle width to its actual touch area"
 )
 replace_once(
     dock,
@@ -377,6 +377,9 @@ replace_once(
         let foreground = apps.reversed().first { app in
             guard let view = app.view else { return false }
             return !view.isHidden && view.alpha > 0.1
+        }
+        if let foreground {
+            foreground.capturePreview()
         }
         if let view = foreground?.view,
            let controller = view._viewDelegate() as? DecoratedAppSceneViewController {
