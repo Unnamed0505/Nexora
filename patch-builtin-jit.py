@@ -288,16 +288,8 @@ replace_once(
     [lcUserDefaults removeObjectForKey:@"selectedContainer"];
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (!waitForJIT) {
-            if (@available(iOS 16.1, *)) {
-                if(UIApplication.sharedApplication.supportsMultipleScenes && [NSUserDefaults.lcSharedDefaults integerForKey:@"LCMultitaskMode"] == 1) {
-                    [MultitaskWindowManager openAppWindowWithDisplayName:displayName dataUUID:dataUUID bundleId:bundleId pidCallback:completionHandler];
-                    MultitaskDockManager *dock = [MultitaskDockManager shared];
-                    [dock addRunningApp:displayName appUUID:dataUUID view:nil];
-                    return;
-                }
-            }
-        }
+        // All supported apps use the same virtual guest window so the iOS 27
+        // switcher can snapshot and close every running app consistently.
 
         UIWindowScene *scene = nil;
         for (UIScene *candidate in UIApplication.sharedApplication.connectedScenes) {
@@ -628,8 +620,17 @@ replace_once(
     "pause the guest until the separate debugger helper attaches",
 )
 
-# Built-in JIT launch always uses the existing virtual guest process, in fullscreen.
+# All supported non-classic launches use the virtual guest process. This keeps
+# every running app in the single iOS 27 card switcher and preserves real snapshots.
 model = root / "LiveContainerSwiftUI/Models/LCAppModel.swift"
+replace_once(
+    model,
+    """                return uiIsMultitaskModeSpecificed == .yes ||
+                (uiIsMultitaskModeSpecificed == .default && UserDefaults.standard.bool(forKey: "LCLaunchInMultitaskMode"))""",
+    """                return true""",
+    "route all supported non-classic app launches through the new switcher"
+)
+
 replace_once(
     model,
     """        if jitNeeded {
