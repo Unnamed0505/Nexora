@@ -222,6 +222,11 @@ workflows:
           if "self.view.hidden = YES;" not in body or "self.view.alpha = 0;" not in body:
               raise SystemExit("Minimize action no longer uses the native hide-only behavior")
           print("PASS: previews captured before native hide-only minimize; guest process remains alive")
+          grep -q 'gesture.cancelsTouchesInView = NO' source/LiveProcess/LivePlugIn.m
+          grep -q 'gesture.delaysTouchesBegan = NO' source/LiveProcess/LivePlugIn.m
+          grep -q 'gesture.delaysTouchesEnded = NO' source/LiveProcess/LivePlugIn.m
+          grep -q 'shouldRecognizeSimultaneouslyWithGestureRecognizer' source/LiveProcess/LivePlugIn.m
+          grep -q 'overlay.isUserInteractionEnabled = false' source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
