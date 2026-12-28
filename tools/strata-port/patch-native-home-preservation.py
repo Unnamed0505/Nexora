@@ -107,7 +107,7 @@ replace_once(
         updateWallpaper()
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(homeWallpaperDidChange),
+            selector: #selector(homeWallpaperDidChange(_:)),
             name: .LCHomeWallpaperDidChange,
             object: nil
         )""",
@@ -134,7 +134,7 @@ replace_once(
         wallpaperView.backgroundColor = wallpaperView.image == nil ? .systemBackground : .clear
     }
 
-    @objc private func homeWallpaperDidChange() {
+    @objc private func homeWallpaperDidChange(_ notification: Notification) {
         updateWallpaper()
     }
 
