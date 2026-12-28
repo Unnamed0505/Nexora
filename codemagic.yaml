@@ -195,10 +195,12 @@ workflows:
           if not switcher:
               raise SystemExit("Could not inspect Strata Deck showAppSwitcher")
           switcher_body = switcher.group("body")
-          capture_at = switcher_body.find("snapshotView(afterScreenUpdates: false)")
+          capture_at = switcher_body.find("self.captureSwitcherPreview(for: foregroundApp)")
           minimize_at = switcher_body.find("self.minimizeAllWindows()")
           if capture_at < 0 or minimize_at < 0 or capture_at > minimize_at:
-              raise SystemExit("Switcher previews must be captured before guest windows are minimized")
+              raise SystemExit("Foreground render-server preview must be captured before guest windows are minimized")
+          if "appWindow.screen.snapshotView(afterScreenUpdates: false)" not in dock:
+              raise SystemExit("Switcher must capture the guest surface from the render server, not a stale UIView snapshot")
           minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
           if not minimize:
               raise SystemExit("Could not inspect DecoratedAppSceneViewController.minimizeWindow")
