@@ -48,6 +48,7 @@ def write_vendor_source(source_path: str, destination_path: str, replacements=()
 # the exact Strata v4.0 implementation, but all user-facing names are LiveContainer.
 base_replacements = (
     ("StrataJITRequestHandler", "LCBuiltInJITRequestHandler"),
+    ("StrataWaitForGuestDebugger", "LCWaitForBuiltInJITDebugger"),
     ("StrataJITWorker", "LCBuiltInJITWorker"),
     ("StrataJITScriptSafety", "LCBuiltInJITScriptSafety"),
     ("StrataPairingRecord", "LCBuiltInJITPairingRecord"),
@@ -620,7 +621,8 @@ replace_once(
 replace_once(
     settings,
     """        switch self {
-        case .StikJIT: "StikDebug\"""",
+        case .BuiltIn: "Built-in JIT"
+        case .StikJIT: "StikDebug"
     """        switch self {
         case .BuiltIn: "Built-in JIT"
         case .StikJIT: "StikDebug\""",
