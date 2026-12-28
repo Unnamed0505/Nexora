@@ -338,6 +338,14 @@ replace_once(
     "remove built-in SideStore presence check from JITLess diagnostics"
 )
 
+tweak_hooks = root / "TweakLoader/UIKit+GuestHooks.m"
+replace_once(
+    tweak_hooks,
+    '        [NSUserDefaults.lcUserDefaults setBool:NO forKey:@"LCOpenSideStore"];\n',
+    "",
+    "remove obsolete built-in SideStore launch flag reset"
+)
+
 notification_hooks = root / "TweakLoader/Notification.m"
 replace_once(
     notification_hooks,
@@ -868,3 +876,16 @@ for path in (main, plugin, bootstrap):
     if "SideStoreSupport" in text or "RefreshServer" in text or "LiveProcessSideStoreHandler" in text:
         raise SystemExit(f"SideStore XPC bridge reference remains in {path}")
 print("PASS: SideStore-only XPC runtime entry points removed")
+
+for path in (
+    bootstrap,
+    root / "LiveContainer/utils.h",
+    root / "LiveContainerSwiftUI/Utilities/LCUtils.h",
+    notification_hooks,
+    document_hooks,
+    tweak_hooks,
+):
+    content = path.read_text()
+    if any(token in content for token in ("isSideStore", "sideStoreExist", "builtinSideStore", "LCOpenSideStore")):
+        raise SystemExit(f"Obsolete built-in SideStore process-mode reference remains in {path}")
+print("PASS: no built-in SideStore process-mode symbols remain")
