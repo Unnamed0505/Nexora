@@ -153,7 +153,7 @@ for name in stikjit_swift:
 gate_source = root / "LiveProcess/LCBuiltInJITGuestGate.m"
 gate_text = gate_source.read_text()
 if "#import <math.h>" not in gate_text:
-    gate_text = gate_text.replace("#import <unistd.h>", "#import <unistd.h>\\n#import <math.h>")
+    gate_text = gate_text.replace("#import <unistd.h>", "#import <unistd.h>\n#import <math.h>")
     gate_source.write_text(gate_text)
 
 for source_path, destination_path in (
@@ -638,7 +638,7 @@ replace_once(
 replace_once(
     settings,
     '        case .StikJIT: "StikDebug"',
-    '        case .BuiltIn: "Built-in JIT"\\n        case .StikJIT: "StikDebug"',
+    '        case .BuiltIn: "Built-in JIT"\n        case .StikJIT: "StikDebug"',
     "show the provider as Built-in JIT without Strata branding",
 )
 replace_once(
@@ -678,7 +678,7 @@ replace_once(
                 guestAttached = true
                 jitAlert.close(result: true)
             }, progress: { message in
-                jitLog += message + "\\\\n"
+                jitLog += message + "\\n"
             }, completion: { success in
                 if !guestAttached {
                     jitAlert.close(result: success)
