@@ -45,7 +45,8 @@ workflows:
             'LiveContainerSwiftUI/Utilities/Shared.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
             'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
-            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
+            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift'
+            'LiveContainerSwiftUI/Views/Settings/LCMultitaskSettingView.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
             'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
             'LiveProcess/LivePlugIn.m' \
