@@ -284,12 +284,22 @@ replace_once(
     "import UIKit\nimport PhotosUI",
     "PhotosUI support for custom app icons"
 )
-replace_once(
-    controller,
-    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {",
-    "final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate, PHPickerViewControllerDelegate {",
-    "custom app-icon picker delegate"
-)
+controller_source = controller.read_text()
+class_lines = [
+    line for line in controller_source.splitlines()
+    if line.lstrip().startswith("final class LCAppBannerViewController:")
+]
+if len(class_lines) != 1:
+    raise SystemExit("The native app banner controller declaration was not found exactly once.")
+class_line = class_lines[0]
+if "PHPickerViewControllerDelegate" not in class_line:
+    updated_class_line = class_line.replace(" {", ", PHPickerViewControllerDelegate {", 1)
+    if updated_class_line == class_line:
+        raise SystemExit("Could not add the native photo picker delegate.")
+    controller.write_text(controller_source.replace(class_line, updated_class_line, 1))
+    print("Patched custom app-icon picker delegate")
+else:
+    print("Custom app-icon picker delegate already present")
 replace_once(
     controller,
     """        var sectionChildren: [UIMenuElement] = []
