@@ -132,8 +132,9 @@ workflows:
           grep -q 'dragDelegate = self' "$GRID"
           grep -q 'dropDelegate = self' "$GRID"
           grep -q 'LCCustomAppIconStore' source/LiveContainerSwiftUI/Views/AppList/LCAppIconCell.swift
-          grep -q 'LCNativeGridIconScale' source/LiveContainerSwiftUI/Views/AppList/LCAppIconCell.swift
+          grep -q 'LCNativeGridIconScale' "$APP_LIST"
           grep -q 'LCNativeGridIconScale' "$SETTINGS"
+          grep -q 'iconScale: iconScale' "$GRID"
           grep -q 'Change App Icon' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
           grep -q 'PHPickerViewControllerDelegate' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
           ! grep -q 'LCNativeHomeColumns' "$SETTINGS"
