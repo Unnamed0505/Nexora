@@ -774,6 +774,7 @@ info = plistlib.loads(info_path.read_bytes())
 main_info = plistlib.loads((app / "Info.plist").read_bytes())
 info["CFBundleIdentifier"] = main_info["CFBundleIdentifier"] + ".JITHelper"
 info["CFBundleDisplayName"] = "Built-in JIT Helper"
+info["MinimumOSVersion"] = "17.4"
 info["NSExtension"] = {
     "NSExtensionPointIdentifier": "com.apple.ar.viewer",
     "NSExtensionPrincipalClass": "LCBuiltInJITRequestHandler",
@@ -784,8 +785,10 @@ info["NSExtension"] = {
 info["NSLocalNetworkUsageDescription"] = "Connect to the configured local VPN endpoint to enable JIT."
 info_path.write_bytes(plistlib.dumps(info))
 identity = os.environ.get("EXPANDED_CODE_SIGN_IDENTITY", "-")
-if os.environ.get("CODE_SIGNING_ALLOWED") != "NO":
+if os.environ.get("CODE_SIGNING_ALLOWED") == "YES":
     subprocess.run(["codesign", "--force", "--sign", identity or "-", "--preserve-metadata=entitlements", str(target)], check=True)
+else:
+    print("Leaving the helper unsigned for the final IPA signing step.")
 print("Embedded Built-in JIT helper extension.")
 ''')
 
