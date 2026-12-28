@@ -268,7 +268,7 @@ replace_once(
 )
 
 banner = root / 'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift'
-replace_once(banner, 'static let bannerHeight: CGFloat = 88', 'static let bannerHeight: CGFloat = 96', 'grid tile height')
+replace_once(banner, 'static let bannerHeight: CGFloat = 88', 'static let bannerHeight: CGFloat = 104', 'grid tile height')
 replace_once(
     banner,
     '    private let nameStack = UIStackView()\n    private let detailStack = UIStackView()',
@@ -353,8 +353,8 @@ replace_once(
             runControl.heightAnchor.constraint(equalToConstant: 32)''',
     '''            iconImageView.centerXAnchor.constraint(equalTo: centerXAnchor),
             iconImageView.topAnchor.constraint(equalTo: topAnchor, constant: 5),
-            iconImageView.widthAnchor.constraint(equalToConstant: 56),
-            iconImageView.heightAnchor.constraint(equalToConstant: 56),
+            iconImageView.widthAnchor.constraint(equalToConstant: 60),
+            iconImageView.heightAnchor.constraint(equalToConstant: 60),
 
             detailStack.topAnchor.constraint(equalTo: iconImageView.bottomAnchor, constant: 4),
             detailStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
@@ -378,7 +378,7 @@ replace_once(
 replace_once(
     banner,
     '        bit32Badge.isHidden = !model.uiIs32bit\n        bit32Badge.backgroundColor = UIColor(named: "32BitBadgeColor") ?? .systemBlue\n\n        visualBackgroundView.backgroundColor = dynamicColors\n            ? mainColor.withAlphaComponent(0.5)\n            : (UIColor(named: "AppBannerBG") ?? .secondarySystemBackground)',
-    '        bit32Badge.isHidden = !model.uiIs32bit\n        bit32Badge.backgroundColor = UIColor(named: "32BitBadgeColor") ?? .systemBlue\n        badgeStack.isHidden = sharedBadge.isHidden && jitBadge.isHidden && lockBadge.isHidden && bit32Badge.isHidden\n\n        visualBackgroundView.backgroundColor = dynamicColors\n            ? mainColor.withAlphaComponent(0.06)\n            : UIColor.clear',
+    '        bit32Badge.isHidden = !model.uiIs32bit\n        bit32Badge.backgroundColor = UIColor(named: "32BitBadgeColor") ?? .systemBlue\n        badgeStack.isHidden = sharedBadge.isHidden && jitBadge.isHidden && lockBadge.isHidden && bit32Badge.isHidden\n\n        visualBackgroundView.backgroundColor = .clear',
     'retain status badges and dynamic-color preference in compact form'
 )
 replace_once(
@@ -469,9 +469,12 @@ private struct AppGridReorderDelegate: DropDelegate {
 controller = root / 'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift'
 replace_once(
     controller,
-    'doubleTapGesture.numberOfTapsRequired = 2',
-    'doubleTapGesture.numberOfTapsRequired = 1',
-    'single-tap launch interaction for Home Screen icons'
+    """        let doubleTapGesture = UITapGestureRecognizer(target: self, action: #selector(bannerDoubleTapped))
+        doubleTapGesture.numberOfTapsRequired = 2
+        doubleTapGesture.cancelsTouchesInView = false
+        bannerView.addGestureRecognizer(doubleTapGesture)""",
+    "",
+    "let a single tap launch the app icon; long press is handled by the Home Screen menu"
 )
 
 print('App grid and Settings patch completed. Built-in SideStore integration remains intact; only its launcher location changed.')
