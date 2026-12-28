@@ -195,6 +195,7 @@ if "#import <math.h>" not in gate_text:
     gate_text = gate_text.replace("#import <unistd.h>", "#import <unistd.h>\n#import <math.h>")
     gate_source.write_text(gate_text)
 
+live_main = root / "LiveProcess/main.m"
 gate_header = root / "LiveProcess/LCBuiltInJITGuestGate.h"
 gate_header_source = gate_header.read_text()
 if "#define CS_DEBUGGED" not in gate_header_source:
@@ -202,6 +203,7 @@ if "#define CS_DEBUGGED" not in gate_header_source:
         "#import <Foundation/Foundation.h>",
         """#import <Foundation/Foundation.h>
 #import <sys/types.h>
+#import <stddef.h>
 
 // Code-signing SPI declarations used by the guest debugger readiness gate.
 // Keep these local because sys/codesign.h is not shipped in the iOS SDK.
@@ -625,7 +627,6 @@ replace_once(
 )
 
 # Add the gate to the LiveProcess extension before the guest runtime is loaded.
-live_main = root / "LiveProcess/main.m"
 replace_once(
     live_main,
     '#import "../LiveContainer/LCSharedUtils.h"',
