@@ -1,0 +1,178 @@
+name: Build iOS 27 Home + Built-in JIT
+
+on:
+  push:
+    branches:
+      - ios27-home-and-switcher
+    paths:
+      - patch-app-grid.py
+      - patch-home-screen.py
+      - patch-ios27-home.py
+      - patch-multitask-switcher.py
+      - patch-switcher-polish.py
+      - patch-ios27-switcher.py
+      - patch-builtin-jit.py
+      - patch-memory-donor.py
+      - codemagic.yaml
+      - .github/workflows/build-ios27-home.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: livecontainer-ios27-home-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile, package and inspect IPA
+    runs-on: macos-26
+    timeout-minutes: 100
+    env:
+      SCHEME: LiveContainer
+      ARCHIVE_PATH: ${{ runner.temp }}/LiveContainer
+    steps:
+      - name: Checkout patch repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          brew install xcbeautify ldid
+          command -v wget >/dev/null 2>&1 || brew install wget
+
+      - name: Checkout pinned LiveContainer source
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/LiveContainer/LiveContainer.git source
+          git -C source checkout --detach 8db91242de6e8aba139bbb97dcd897dc7ea6294b
+          git -C source submodule update --init --recursive
+
+      - name: Validate and apply the exact patch set
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            patch-app-grid.py \
+            patch-home-screen.py \
+            patch-ios27-home.py \
+            patch-multitask-switcher.py \
+            patch-switcher-polish.py \
+            patch-ios27-switcher.py \
+            patch-builtin-jit.py \
+            patch-memory-donor.py
+
+          python3 patch-app-grid.py source
+          python3 patch-home-screen.py source
+          python3 patch-ios27-home.py source
+          python3 patch-multitask-switcher.py source
+          python3 patch-switcher-polish.py source
+          python3 patch-ios27-switcher.py source
+          python3 patch-builtin-jit.py source
+          python3 patch-memory-donor.py source
+          git -C source diff --check
+          git -C source diff --stat
+          git -C source status --short
+
+      - name: Archive LiveContainer
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project source/LiveContainer.xcodeproj \
+            -scheme "${SCHEME}" \
+            -sdk iphoneos \
+            -arch arm64 \
+            -configuration Release \
+            -archivePath "${ARCHIVE_PATH}.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-xcodebuild.log | xcbeautify
+
+      - name: Embed the headless Built-in JIT helper
+        run: |
+          set -euo pipefail
+          python3 source/Scripts/embed-builtin-jit-helper.py \
+            "${ARCHIVE_PATH}.xcarchive/Products/Applications/LiveContainer.app"
+
+      - name: Package the official SideStore integration
+        run: |
+          set -euo pipefail
+          cd source
+          export archive_path="${ARCHIVE_PATH}"
+          export scheme="${SCHEME}"
+          sh .github/build_github.sh
+          test -s "LiveContainer+${SCHEME#LiveContainer}.ipa" && true
+          test -s "LiveContainer+SideStore.ipa"
+          unzip -t "LiveContainer+SideStore.ipa" | tail -n 2
+
+      - name: Verify IPA contents and Built-in JIT helper
+        run: |
+          set -euo pipefail
+          python3 - source/LiveContainer+SideStore.ipa <<'PY'
+          import plistlib
+          import sys
+          import zipfile
+
+          ipa_path = sys.argv[1]
+          expected = [
+              "Payload/LiveContainer.app/PlugIns/LiveProcess.appex/Info.plist",
+              "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/Info.plist",
+              "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/Info.plist",
+              "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex/Info.plist",
+              "Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist",
+              "Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore",
+              "Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework/SideStoreSupport",
+          ]
+          with zipfile.ZipFile(ipa_path) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"IPA CRC check failed: {bad}")
+              names = set(archive.namelist())
+              missing = [path for path in expected if path not in names]
+              if missing:
+                  raise SystemExit("IPA is missing required files:\n" + "\n".join(missing))
+
+              app = plistlib.loads(archive.read("Payload/LiveContainer.app/Info.plist"))
+              helper_path = "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/Info.plist"
+              helper = plistlib.loads(archive.read(helper_path))
+              bundle_id = app["CFBundleIdentifier"]
+              extension = helper["NSExtension"]
+              if helper["CFBundleIdentifier"] != bundle_id + ".JITHelper":
+                  raise SystemExit("Built-in JIT helper bundle identifier mismatch")
+              if extension.get("NSExtensionPrincipalClass") != "LCBuiltInJITRequestHandler":
+                  raise SystemExit("Built-in JIT helper principal class missing")
+              if extension.get("NSExtensionPointIdentifier") != "com.apple.ar.viewer":
+                  raise SystemExit("Built-in JIT helper extension point mismatch")
+              executable = helper.get("CFBundleExecutable")
+              if not executable or f"Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/{executable}" not in names:
+                  raise SystemExit("Built-in JIT helper executable missing")
+              for script in ("universal.js", "legacy.js"):
+                  path = f"Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/{script}"
+                  if path not in names:
+                      raise SystemExit(f"Built-in JIT script missing: {script}")
+
+              schemes = [
+                  scheme
+                  for item in app.get("CFBundleURLTypes", [])
+                  for scheme in item.get("CFBundleURLSchemes", [])
+              ]
+              if "sidestore" not in schemes:
+                  raise SystemExit("SideStore URL scheme missing")
+          print("PASS: IPA archive integrity")
+          print("PASS: original ShareExtension and LiveProcess are retained")
+          print("PASS: Built-in JIT helper identifier, executable, entry point and scripts")
+          print("PASS: SideStore frameworks and URL scheme retained")
+          PY
+
+      - name: Upload IPA and compiler diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveContainer-iOS27-Home-BuiltInJIT
+          if-no-files-found: warn
+          path: |
+            source/LiveContainer+SideStore.ipa
+            build-xcodebuild.log
