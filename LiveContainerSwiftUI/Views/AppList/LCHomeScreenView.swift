@@ -205,6 +205,7 @@ struct LCHomeScreenView: View {
             }
             .onAppear {
                 LCUtils.appGroupUserDefault.set(MultitaskMode.virtualWindow.rawValue, forKey: "LCMultitaskMode")
+                UserDefaults.standard.set(true, forKey: "LCLaunchMultitaskMaximized")
                 restorePositions()
                 wallpaperRevision += 1
             }
