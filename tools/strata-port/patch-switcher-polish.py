@@ -51,13 +51,13 @@ replace_once(
             })?.appUUID
             self.switcherPreviousAppUUID = self.switcherForegroundAppUUID
 
-            // Capture the active guest from the render server before minimizing it.
+            // Capture the active guest's containing-window snapshot before minimizing it.
             if let foregroundUUID = self.switcherForegroundAppUUID,
                let foregroundApp = self.apps.first(where: { $0.appUUID == foregroundUUID }) {
                 self.captureSwitcherPreview(for: foregroundApp)
             }
             self.minimizeAllWindows()""",
-    "capture foreground guest from render server before minimizing"
+    "capture foreground guest window snapshot before minimizing"
 )
 
 replace_once(
@@ -93,8 +93,8 @@ replace_once(
         })?.appUUID
         guard frontmostUUID == app.appUUID else { return }
 
-        // Guest scenes run out-of-process. Snapshot the containing UIWindow so the
-        // remote guest surface is captured with the same coordinate space as cropRect.
+        // Guest scenes run out-of-process. Snapshot the containing UIWindow and crop
+        // the result using coordinates converted into that same window.
         appWindow.layoutIfNeeded()
         appView.layoutIfNeeded()
         let cropRect = appView.convert(appView.bounds, to: appWindow).intersection(appWindow.bounds)
