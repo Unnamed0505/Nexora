@@ -124,8 +124,6 @@ jobs:
           ! grep -q 'forKey: "LCMultitaskMode"' "$APP_LIST"
           ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
           grep -q 'Memory diagnostics' "$SETTINGS"
-          grep -q 'LCBackgroundKeepAliveSettingsSection()' "$SETTINGS"
-          grep -q 'StrataKeepGuestAlive' source/LiveContainer/LCBootstrap.m
           test -s source/LiveContainerSwiftUI/Views/StrataMemoryOverlay.swift
           grep -q 'Floating memory overlay' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           grep -q 'StrataMemoryOverlay.shared.apply()' source/LiveContainerSwiftUI/Views/LCTabView.swift
@@ -150,11 +148,13 @@ jobs:
               if "audio" not in modes:
                   raise SystemExit(f"Clean LiveContainer background audio capability missing from {name}")
           settings = Path("source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift").read_text()
-          if 'StrataKeepGuestAlive' not in settings:
-              raise SystemExit("Background keep-alive setting was not added")
-          if 'defaultValue: false' not in settings and 'StrataKeepGuestAlive' not in settings:
-              raise SystemExit("Background keep-alive must remain opt-in")
+          if "LCBackgroundKeepAliveSettingsSection" in settings or "StrataKeepGuestAlive" in settings:
+              raise SystemExit("Unrequested background keep-alive UI remains")
           PY
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
+            echo "Unexpected custom audio-session/background keep-alive code was added."
+            exit 1
+          fi
           git -C source diff --check
           echo "PASS: patchers applied to pinned native LiveContainer source."
           git -C source diff --stat
