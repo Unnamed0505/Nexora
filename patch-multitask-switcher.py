@@ -1256,3 +1256,102 @@ replace_once(
 )
 
 print("Three-finger input now routes guest UIWindow → Darwin relay → existing host switcher.")
+
+# Retire the old floating Side Dock. Keep the manager only as the running-app
+# registry and the host for virtual app windows; the right-edge handle is the
+# only multitasking entry point.
+replace_once(
+    """    private func setupDockView() {
+        DispatchQueue.main.async {
+            let dockView = AnyView(MultitaskDockSwiftView()
+                .environmentObject(self))
+            
+            self.hostingController = UIHostingController(rootView: dockView)
+            self.hostingController?.view.autoresizingMask = [.flexibleTopMargin, .flexibleLeftMargin, .flexibleRightMargin, .flexibleBottomMargin]
+            self.hostingController?.view.backgroundColor = .clear
+        }
+    }
+""",
+    """    private func setupDockView() {
+        // The legacy floating dock is intentionally not constructed.
+        // VirtualWindowsHostView remains attached and continues hosting guest scenes.
+        EdgeMultitaskHandleController.shared.start()
+    }
+""",
+    "remove the legacy floating Side Dock while preserving virtual app hosting"
+)
+
+replace_once(
+    """    @objc public func toggleDockCollapse() {
+""",
+    """    @objc public func minimizeForegroundWindowForHome() {
+        DispatchQueue.main.async {
+            let visibleApp = self.windowHostingView.subviews.reversed().first { candidate in
+                !candidate.isHidden && candidate.alpha > 0.1
+                    && self.apps.contains(where: { $0.view === candidate })
+            }
+            let app = visibleApp.flatMap { view in self.apps.first(where: { $0.view === view }) }
+                ?? self.apps.last(where: { app in
+                    guard let view = app.view else { return false }
+                    return !view.isHidden && view.alpha > 0.1
+                })
+            guard let app,
+                  let controller = app.view?._viewDelegate() as? DecoratedAppSceneViewController else {
+                return
+            }
+            controller.minimizeWindow()
+        }
+    }
+
+    @objc public func toggleDockCollapse() {
+""",
+    "return to the native LiveContainer app list from the edge handle"
+)
+
+replace_once(
+    """    private func configureGestures(on handle: EdgeMultitaskHandleView) {
+        guard handle.gestureRecognizers?.isEmpty ?? true else { return }
+        let tap = UITapGestureRecognizer(target: self, action: #selector(openSwitcher))
+        let swipe = UIPanGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
+        swipe.delegate = self
+        handle.addGestureRecognizer(tap)
+        handle.addGestureRecognizer(swipe)
+    }
+""",
+    """    private func configureGestures(on handle: EdgeMultitaskHandleView) {
+        guard handle.gestureRecognizers?.isEmpty ?? true else { return }
+
+        // A short tap minimizes the foreground guest and reveals the existing
+        // LCAppListView. Holding for two seconds opens the card switcher.
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(openSwitcher))
+        hold.minimumPressDuration = 2.0
+        hold.cancelsTouchesInView = true
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(returnToHome))
+        tap.require(toFail: hold)
+
+        handle.addGestureRecognizer(hold)
+        handle.addGestureRecognizer(tap)
+    }
+""",
+    "make a two-second press open the switcher and a quick tap return home"
+)
+
+replace_once(
+    """    @objc private func openSwitcher() {
+        MultitaskDockManager.shared.showAppSwitcher()
+    }
+""",
+    """    @objc private func openSwitcher(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        MultitaskDockManager.shared.showAppSwitcher()
+    }
+
+    @objc private func returnToHome() {
+        MultitaskDockManager.shared.minimizeForegroundWindowForHome()
+    }
+""",
+    "separate long-press switcher launch from quick home return"
+)
+
+
