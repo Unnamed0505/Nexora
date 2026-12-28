@@ -311,7 +311,7 @@ struct LCHomeScreenView: View {
                             .frame(width: tileWidth, height: tileHeight)
                             .position(position)
                             .zIndex(dragOrigins[identifier] == nil ? 0 : 1)
-                            .simultaneousGesture(
+                            .highPriorityGesture(
                                 DragGesture(minimumDistance: 8)
                                     .onChanged { value in
                                         let origin = dragOrigins[identifier] ?? position
