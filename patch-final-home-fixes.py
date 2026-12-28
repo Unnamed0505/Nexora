@@ -132,7 +132,7 @@ replace_once(
 )
 replace_once(
     app_list,
-    ".frame(height: max(0, viewport.size.height - 38 - 26 - (savedHomePageCount > minimumHomePageCount ? 28 : 0)))",
+    ".frame(height: max(0, viewport.size.height - (homePage == homePageCount - 1 ? 38 : 0) - (homePageCount > 1 ? 26 : 0)))",
     ".frame(height: max(0, viewport.size.height - 38 - 26 - (savedHomePageCount > minimumHomePageCount ? 28 : 0)))",
     "reserve the correct space for Add Page, Delete Page, and page indicators"
 )
