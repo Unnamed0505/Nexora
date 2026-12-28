@@ -1,0 +1,97 @@
+name: Validate Strata Deck source port
+
+on:
+  push:
+    branches:
+      - strata-deck-builtin-jit-preserve-native-settings
+    paths:
+      - "codemagic.yaml"
+      - "tools/**"
+      - ".github/workflows/validate-strata-port.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-source-port:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate patcher syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            tools/apply-builtin-jit.py \
+            tools/strata-port/patch-appearance-settings.py \
+            tools/strata-port/patch-background-keepalive.py \
+            tools/strata-port/patch-guest-memory-entitlement.py \
+            tools/strata-port/patch-jit-launch-mode.py \
+            tools/strata-port/patch-launch-performance.py \
+            tools/strata-port/patch-memory-donor.py \
+            tools/strata-port/patch-memory-support.py \
+            tools/strata-port/patch-multitask-switcher.py \
+            tools/strata-port/patch-native-home-preservation.py \
+            tools/strata-port/patch-strata-deck.py \
+            tools/strata-port/patch-switcher-ios27.py \
+            tools/strata-port/patch-switcher-polish.py
+
+      - name: Fetch pinned LiveContainer and Strata sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/LiveContainer/LiveContainer.git source
+          git -C source checkout --detach 527ea7ec64b4a2ac9de4016cc7d20969a32e81f1
+          git -C source submodule update --init --recursive
+          test "$(git -C source rev-parse HEAD)" = "527ea7ec64b4a2ac9de4016cc7d20969a32e81f1"
+
+          git clone --no-checkout https://github.com/huzaifahshahid71-ops/Strata.git strata-memory-source
+          git -C strata-memory-source checkout --detach 3221d76e332ceb1330882b4d55fdb6a1bf565cb0
+          test -s strata-memory-source/LiveContainer/StrataProcessMemory.m
+          test -s strata-memory-source/LiveProcess/StrataGuestMemory.m
+
+      - name: Apply the exact Codemagic patch sequence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/strata-port/patch-multitask-switcher.py source
+          python3 tools/strata-port/patch-memory-donor.py source
+          python3 tools/strata-port/patch-launch-performance.py source
+          python3 tools/strata-port/patch-switcher-polish.py source
+          python3 tools/strata-port/patch-strata-deck.py source
+          python3 tools/strata-port/patch-switcher-ios27.py source
+          python3 tools/apply-builtin-jit.py source
+          python3 tools/strata-port/patch-jit-launch-mode.py source
+          python3 tools/strata-port/patch-memory-support.py source strata-memory-source
+          python3 tools/strata-port/patch-guest-memory-entitlement.py source
+          python3 tools/strata-port/patch-native-home-preservation.py source
+          python3 tools/strata-port/patch-appearance-settings.py source
+          python3 tools/strata-port/patch-background-keepalive.py source
+
+          SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
+          APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+          GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
+          test "$(grep -c 'Label("Home Screen wallpaper", systemImage: "photo")' "$SETTINGS")" -eq 1
+          grep -q 'LCHomeWallpaperStore.save(image)' "$SETTINGS"
+          grep -q 'LCNativeGridIconScale' "$APP_LIST"
+          grep -q 'iconScale: iconScale' "$GRID"
+          grep -q 'LCCustomAppIconStore' source/LiveContainerSwiftUI/Views/AppList/LCAppIconCell.swift
+          grep -q 'Change App Icon' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
+          grep -q 'LCMultitaskSettingView()' "$SETTINGS"
+          grep -q 'Memory diagnostics' "$SETTINGS"
+          grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
+          grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
+          ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
+          ! grep -R -i 'BariStore|baristore|a-Shell' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
+          git -C source diff --check
+          echo "PASS: patchers applied to the pinned native LiveContainer source."
+          git -C source diff --stat
