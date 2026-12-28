@@ -232,6 +232,8 @@ workflows:
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.h
           grep -q '+ (BOOL)builtInJITGuestCanDebug' source/LiveContainerSwiftUI/Utilities/LCUtils.m
+          grep -Fq '#import "../../LiveContainer/LCMachOUtils.h"' source/LiveContainerSwiftUI/Utilities/LCUtils.m
+          grep -q 'LiveProcess debugging permission available' source/LiveContainerSwiftUI/Views/LCBuiltInJIT.swift
           grep -q 'LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Views/LCBuiltInJIT.swift
           grep -q 'operation == "enable" && !LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Views/LCBuiltInJIT.swift
           grep -q 'LCUtils.builtInJITGuestCanDebug()' source/LiveContainerSwiftUI/Models/LCAppModel.swift
