@@ -196,18 +196,24 @@ workflows:
           if not host_gesture or "addGestureRecognizer" in host_gesture.group("body"):
               raise SystemExit("Host must not install a duplicate touch recognizer on top of the guest relay")
           print("PASS: no duplicate host-side guest-window recognizer")
+          switcher = re.search(r"@objc public func showAppSwitcher\(\) \{(?P<body>.*?)\n    \}", dock, re.S)
+          if not switcher:
+              raise SystemExit("Could not inspect Strata Deck showAppSwitcher")
+          switcher_body = switcher.group("body")
+          capture_at = switcher_body.find("snapshotView(afterScreenUpdates: false)")
+          minimize_at = switcher_body.find("self.minimizeAllWindows()")
+          if capture_at < 0 or minimize_at < 0 or capture_at > minimize_at:
+              raise SystemExit("Switcher previews must be captured before guest windows are minimized")
           minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
           if not minimize:
               raise SystemExit("Could not inspect DecoratedAppSceneViewController.minimizeWindow")
           body = minimize.group("body")
-          if "cacheSwitcherPreviewForAppUUID" not in body:
-              raise SystemExit("Switcher preview must be cached before hiding the guest window")
           forbidden = ("terminate", "appSceneVCAppDidExit", "invalidate", "exit(0)", "kill(")
           if any(token in body for token in forbidden):
               raise SystemExit("Minimize action unexpectedly terminates or invalidates the guest process")
           if "self.view.hidden = YES;" not in body or "self.view.alpha = 0;" not in body:
               raise SystemExit("Minimize action no longer uses the native hide-only behavior")
-          print("PASS: Strata Deck minimize only hides the guest window; it does not terminate the guest process")
+          print("PASS: previews captured before native hide-only minimize; guest process remains alive")
           PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
