@@ -170,7 +170,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
         )
     }
 
-    fileprivate func makeUIView(context: Context) -> LCHomeAppTileControl {
+    func makeUIView(context: Context) -> LCHomeAppTileControl {
         let control = LCHomeAppTileControl(frame: .zero)
         control.addTarget(context.coordinator, action: #selector(Coordinator.didTap), for: .touchUpInside)
         control.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
@@ -178,7 +178,7 @@ struct LCHomeAppIconTile: UIViewRepresentable {
         return control
     }
 
-    fileprivate func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
+    func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
         context.coordinator.update(
             app: app,
             menuForApp: menuForApp,
