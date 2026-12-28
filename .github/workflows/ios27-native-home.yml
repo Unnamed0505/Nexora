@@ -55,7 +55,23 @@ jobs:
           test "$actual" = "$LC_SOURCE_REVISION"
           test -f source/LiveContainer.xcodeproj/project.pbxproj
           test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          info = plistlib.loads(Path("source/LiveContainer/Info.plist").read_bytes())
+          if info.get("CFBundleIdentifier") != "com.kdt.livecontainer":
+              raise SystemExit("Unexpected upstream LiveContainer bundle identifier")
+          if info.get("CFBundleShortVersionString") != "3.8.18":
+              raise SystemExit("The pinned source does not match the uploaded 3.8.18 IPA")
+          print("PASS: clean LiveContainer 3.8.18 source")
+          PY
           echo "Verified clean LiveContainer source: $actual"
+
+      - name: Validate patcher syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/apply-builtin-jit.py tools/apply-ios27-native-home.py
 
       - name: Apply the neutral Built-in JIT integration
         shell: bash
@@ -63,6 +79,7 @@ jobs:
           set -euo pipefail
           test -f tools/apply-builtin-jit.py
           python3 tools/apply-builtin-jit.py source
+          grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
 
       - name: Apply only the requested iOS 27 Home and Switcher changes
         shell: bash
