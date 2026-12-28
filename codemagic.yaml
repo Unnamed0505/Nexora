@@ -68,7 +68,9 @@ workflows:
             tools/strata-port/patch-multitask-switcher.py \
             tools/strata-port/patch-switcher-polish.py \
             tools/strata-port/patch-strata-deck.py \
+            tools/strata-port/patch-switcher-polish.py \
             tools/strata-port/patch-switcher-ios27.py \
+            tools/strata-port/patch-appearance-settings.py \
             tools/strata-port/patch-memory-donor.py \
             tools/strata-port/patch-memory-support.py \
             tools/strata-port/add-memory-entitlement-request.py \
@@ -109,6 +111,8 @@ workflows:
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
           grep -q 'LCMultitaskSettingView()' "$SETTINGS"
+          grep -q 'LCInterfaceTheme' "$SETTINGS"
+          grep -q 'preferredColorScheme' source/LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
           grep -q 'LCStorageManagementView()' "$SETTINGS"
           grep -q 'LCDataManagementView()' "$SETTINGS"
