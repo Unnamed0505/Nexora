@@ -706,7 +706,7 @@ replace_once(
 replace_once(
     root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift",
     "import SwiftUI",
-    "import SwiftUI\\nimport Darwin",
+    "import SwiftUI\nimport Darwin",
     "import Darwin for stopping an abandoned JIT guest process",
 )
 
