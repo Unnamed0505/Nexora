@@ -661,6 +661,7 @@ replace_once(
     "pause the guest until the separate debugger helper attaches",
 )
 
+model = root / "LiveContainerSwiftUI/Models/LCAppModel.swift"
 replace_once(
     model,
     """        if jitNeeded {
