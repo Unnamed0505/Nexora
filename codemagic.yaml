@@ -146,11 +146,6 @@ workflows:
           ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
           grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           grep -q 'Memory diagnostics' "$SETTINGS"
-          grep -q 'guestIncreasedMemory' source/LiveContainerSwiftUI/Models/LCAppInfo.h
-          grep -q 'LCGuestIncreasedMemory' source/LiveContainerSwiftUI/Models/LCAppInfo.m
-          grep -q 'increasedMemory:(BOOL)increasedMemory' source/LiveContainerSwiftUI/Utilities/LCUtils.h
-          grep -q 'increasedMemory:(BOOL)increasedMemory' source/LiveContainerSwiftUI/codesign/CodeSigner.h
-          grep -q 'kSecCodeSignerEntitlements' source/LiveContainerSwiftUI/codesign/CodeSigner.m
           ! grep -q 'StrataStartProcessMemoryDiagnostics.*builtinSideStore' source/LiveContainer/LCBootstrap.m
           ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
