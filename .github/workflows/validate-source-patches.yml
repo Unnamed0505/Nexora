@@ -107,6 +107,8 @@ jobs:
             'ShareExtension/EXExtensionContextImplementationHook.m' \
             'ShareExtension/LCBuiltInJITScriptSafety.swift' \
             'ShareExtension/LCBuiltInJITWorker.swift' \
+            'ShareExtension/legacy.js' \
+            'ShareExtension/universal.js' \
             'ShareExtension/StikJIT/BundledScript.swift' \
             'ShareExtension/StikJIT/DDISession.swift' \
             'ShareExtension/StikJIT/DeveloperDiskImageService.swift' \
