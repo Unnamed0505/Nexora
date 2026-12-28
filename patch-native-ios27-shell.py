@@ -204,7 +204,8 @@ replace_between(
     "\n                }\n\n                VStack {",
     """                    GeometryReader { desktop in
                         ZStack(alignment: .topLeading) {
-                            ForEach(Array(filteredApps.enumerated()), id: \\.element) { index, app in
+                            ForEach(filteredApps, id: \\.self) { app in
+                                let index = filteredApps.firstIndex(of: app) ?? 0
                                 let identifier = homeTileIdentifier(for: app)
                                 let defaultPosition = defaultHomePosition(index: index, width: desktop.size.width)
                                 let currentPosition = homeFreePositions[identifier] ?? defaultPosition
