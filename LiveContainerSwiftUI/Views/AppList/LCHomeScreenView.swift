@@ -78,7 +78,7 @@ enum LCHomeCustomIconStore {
 
 struct LCHomePhotoPicker: UIViewControllerRepresentable {
     let onPick: (UIImage) -> Void
-    public func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
 
     func makeUIViewController(context: Context) -> PHPickerViewController {
         var configuration = PHPickerConfiguration()
@@ -107,7 +107,7 @@ struct LCHomePhotoPicker: UIViewControllerRepresentable {
     }
 }
 
-public final class LCHomeAppTileControl: UIControl {
+final class LCHomeAppTileControl: UIControl {
     let iconView = UIImageView()
     let titleLabel = UILabel()
 
@@ -134,7 +134,7 @@ public final class LCHomeAppTileControl: UIControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    public override func layoutSubviews() {
+    override func layoutSubviews() {
         super.layoutSubviews()
         let side: CGFloat = 60
         iconView.frame = CGRect(x: (bounds.width - side) / 2, y: 2, width: side, height: side)
@@ -150,7 +150,7 @@ public final class LCHomeAppTileControl: UIControl {
     }
 }
 
-public struct LCHomeAppIconTile: UIViewRepresentable {
+struct LCHomeAppIconTile: UIViewRepresentable {
     let app: LCAppModel
     let menuForApp: (LCAppModel) -> UIMenu
     let iconIdentifier: String
@@ -159,7 +159,7 @@ public struct LCHomeAppIconTile: UIViewRepresentable {
     let onChangeIcon: () -> Void
     let onResetIcon: () -> Void
 
-    public func makeCoordinator() -> Coordinator {
+    func makeCoordinator() -> Coordinator {
         Coordinator(
             app: app,
             menuForApp: menuForApp,
@@ -170,7 +170,7 @@ public struct LCHomeAppIconTile: UIViewRepresentable {
         )
     }
 
-    public func makeUIView(context: Context) -> LCHomeAppTileControl {
+    func makeUIView(context: Context) -> LCHomeAppTileControl {
         let control = LCHomeAppTileControl(frame: .zero)
         control.addTarget(context.coordinator, action: #selector(Coordinator.didTap), for: .touchUpInside)
         control.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
@@ -178,7 +178,7 @@ public struct LCHomeAppIconTile: UIViewRepresentable {
         return control
     }
 
-    public func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
+    func updateUIView(_ control: LCHomeAppTileControl, context: Context) {
         context.coordinator.update(
             app: app,
             menuForApp: menuForApp,
@@ -190,7 +190,7 @@ public struct LCHomeAppIconTile: UIViewRepresentable {
         control.configure(image: image, title: app.displayName)
     }
 
-    public final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
+    final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
         private var app: LCAppModel
         private var menuForApp: (LCAppModel) -> UIMenu
         private var iconIdentifier: String
@@ -232,7 +232,7 @@ public struct LCHomeAppIconTile: UIViewRepresentable {
 
         @objc func didTap() { onLaunch() }
 
-        public func contextMenuInteraction(
+        func contextMenuInteraction(
             _ interaction: UIContextMenuInteraction,
             configurationForMenuAtLocation location: CGPoint
         ) -> UIContextMenuConfiguration? {
