@@ -697,6 +697,14 @@ replace_once(
     "add Built-in JIT pairing and connection settings",
 )
 
+# Explicitly import Darwin for kill(2)/SIGKILL in the JIT cancellation path.
+replace_once(
+    root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift",
+    "import Combine\\nimport SwiftUI",
+    "import Combine\\nimport Darwin\\nimport SwiftUI",
+    "import Darwin for stopping an abandoned JIT guest process",
+)
+
 # Add the Built-in JIT path to the PID-based launcher. It waits for the helper
 # attachment before allowing AppSceneViewController to present the guest UI.
 replace_once(
