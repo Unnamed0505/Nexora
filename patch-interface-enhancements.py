@@ -33,7 +33,7 @@ replace_once(
                             Button {
                                 let nextPage = savedHomePageCount
                                 savedHomePageCount += 1
-                                withAnimation(.easeInOut(duration: 0.22)) {
+                                withAnimation(.easeInOut(duration: 0.32)) {
                                     homePage = nextPage
                                 }
                             } label: {
@@ -60,7 +60,7 @@ replace_once(
                                         .frame(width: page == homePage ? 16 : 6, height: 6)
                                         .contentShape(Rectangle().size(width: 18, height: 18))
                                         .onTapGesture {
-                                            withAnimation(.easeInOut(duration: 0.20)) {
+                                            withAnimation(.easeInOut(duration: 0.32)) {
                                                 homePage = page
                                             }
                                         }
