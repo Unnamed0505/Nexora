@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: ios27-native-home-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   LC_SOURCE_REPOSITORY: LiveContainer/LiveContainer
