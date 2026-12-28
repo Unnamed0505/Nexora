@@ -99,7 +99,7 @@ void StrataStartGuestMemoryOverlaySampler(NSString *group, NSString *role, NSStr
 live_main = root / "LiveProcess/main.m"
 replace_once(
     live_main,
-    '    StrataStartGuestMemoryDiagnostics([LCSharedUtils appGroupID], [(NSString *)(appInfo[@"selected"] ?: @"Guest") lastPathComponent]);',
+    '    StrataStartGuestMemoryDiagnostics([LCSharedUtils appGroupID], (NSString *)(appInfo[@"selected"] ?: @"Guest"));',
     '    StrataStartGuestMemoryOverlaySampler([LCSharedUtils appGroupID], @"app", (NSString *)(appInfo[@"selected"] ?: @"Guest"));\n'
     '    StrataStartGuestMemoryDiagnostics([LCSharedUtils appGroupID], (NSString *)(appInfo[@"selected"] ?: @"Guest"));',
     "start guest process overlay sampling"
