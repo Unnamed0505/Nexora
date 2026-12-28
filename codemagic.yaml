@@ -4,12 +4,38 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
+      groups:
+        - telegram
       xcode: latest
       vars:
         SOURCE_REF: main
     scripts:
       - name: Build unsigned LiveContainer IPA with Native paging
         script: bash scripts/codemagic-build.sh
+      - name: Send IPA to Telegram
+        script: |
+          set -euo pipefail
+
+          IPA="$CM_BUILD_DIR/source/LiveContainer+SideStore.ipa"
+          FILENAME="LiveContainer-Home-v35-Native-Paging.ipa"
+          if [ ! -s "$IPA" ]; then
+            IPA="$CM_BUILD_DIR/source/LiveContainer.ipa"
+            FILENAME="LiveContainer-Home-v35-Native-Paging.ipa"
+          fi
+          test -s "$IPA"
+
+          : "${TELEGRAM_BOT_TOKEN:?Add TELEGRAM_BOT_TOKEN to the Codemagic environment group telegram}"
+          TELEGRAM_TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+
+          if ! printf '%s' "$TELEGRAM_TOKEN" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]+$'; then
+            echo "TELEGRAM_BOT_TOKEN has an invalid format."
+            exit 1
+          fi
+
+          curl --fail-with-body --silent --show-error --max-time 300 \
+            --form "chat_id=6718645649" \
+            --form "document=@${IPA};type=application/octet-stream;filename=${FILENAME}" \
+            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument"
     artifacts:
       - source/LiveContainer.ipa
       - source/LiveContainer+SideStore.ipa
