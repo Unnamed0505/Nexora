@@ -107,6 +107,8 @@ workflows:
           grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
           test "$(grep -c 'Choose Wallpaper' "$SETTINGS")" -eq 1
+          grep -q 'LCNativeHomeColumns' "$SETTINGS"
+          grep -q 'LCNativeHomeIconScale' "$SETTINGS"
           grep -q 'LCHomePhotoPicker' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'LCHomeWallpaperStore.save(image)' "$SETTINGS"
           grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
