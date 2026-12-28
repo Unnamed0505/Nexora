@@ -39,6 +39,7 @@ jobs:
             tools/strata-port/patch-launch-performance.py \
             tools/strata-port/patch-memory-donor.py \
             tools/strata-port/patch-memory-support.py \
+            tools/strata-port/patch-memory-overlay.py \
             tools/strata-port/patch-multitask-switcher.py \
             tools/strata-port/patch-native-home-preservation.py \
             tools/strata-port/patch-strata-deck.py \
@@ -81,6 +82,7 @@ jobs:
           python3 tools/apply-builtin-jit.py source
           python3 tools/strata-port/patch-jit-launch-mode.py source
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
+          python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
           python3 tools/strata-port/patch-guest-memory-entitlement.py source
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
@@ -97,6 +99,9 @@ jobs:
           grep -q 'Change App Icon' source/LiveContainerSwiftUI/Views/AppList/LCAppActions.swift
           grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           grep -q 'Memory diagnostics' "$SETTINGS"
+          grep -q 'Floating memory overlay' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
+          grep -q 'StrataMemoryOverlay.shared.apply()' source/LiveContainerSwiftUI/Views/LCTabView.swift
+          grep -q 'StrataStartGuestMemoryOverlaySampler' source/LiveProcess/main.m
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
