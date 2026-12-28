@@ -171,6 +171,16 @@ for name in stikjit_swift:
         base_replacements,
     )
 
+# Ensure every StikJIT Swift source references the neutral LiveContainer name
+# for the script-safety helper, even if a future upstream file changes its order.
+for vendor_swift in (root / "ShareExtension/StikJIT").glob("*.swift"):
+    source = vendor_swift.read_text()
+    source = source.replace("StrataJITScriptSafety", "LCBuiltInJITScriptSafety")
+    if "StrataJITScriptSafety" in source:
+        raise SystemExit(f"Unrenamed Strata JIT script-safety reference in {vendor_swift}")
+    vendor_swift.write_text(source)
+    print(f"Verified Built-in JIT script-safety references: {vendor_swift.name}")
+
 # BundledScript resolves these files from the helper extension's main bundle.
 # Without universal.js the debugger can attach but the TXM/SPTM JIT bootstrap fails.
 for name in ("universal.js", "legacy.js"):
