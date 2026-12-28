@@ -396,8 +396,8 @@ replace_once(
 replace_once(
     banner,
     '        baseLayer.backgroundColor = color.withAlphaComponent(isSigning ? 0.2 : 1).cgColor',
-    '        baseLayer.backgroundColor = isSigning ? color.withAlphaComponent(0.28).cgColor : UIColor.clear.cgColor',
-    'transparent icon launch target'
+    '        baseLayer.backgroundColor = UIColor.clear.cgColor',
+    'transparent icon launch target for every app state'
 )
 replace_once(
     banner,
@@ -536,12 +536,6 @@ replace_once(
     "use the transparent icon launch surface"
 )
 
-replace_once(
-    banner,
-    "        baseLayer.backgroundColor = isSigning ? color.withAlphaComponent(0.28).cgColor : UIColor.clear.cgColor",
-    "        baseLayer.backgroundColor = UIColor.clear.cgColor",
-    "keep the app icon surface transparent while signing"
-)
 replace_once(
     banner,
     "        progressCircleLayer.isHidden = !isSigning",
