@@ -140,7 +140,8 @@ replace_once(
     '                )) {\n'
     '                    Label("Floating memory overlay", systemImage: "gauge.with.needle")\n'
     '                }\n'
-    '                Text("Shows live memory footprint and available headroom for LiveContainer and guest processes. Touches pass through the overlay.")\n',
+    '                Text("Shows live memory footprint and available headroom for LiveContainer and guest processes. Touches pass through the overlay.")\n'
+    '                    .font(.footnote).foregroundStyle(.secondary)\n',
     "add optional floating memory overlay control to diagnostics"
 )
 
