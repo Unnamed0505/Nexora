@@ -159,6 +159,8 @@ workflows:
               "Payload/LiveContainer.app/PlugIns/LiveProcess.appex/Info.plist",
               "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/Info.plist",
               "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/Info.plist",
+              "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/universal.js",
+              "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/legacy.js",
               "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex/Info.plist",
               "Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist",
               "Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension",
@@ -215,7 +217,7 @@ workflows:
           print("SideStoreSupport framework: present")
           print("SideStore LiveWidgetExtension: present")
           print("LiveProcess, ShareExtension, LaunchAppExtension: present")
-          print("Built-in JIT helper bundle ID, entry point and binary: present")
+          print("Built-in JIT helper bundle ID, entry point, executable and JIT scripts: present")
           print("SideStore App Group and URL scheme: present")
           PY
 
