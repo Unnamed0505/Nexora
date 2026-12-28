@@ -46,12 +46,12 @@ replace_once(
         filteredApps.compactMap { sharedAppSortManager.getUniqueIdentifier(for: $0) }
     }
 
-    private func normalizedHomeGridSlots() -> [String] {
+    private func normalizedHomeGridSlots(from storedSlots: [String]) -> [String] {
         let validIDs = Set(homeGridAppIdentifiers)
         var slots: [String] = []
         var seen = Set<String>()
 
-        for slot in savedHomeGridSlots {
+        for slot in storedSlots {
             if slot == emptyHomeGridSlot {
                 slots.append(slot)
             } else if validIDs.contains(slot), seen.insert(slot).inserted {
@@ -78,7 +78,8 @@ replace_once(
     }
 
     private func syncHomeGridSlots() {
-        let normalized = normalizedHomeGridSlots()
+        let sourceSlots = homeGridSlots.isEmpty ? savedHomeGridSlots : homeGridSlots
+        let normalized = normalizedHomeGridSlots(from: sourceSlots)
         if homeGridSlots != normalized {
             homeGridSlots = normalized
         }
