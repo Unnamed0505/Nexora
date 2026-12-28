@@ -160,7 +160,7 @@ settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
     "                if sharedModel.multiLCStatus != 2 {",
-    "                LCBackgroundKeepAliveSettingsSection()\\n                if sharedModel.multiLCStatus != 2 {",
+    "                LCBackgroundKeepAliveSettingsSection()\n                if sharedModel.multiLCStatus != 2 {",
     "add background keep-alive beside native Home Screen and multitasking settings"
 )
 if "private struct LCBackgroundKeepAliveSettingsSection: View" in settings.read_text():
