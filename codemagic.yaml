@@ -170,6 +170,7 @@ workflows:
           PY
           python3 - <<'PY'
           from pathlib import Path
+          import re
           root = Path("source")
           project_path = root / "LiveContainer.xcodeproj/project.pbxproj"
           project = project_path.read_text()
@@ -180,47 +181,61 @@ workflows:
           if ts < 0 or te < 0:
               raise SystemExit("LiveContainerShared target block not found")
           target = project[ts:te]
-          required_groups = (
-              "1768BBF030A9B61D0037D5C8 /* LivePlugInSupport */",
-              "E1292C1A2DCA48F00065E12D /* Tweaks */",
-          )
-          missing = [group for group in required_groups if group not in target]
-          if missing:
-              raise SystemExit("Clean LiveContainerShared synchronized groups missing: " + ", ".join(missing))
-          if "fileSystemSynchronizedGroups = ();" in target:
-              raise SystemExit("LiveContainerShared synchronized source groups were unexpectedly disabled")
-          print("PASS: preserve native LivePlugInSupport and Tweaks synchronized groups")
-          relative = "LiveContainer/StrataProcessMemory.m"
-          if not (root / relative).is_file():
-              raise SystemExit("Required Strata memory source missing: " + relative)
-          build_id = "C50000000000000000000001"
-          file_id = "D50000000000000000000001"
-          build_line = f"\t\t{build_id} /* StrataProcessMemory.m in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* StrataProcessMemory.m */; }};\n"
-          file_line = f"\t\t{file_id} /* StrataProcessMemory.m */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = {relative}; sourceTree = SOURCE_ROOT; }};\n"
-          if build_id not in project:
-              project = project.replace("/* End PBXBuildFile section */", build_line + "/* End PBXBuildFile section */", 1)
-          if file_id not in project:
-              project = project.replace("/* End PBXFileReference section */", file_line + "/* End PBXFileReference section */", 1)
+          target, count = re.subn(r"fileSystemSynchronizedGroups = \(.*?\);", "fileSystemSynchronizedGroups = ();", target, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not isolate LiveContainerShared synchronized groups")
+          project = project[:ts] + target + project[te:]
+          sources = [
+              ("LiveContainer/LivePlugInSupport/LivePlugInServer.m", "sourcecode.c.objc"),
+              ("LiveContainer/LivePlugInSupport/NSExtension+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/Dead10ccFix.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/Dyld.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/IDFV.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSBundle+FixCydiaSubstrate.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSFileManager+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSURLSessionConfiguration+GuestHooks.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/NSUserDefaults.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/SecItem.m", "sourcecode.c.objc"),
+              ("LiveContainer/Tweaks/mach_excServer.c", "sourcecode.c.c"),
+              ("LiveContainer/StrataProcessMemory.m", "sourcecode.c.objc"),
+              ("litehook/src/litehook.c", "sourcecode.c.c"),
+          ]
+          ref_lines, build_lines, phase_lines, required = [], [], [], []
           phase_marker = "E1292BD22DCA3B660065E12D /* Sources */ = {"
           ps = project.find(phase_marker)
           pe = project.find("\n\t\t};", ps)
           if ps < 0 or pe < 0:
               raise SystemExit("LiveContainerShared Sources phase not found")
           phase = project[ps:pe]
-          if build_id not in phase:
-              anchor = "files = ("
-              pos = phase.find(anchor)
-              if pos < 0:
-                  raise SystemExit("LiveContainerShared Sources file list not found")
-              pos += len(anchor)
-              phase = phase[:pos] + "\n\t\t\t\t" + build_id + " /* StrataProcessMemory.m in Sources */,\n" + phase[pos:]
+          for index, (relative, file_type) in enumerate(sources, start=1):
+              if not (root / relative).is_file():
+                  raise SystemExit("Required LiveContainerShared source missing: " + relative)
+              file_id = f"D6000000000000000000{index:04X}"
+              build_id = f"C6000000000000000000{index:04X}"
+              if len(file_id) != 24 or len(build_id) != 24:
+                  raise SystemExit("Generated PBX identifier has invalid length")
+              if file_id not in project:
+                  ref_lines.append(f"\t\t{file_id} /* {Path(relative).name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; path = {relative}; sourceTree = SOURCE_ROOT; }};\n")
+              if build_id not in project:
+                  build_lines.append(f"\t\t{build_id} /* {Path(relative).name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {Path(relative).name} */; }};\n")
+              if build_id not in phase:
+                  phase_lines.append(f"\t\t\t\t{build_id} /* {Path(relative).name} in Sources */,\n")
+              required.append(build_id)
+          if ref_lines:
+              project = project.replace("/* End PBXFileReference section */", "".join(ref_lines) + "/* End PBXFileReference section */", 1)
+          if build_lines:
+              project = project.replace("/* End PBXBuildFile section */", "".join(build_lines) + "/* End PBXBuildFile section */", 1)
+          if phase_lines:
+              phase = phase.replace("files = (", "files = (\n" + "".join(phase_lines), 1)
               project = project[:ps] + phase + project[pe:]
           ps = project.find(phase_marker)
           pe = project.find("\n\t\t};", ps)
-          if build_id not in project[ps:pe]:
-              raise SystemExit("StrataProcessMemory.m was not registered in LiveContainerShared Sources")
+          phase = project[ps:pe]
+          missing = [item for item in required if item not in phase]
+          if missing:
+              raise SystemExit("Explicit LiveContainerShared source registration failed: " + ", ".join(missing))
           project_path.write_text(project)
-          print("PASS: StrataProcessMemory.m explicitly compiled by LiveContainerShared; native guest-hook groups remain enabled")
+          print("PASS: LiveContainerShared explicitly compiles all 13 hook, memory and LiteHook source files")
           PY
           plutil -lint source/LiveContainer.xcodeproj/project.pbxproj
           test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
