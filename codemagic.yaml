@@ -175,7 +175,24 @@ workflows:
 
           test -s "$IPA"
           test -n "$TELEGRAM_BOT_TOKEN"
-          test -n "$TELEGRAM_CHAT_ID"
+
+          UPDATES="$(curl --fail --silent --show-error \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates")"
+
+          TELEGRAM_CHAT_ID="$(printf '%s' "$UPDATES" | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          if not data.get("ok"):
+              raise SystemExit("Telegram getUpdates failed")
+          updates = data.get("result", [])
+          for update in reversed(updates):
+              message = update.get("message") or update.get("channel_post")
+              if message and message.get("chat", {}).get("id") is not None:
+                  print(message["chat"]["id"])
+                  break
+          else:
+              raise SystemExit("No Telegram chat found. Send a message to your bot first.")
+          ')"
 
           curl --fail --silent --show-error \
             --request POST \
