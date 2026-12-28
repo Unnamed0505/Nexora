@@ -72,6 +72,7 @@ workflows:
             tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-memory-donor.py \
             tools/strata-port/patch-memory-support.py \
+            tools/strata-port/patch-guest-memory-entitlement.py \
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-launch-performance.py \
             tools/strata-port/patch-background-keepalive.py \
@@ -87,6 +88,7 @@ workflows:
           python3 tools/strata-port/patch-jit-launch-mode.py source
           # Keep generic host/guest memory diagnostics; do not carry BariStore-granted entitlements.
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
+          python3 tools/strata-port/patch-guest-memory-entitlement.py source
           grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
           python3 - <<'PY'
           from pathlib import Path
@@ -143,6 +145,11 @@ workflows:
           ! grep -q 'LCLaunchMultitaskMaximized' "$APP_LIST"
           grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           grep -q 'Memory diagnostics' "$SETTINGS"
+          grep -q 'guestIncreasedMemory' source/LiveContainerSwiftUI/Models/LCAppInfo.h
+          grep -q 'LCGuestIncreasedMemory' source/LiveContainerSwiftUI/Models/LCAppInfo.m
+          grep -q 'increasedMemory:(BOOL)increasedMemory' source/LiveContainerSwiftUI/Utilities/LCUtils.h
+          grep -q 'increasedMemory:(BOOL)increasedMemory' source/LiveContainerSwiftUI/codesign/CodeSigner.h
+          grep -q 'kSecCodeSignerEntitlements' source/LiveContainerSwiftUI/codesign/CodeSigner.m
           ! grep -q 'StrataStartProcessMemoryDiagnostics.*builtinSideStore' source/LiveContainer/LCBootstrap.m
           ! grep -q 'SideStore' source/LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
