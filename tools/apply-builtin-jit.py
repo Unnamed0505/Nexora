@@ -137,24 +137,13 @@ replace_once(
     "use the Swift-imported Built-in JIT helper start selector"
 )
 
-# Fail before Xcode if Swift's imported Objective-C selectors or the launch
-# progress UI regress to names/properties that do not exist in this source.
+# Validate selector spellings immediately; validate the native presenter only
+# after the launch integration below has actually been applied.
 builtin_source = builtin_view.read_text()
 if "LCUtils.startBuilt(inJITHelper:" not in builtin_source:
     raise SystemExit("Built-in JIT start selector was not Swift-renamed")
 if "LCUtils.stopBuilt(inJITHelper:" not in builtin_source:
     raise SystemExit("Built-in JIT stop selector was not Swift-renamed")
-
-operations_source = (root / "LiveContainerSwiftUI/Views/AppList/LCAppListOperations.swift").read_text()
-jit_launch_start = operations_source.index("func jitLaunch(withPID pid:")
-jit_launch_end = operations_source.index("\n    func handleURL(", jit_launch_start)
-jit_launch_body = operations_source[jit_launch_start:jit_launch_end]
-for stale_name in ("jitAlert", "errorInfo", "errorShow"):
-    if stale_name in jit_launch_body:
-        raise SystemExit(f"Stale Built-in JIT launch reference remains: {stale_name}")
-if "promptPresenter" not in jit_launch_body or "showError(" not in jit_launch_body:
-    raise SystemExit("Built-in JIT launch is not wired to the native progress presenter")
-print("PASS: Built-in JIT Swift selectors and native launch presenter")
 replace_once(
     builtin_view,
     "import Foundation\nimport Combine",
@@ -877,6 +866,18 @@ replace_once(
         await MainActor.run {""",
     "start the Built-in JIT helper in the existing native progress sheet"
 )
+
+# Validate the final patched launch body, not the untouched upstream source.
+operations_source = (root / "LiveContainerSwiftUI/Views/AppList/LCAppListOperations.swift").read_text()
+jit_launch_start = operations_source.index("func jitLaunch(withPID pid:")
+jit_launch_end = operations_source.index("\n    func handleURL(", jit_launch_start)
+jit_launch_body = operations_source[jit_launch_start:jit_launch_end]
+for stale_name in ("jitAlert", "errorInfo", "errorShow"):
+    if stale_name in jit_launch_body:
+        raise SystemExit(f"Stale Built-in JIT launch reference remains: {stale_name}")
+if "promptPresenter" not in jit_launch_body or "showError(" not in jit_launch_body:
+    raise SystemExit("Built-in JIT launch is not wired to the native progress presenter")
+print("PASS: Built-in JIT Swift selectors and native launch presenter")
 
 # Add the helper builder. It clones the already-built ShareExtension but makes
 # the clone a headless JIT app extension with its own bundle identifier.
