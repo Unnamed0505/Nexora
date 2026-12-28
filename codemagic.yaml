@@ -124,6 +124,7 @@ workflows:
           test "$(grep -c 'Label("Home Screen wallpaper", systemImage: "photo")' "$SETTINGS")" -eq 1
           grep -q 'LCHomeWallpaperStore.save(image)' "$SETTINGS"
           grep -q 'LCHomeWallpaperStore' "$GRID"
+          grep -q 'LCHomeWallpaperDidChange' "$GRID"
           grep -q 'LCIconColumns' "$APP_LIST"
           grep -q 'LCIconColumns' "$SETTINGS"
           grep -q 'search.searchResultsUpdater = self' "$APP_LIST"
