@@ -175,7 +175,7 @@ workflows:
               if needle not in source:
                   raise SystemExit(f"Touch-safety check failed: {label}; missing {needle!r}")
               print(f"PASS: {label}")
-          minimize = re.search(r"- \\(void\\)minimizeWindow \\{(?P<body>.*?)\\n\\}", decorated, re.S)
+          minimize = re.search(r"- \(void\)minimizeWindow \{(?P<body>.*?)\n\}", decorated, re.S)
           if not minimize:
               raise SystemExit("Could not inspect DecoratedAppSceneViewController.minimizeWindow")
           body = minimize.group("body")
