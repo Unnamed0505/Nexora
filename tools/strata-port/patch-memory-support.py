@@ -34,9 +34,26 @@ for relative in (
 ):
     copy_file(relative)
 
-# LiveProcess uses the StrataProcessMemory implementation already linked into
-# LiveContainerShared.framework. Keep a single definition and call it from the
-# extension through the framework dependency already present in the Xcode project.
+# LiveContainer and LiveProcess are separate link targets. The sampler is
+# compiled into the host target above; compile a second copy into LiveProcess
+# so the extension does not depend on symbols that only exist in the host binary.
+host_impl = root / "LiveContainer/StrataProcessMemory.m"
+host_header = root / "LiveContainer/StrataProcessMemory.h"
+guest_impl = root / "LiveProcess/StrataProcessMemory.m"
+guest_header = root / "LiveProcess/StrataProcessMemory.h"
+for source, target in ((host_impl, guest_impl), (host_header, guest_header)):
+    if not source.is_file():
+        raise SystemExit(f"Memory sampler source is missing: {source}")
+    target.write_text(source.read_text())
+    print(f"Added LiveProcess-local memory sampler source: {target.name}")
+
+guest_wrapper = root / "LiveProcess/StrataGuestMemory.m"
+replace_once(
+    guest_wrapper,
+    '#import "../LiveContainer/StrataProcessMemory.h"',
+    '#import "StrataProcessMemory.h"',
+    "use the LiveProcess-local memory sampler declarations"
+)
 
 # Keep Game Mode declared on the actual host app. On iOS 27 this is relevant
 # to the memory budget available to guest code hosted by LiveContainer.
