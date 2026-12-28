@@ -198,7 +198,7 @@ replace_once(
 replace_once(
     app_list,
     '        .navigationBarHidden(true)',
-    '        .navigationBarHidden(true)\\n        .background(LCHomeWallpaperBackground())',
+    '        .navigationBarHidden(true)\n        .background(LCHomeWallpaperBackground())',
     'display the user-selected wallpaper behind the native app grid'
 )
 
@@ -207,10 +207,10 @@ banner = root / "LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.
 replace_once(
     banner,
     """import Foundation
-import UIKit
-import SwiftUI""",
+import UIKit""",
     """import Foundation
 import UIKit
+import SwiftUI
 
 enum LCCustomAppIconStore {
     private static let cache = NSCache<NSString, UIImage>()
@@ -414,13 +414,13 @@ replace_once(
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
-    "import SwiftUI\\nimport UserNotifications",
-    "import SwiftUI\\nimport UserNotifications\\nimport PhotosUI\\nimport UIKit",
+    "import SwiftUI\nimport UserNotifications",
+    "import SwiftUI\nimport UserNotifications\nimport PhotosUI\nimport UIKit",
     "photo-library picker support for Home Screen wallpaper"
 )
 replace_once(
     settings,
-    '            Form {\\n                if UserDefaults.sideStoreExist() {',
+    '            Form {\n                if UserDefaults.sideStoreExist() {',
     r'''            Form {
                 if #available(iOS 16.0, *) {
                     Section("Home Screen") {
