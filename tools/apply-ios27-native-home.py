@@ -771,4 +771,17 @@ replace_once(
     "keep the switcher fullscreen when running-app cards are removed"
 )
 
+replace_once(
+    dock,
+    """            self.updateDockFrame(animated: false) 
+            
+            self.setupEdgeGestureRecognizers()
+            
+            hostingController.view.alpha = 0""",
+    """            self.updateDockFrame(animated: false) 
+            
+            hostingController.view.alpha = 0""",
+    "remove the legacy global edge-gesture sweep from the permanent Home handle"
+)
+
 print("Native Home Screen and App Switcher patch completed.")
