@@ -309,7 +309,8 @@ replace_once(
 
     func capturePreview() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, let view = self.view, !view.bounds.isEmpty else { return }
+            guard let self, let view = self.view, !view.bounds.isEmpty,
+                  !view.isHidden, view.alpha > 0.1 else { return }
             view.layoutIfNeeded()
             let format = UIGraphicsImageRendererFormat()
             format.scale = UIScreen.main.scale
@@ -360,6 +361,34 @@ replace_once(
     }""",
     "size the edge handle independently of the retired dock layout"
 )
+replace_once(
+    dock,
+    """    private func setupDockView() {
+        DispatchQueue.main.async {
+            let dockView = AnyView(MultitaskDockSwiftView()
+                .environmentObject(self))
+            
+            self.hostingController = UIHostingController(rootView: dockView)
+            self.hostingController?.view.autoresizingMask = [.flexibleTopMargin, .flexibleLeftMargin, .flexibleRightMargin, .flexibleBottomMargin]
+            self.hostingController?.view.backgroundColor = .clear
+        }
+    }""",
+    """    private func setupDockView() {
+        DispatchQueue.main.async {
+            let dockView = AnyView(MultitaskDockSwiftView()
+                .environmentObject(self))
+            
+            self.hostingController = UIHostingController(rootView: dockView)
+            self.hostingController?.view.autoresizingMask = [.flexibleTopMargin, .flexibleLeftMargin, .flexibleRightMargin, .flexibleBottomMargin]
+            self.hostingController?.view.backgroundColor = .clear
+            if !self.apps.isEmpty {
+                self.showDock()
+            }
+        }
+    }""",
+    "show the edge handle when the dock host finishes loading"
+)
+
 replace_once(
     dock,
     """    @objc public func showDock() {""",
@@ -519,6 +548,8 @@ private struct LCHomeRecentAppsSwitcher: View {
         }
         .background(.ultraThinMaterial)
         .ignoresSafeArea()
+        .animation(.spring(response: 0.34, dampingFraction: 0.86),
+                   value: dockManager.apps.map(\.appUUID))
     }
 }
 
@@ -526,6 +557,7 @@ private struct LCHomeRecentAppsSwitcher: View {
 private struct LCHomeRecentAppCard: View {
     @ObservedObject var app: DockAppModel
     @EnvironmentObject private var dockManager: MultitaskDockManager
+    @GestureState private var upwardDrag: CGFloat = 0
     let cardWidth: CGFloat
     let cardHeight: CGFloat
 
@@ -577,8 +609,15 @@ private struct LCHomeRecentAppCard: View {
             }
         }
         .buttonStyle(.plain)
+        .offset(y: min(0, upwardDrag))
+        .animation(.interactiveSpring(response: 0.24, dampingFraction: 0.84), value: upwardDrag)
         .simultaneousGesture(
             DragGesture(minimumDistance: 10)
+                .updating($upwardDrag) { value, state, _ in
+                    guard value.translation.height < 0,
+                          abs(value.translation.height) > abs(value.translation.width) else { return }
+                    state = value.translation.height
+                }
                 .onEnded { value in
                     guard value.translation.height < -100,
                           abs(value.translation.height) > abs(value.translation.width) else { return }
