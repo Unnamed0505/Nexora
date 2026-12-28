@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Remove user-visible SideStore launch entry points from the pinned LiveContainer baseline."""
+from pathlib import Path
+import sys
+
+if len(sys.argv) != 2:
+    raise SystemExit("usage: patch-remove-sidestore-entrypoints.py <LiveContainer source directory>")
+root = Path(sys.argv[1]).resolve()
+
+def replace_once(path: Path, old: str, new: str, label: str) -> None:
+    source = path.read_text()
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one match, found {count} in {path}")
+    path.write_text(source.replace(old, new, 1))
+    print("Patched " + label)
+
+app_list = root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
+replace_once(
+    app_list,
+    """        if UserDefaults.sideStoreExist() {
+            left.append(makeSideStoreItem())
+        } else {
+            left.append(UIBarButtonItem(image: UIImage(systemName: "questionmark"), primaryAction: UIAction(title: "lc.helpView.title".loc) { [weak self] _ in
+                self?.showHelp()
+            }))
+        }""",
+    """        left.append(UIBarButtonItem(image: UIImage(systemName: "questionmark"), primaryAction: UIAction(title: "lc.helpView.title".loc) { [weak self] _ in
+            self?.showHelp()
+        }))""",
+    "remove SideStore app-list button and preserve Help"
+)
+source = app_list.read_text()
+start = source.find("    private func makeSideStoreItem() -> UIBarButtonItem {")
+end = source.find("    func editLayoutAction() -> UIAction {", start)
+if start < 0 or end < 0 or source.find("    private func makeSideStoreItem() -> UIBarButtonItem {", start + 1) >= 0:
+    raise SystemExit("Could not uniquely locate makeSideStoreItem()")
+app_list.write_text(source[:start] + source[end:])
+print("Removed SideStore-only app-list button implementation")
+
+ops = root / "LiveContainerSwiftUI/Views/AppList/LCAppListOperations.swift"
+replace_once(
+    ops,
+    """        if appFound == nil && bundleId == "builtinSideStore" {
+            appFound = LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared, delegate: self)
+        }
+
+""",
+    "",
+    "remove built-in SideStore bundle resolver"
+)
+replace_once(
+    ops,
+    """        if url.scheme == "sidestore" && UserDefaults.sideStoreExist() {
+            UserDefaults.standard.setValue(url.absoluteString, forKey: "launchAppUrlScheme")
+            LCUtils.openSideStore(delegate: self)
+            return
+        }
+
+""",
+    "",
+    "remove sidestore URL dispatch"
+)
+
+main = root / "LiveProcess/main.m"
+replace_once(
+    main,
+    '#import "../SideStoreSupport/XPCServer.h"\n',
+    "",
+    "remove SideStore XPC header from LiveProcess"
+)
+replace_once(
+    main,
+    """    if ([appInfo[@"selected"] isEqualToString:@"builtinSideStore"]) {
+        if(access && bookmarkedUrls.count > 0) {
+            [lcUserDefaults setObject:bookmarkedUrls.firstObject.path forKey:@"specifiedSideStoreContainerPath"];
+        }
+        NSXPCListenerEndpoint* endpoint = appInfo[@"endpoint"];
+
+        NSXPCConnection* connection = [[NSXPCConnection alloc] initWithListenerEndpoint:endpoint];
+        connection.remoteObjectInterface = [NSXPCInterface interfaceWithProtocol:@protocol(RefreshServer)];
+        connection.interruptionHandler = ^{
+            NSLog(@"interrupted!!!");
+        };
+
+        [connection activate];
+
+        NSObject<RefreshServer>* proxy = [connection remoteObjectProxy];
+        LiveProcessSideStoreHandler.shared.server = proxy;
+        LiveProcessSideStoreHandler.shared.connection = connection;
+
+    }
+
+""",
+    "",
+    "remove SideStore-only LiveProcess XPC startup"
+)
+
+plugin = root / "LiveProcess/LivePlugIn.m"
+replace_once(
+    plugin,
+    '#import "../SideStoreSupport/XPCServer.h"\n',
+    "",
+    "remove SideStore XPC header from guest relay"
+)
+
+bootstrap = root / "LiveContainer/LCBootstrap.m"
+replace_once(
+    bootstrap,
+    """    if(sideStoreExist) {
+        if (!isLiveProcess && (isSideStore || ![guestAppInfo[@"dontInjectTweakLoader"] boolValue])) {
+            dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/SideStoreSupport.framework/SideStoreSupport"].UTF8String, RTLD_LAZY);
+        } else if (isLiveProcess && isSideStore) {
+            dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/SideStoreSupport.framework/SideStoreSupport"].UTF8String, RTLD_LAZY);
+        }
+    }
+
+""",
+    "",
+    "remove SideStoreSupport runtime loading from guest bootstrap"
+)
+replace_once(
+    bootstrap,
+    """    if(sideStoreExist) {
+        void* sideStoreHandle = dlopen("@executable_path/Frameworks/SideStoreSupport.framework/SideStoreSupport", RTLD_LAZY);
+    }
+
+""",
+    "",
+    "remove SideStoreSupport runtime loading from app bootstrap"
+)
+
+# The SideStore-only handler implementation is not used by LiveProcess after the XPC startup path is removed.
+handler = root / "LiveProcess/SideStoreLiveProcessHandler.m"
+if handler.exists():
+    handler.unlink()
+    print("Removed SideStore-only LiveProcess handler source")
+
+# Validate no executable source still imports or invokes the removed XPC bridge.
+for path in (main, plugin, bootstrap):
+    text = path.read_text()
+    if "SideStoreSupport" in text or "RefreshServer" in text or "LiveProcessSideStoreHandler" in text:
+        raise SystemExit(f"SideStore XPC bridge reference remains in {path}")
+print("PASS: SideStore-only XPC runtime entry points removed")
