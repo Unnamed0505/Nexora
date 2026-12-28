@@ -775,6 +775,31 @@ proxy = """\t\t173545AC2E2C7913001B3B4C /* PBXContainerItemProxy */ = {
 \t\t\tremoteInfo = SideStoreSupport;
 \t\t};
 """
+def remove_braced_block(path: Path, marker: str, label: str) -> None:
+    source = path.read_text()
+    start = source.find(marker)
+    if start < 0 or source.find(marker, start + 1) >= 0:
+        raise SystemExit(f"{label}: expected exactly one block marker")
+    depth = 0
+    end = None
+    for index in range(start, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                end = index + 1
+                break
+    if end is None:
+        raise SystemExit(f"{label}: unmatched block braces")
+    path.write_text(source[:start] + source[end:])
+    print("Removed " + label)
+
+remove_braced_block(
+    main,
+    '    if ([appInfo[@"selected"] isEqualToString:@"builtinSideStore"]) {',
+    "SideStore-only LiveProcess XPC startup"
+)
 replace_once(project, proxy, "", "remove SideStoreSupport target proxy")
 dependency = """\t\t173545AD2E2C7913001B3B4C /* PBXTargetDependency */ = {
 \t\t\tisa = PBXTargetDependency;
