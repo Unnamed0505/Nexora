@@ -258,6 +258,12 @@ replace_once(
 )
 replace_once(
     grid_view,
+    """            && self.columns == columns && self.darkIcon == darkIcon && groups != next""",
+    """            && self.columns == columns && self.iconScale == iconScale && self.darkIcon == darkIcon && groups != next""",
+    "disable diff animations when icon scale changes"
+)
+replace_once(
+    grid_view,
     """                 darkIcon: Bool, columns: Int, animateChanges: Bool) {""",
     """                 darkIcon: Bool, columns: Int, iconScale: CGFloat, animateChanges: Bool) {""",
     "pass icon scale into the existing collection view grid"
