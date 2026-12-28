@@ -39,8 +39,8 @@ jobs:
       - name: Checkout the exact clean LiveContainer source
         uses: actions/checkout@v4
         with:
-          repository: ${{ env.LC_SOURCE_REPOSITORY }}
-          ref: ${{ env.LC_SOURCE_REVISION }}
+          repository: LiveContainer/LiveContainer
+          ref: 527ea7ec64b4a2ac9de4016cc7d20969a32e81f1
           path: source
           submodules: recursive
           fetch-depth: 0
