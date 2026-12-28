@@ -278,59 +278,6 @@ enum LCCustomAppIconStore {
     "persistent per-app custom icon storage"
 )
 
-enum LCHomeWallpaperStore {
-    static let changed = Notification.Name("LCHomeScreenWallpaperDidChange")
-    private static var fileURL: URL {
-        LCPath.lcGroupDocPath
-            .appendingPathComponent("HomeScreenWallpaper", isDirectory: true)
-            .appendingPathComponent("wallpaper.jpg")
-    }
-    static func image() -> UIImage? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        return UIImage(data: data)
-    }
-    static var exists: Bool { FileManager.default.fileExists(atPath: fileURL.path) }
-    static func save(_ image: UIImage) throws {
-        guard image.size.width > 0, image.size.height > 0 else { return }
-        let target = CGSize(width: 1170, height: 2532)
-        let scale = max(target.width / image.size.width, target.height / image.size.height)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let rect = CGRect(x: (target.width - size.width) / 2, y: (target.height - size.height) / 2,
-                          width: size.width, height: size.height)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let rendered = UIGraphicsImageRenderer(size: target, format: format).image { _ in image.draw(in: rect) }
-        guard let data = rendered.jpegData(compressionQuality: 0.92) else { throw CocoaError(.fileWriteUnknown) }
-        let directory = fileURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        NotificationCenter.default.post(name: changed, object: nil)
-    }
-    static func remove() throws {
-        if exists { try FileManager.default.removeItem(at: fileURL) }
-        NotificationCenter.default.post(name: changed, object: nil)
-    }
-}
-
-struct LCHomeWallpaperBackground: View {
-    @State private var wallpaper = LCHomeWallpaperStore.image()
-    var body: some View {
-        GeometryReader { geometry in
-            Group {
-                if let wallpaper {
-                    Image(uiImage: wallpaper).resizable().scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height).clipped()
-                } else { Color.clear }
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .onReceive(NotificationCenter.default.publisher(for: LCHomeWallpaperStore.changed)) { _ in
-            wallpaper = LCHomeWallpaperStore.image()
-        }
-    }
-}
-
 replace_once(
     banner,
     "let icon = appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage()",
