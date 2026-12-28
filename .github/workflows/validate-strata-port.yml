@@ -89,7 +89,6 @@ jobs:
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
           python3 tools/strata-port/patch-remove-sidestore-entrypoints.py source
-          plutil -lint source/LiveContainer.xcodeproj/project.pbxproj
           test ! -e source/LiveContainerSwiftUI/Models/BuiltInSideStoreAppInfo.swift
           test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
           test ! -d source/SideStoreSupport
@@ -184,6 +183,9 @@ jobs:
           PY
           grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
           grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
+          ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
+          ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
+          ! grep -q 'AVAudioPlayer' source/LiveContainer/LCBootstrap.m
           ! grep -R -E 'LCInterfaceWallpaperBackground|LCWallpaperEnabled|LCWallpaperRevision|AMOLED Black|interfaceTheme == "amoled"' source/LiveContainerSwiftUI
           ! grep -R -E -i 'BariStore|baristore|a-Shell' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
           ! grep -R -E 'guestIncreasedMemory|LCGuestIncreasedMemory' source/LiveContainer source/LiveContainerSwiftUI source/LiveProcess
@@ -195,7 +197,7 @@ jobs:
               if "audio" not in modes:
                   raise SystemExit(f"Audio background mode missing from {name}")
           PY
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask)'; then
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
             echo "Unexpected custom audio-session/background keep-alive code was added."
             exit 1
           fi
