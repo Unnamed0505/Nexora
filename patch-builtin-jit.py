@@ -702,6 +702,8 @@ replace_once(
 replace_once(
     root / "LiveContainerSwiftUI/Views/AppList/LCAppListView.swift",
     """    func jitLaunch(withPID pid: Int, withScript script: String? = nil, appName: String) async {
+        await MainActor.run {""",
+    """    func jitLaunch(withPID pid: Int, withScript script: String? = nil, appName: String) async {
         if LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue {
             let session = await MainActor.run { LCBuiltInJITSession.shared }
             let started = await MainActor.run { () -> Bool in
