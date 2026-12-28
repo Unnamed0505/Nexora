@@ -4,6 +4,8 @@ from pathlib import Path
 import hashlib
 import io
 import sys
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -25,13 +27,34 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     print(f"Patched {label}: {path.relative_to(root)}")
 
 
-def fetch_source(relative: str) -> str:
+_source_cache: dict[str, str] = {}
+
+def download_with_retry(url: str, *, timeout: int = 120) -> bytes:
     request = urllib.request.Request(
-        RAW + relative,
+        url,
         headers={"User-Agent": "LiveContainer-BuiltInJIT-Patcher"},
     )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return response.read().decode("utf-8")
+    last_error = None
+    for attempt in range(8):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            last_error = error
+            if error.code not in (408, 425, 429, 500, 502, 503, 504):
+                raise
+        except (urllib.error.URLError, TimeoutError) as error:
+            last_error = error
+        if attempt < 7:
+            delay = min(30, 2 ** attempt)
+            print(f"GitHub download attempt {attempt + 1} failed ({last_error}); retrying in {delay}s…")
+            time.sleep(delay)
+    raise RuntimeError(f"Unable to download {url} after 8 attempts: {last_error}")
+
+def fetch_source(relative: str) -> str:
+    if relative not in _source_cache:
+        _source_cache[relative] = download_with_retry(RAW + relative, timeout=120).decode("utf-8")
+    return _source_cache[relative]
 
 
 def write_vendor_source(source_path: str, destination_path: str, replacements=()) -> None:
@@ -150,8 +173,7 @@ if not dependency_path.exists() or hashlib.sha256(dependency_path.read_bytes()).
         DEPENDENCY_URL,
         headers={"User-Agent": "LiveContainer-BuiltInJIT-Patcher"},
     )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        archive_bytes = response.read()
+    archive_bytes = download_with_retry(DEPENDENCY_URL, timeout=180)
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
         binary = archive.read("Strata/Vendor/StikJIT/idevice/libidevice_ffi.a")
     if hashlib.sha256(binary).hexdigest() != IDEVICE_SHA256:
