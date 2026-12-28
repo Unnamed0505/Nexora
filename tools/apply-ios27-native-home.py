@@ -714,6 +714,13 @@ replace_once(
     """    self.view.layer.cornerRadius = _isMaximized ? 0 : 10;""",
     "remove floating-window corner radius from fullscreen guest apps"
 )
+
+replace_once(
+    decor_impl,
+    """    self.view.layer.cornerRadius = 10;""",
+    """    self.view.layer.cornerRadius = _isMaximized ? 0 : 10;""",
+    "remove floating-window corner radius from fullscreen guest apps"
+)
 replace_once(
     decor_impl,
     """    } else {
