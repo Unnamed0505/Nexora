@@ -304,6 +304,8 @@ utils_impl = root / "LiveContainerSwiftUI/Utilities/LCUtils.m"
 source = utils_impl.read_text()
 if "@import Security;" not in source and "#import <Security/Security.h>" not in source:
     source = source.replace("#import \"LiveContainerSwiftUI-Swift.h\"", "#import \"LiveContainerSwiftUI-Swift.h\"\n@import Security;")
+if '#import "../../LiveContainer/LCMachOUtils.h"' not in source:
+    source = source.replace('#import "LCUtils.h"\n', '#import "LCUtils.h"\n#import "../../LiveContainer/LCMachOUtils.h"\n')
 utils_impl.write_text(source)
 replace_once(
     utils_impl,
