@@ -270,7 +270,7 @@ workflows:
           ! grep -q 'LCBackgroundKeepAliveSettingsSection' "$SETTINGS"
           ! grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           ! grep -q 'AVAudioPlayer' source/LiveContainer/LCBootstrap.m
-          if git -C source diff --unified=0 -- LiveContainer LiveProcess | grep -E '^\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
+          if git -C source diff --unified=0 -- LiveContainer LiveProcess LiveContainerSwiftUI ShareExtension | grep -E '^\+[^+].*(AVAudioSession|AVAudioPlayer|StrataKeepGuestAlive|LCBackgroundAudio|beginBackgroundTask|applicationDidEnterBackground|applicationWillResignActive|sceneDidEnterBackground|setCategory:|setActive:)'; then
             echo "Unexpected custom audio-session/background lifecycle code was added."
             exit 1
           fi
