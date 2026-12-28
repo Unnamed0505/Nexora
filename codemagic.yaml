@@ -175,29 +175,17 @@ workflows:
           test -s "$IPA"
 
           : "${TELEGRAM_BOT_TOKEN:?Add TELEGRAM_BOT_TOKEN to the Codemagic environment group telegram}"
-          : "${TELEGRAM_CHAT_ID:?Add TELEGRAM_CHAT_ID to the same Codemagic environment group telegram}"
+          TELEGRAM_TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 
-          TELEGRAM_BOT_TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-          TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN#bot}"
-          TELEGRAM_CHAT_ID="$(printf '%s' "$TELEGRAM_CHAT_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-
-          if ! printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]+$'; then
+          if ! printf '%s' "$TELEGRAM_TOKEN" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]+$'; then
             echo "TELEGRAM_BOT_TOKEN has an invalid format."
             exit 1
           fi
 
-          if ! printf '%s' "$TELEGRAM_CHAT_ID" | grep -Eq '^(-?[0-9]+|@[A-Za-z0-9_]{5,})$'; then
-            echo "TELEGRAM_CHAT_ID must be a numeric chat ID or a public channel username starting with @."
-            exit 1
-          fi
-
-          TELEGRAM_API="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
-
-          curl --fail --silent --show-error \
-            --request POST "${TELEGRAM_API}/sendDocument" \
-            --form "chat_id=${TELEGRAM_CHAT_ID}" \
-            --form "document=@${IPA}" \
-            --form "caption=LiveContainer iOS 27 Native Home — Build ${CM_BUILD_ID}"
+          curl --fail-with-body --silent --show-error --max-time 300 \
+            --form "chat_id=6718645649" \
+            --form "document=@${IPA};type=application/octet-stream;filename=LiveContainer-iOS27-Native-Home.ipa" \
+            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument"
 
     artifacts:
       - out/LiveContainer-iOS27-Native-Home.ipa
