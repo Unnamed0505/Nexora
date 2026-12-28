@@ -423,6 +423,59 @@ replace_once(
     "remove built-in SideStore keychain certificate import"
 )
 
+# Keep the external AltStore certificate callback, but remove SideStore URL import from settings.
+replace_once(
+    settings,
+    "if store == .AltStore || store == .SideStore {",
+    "if store == .AltStore {",
+    "remove SideStore certificate-import settings option"
+)
+replace_once(
+    settings,
+    "Task{ await importCertificateFromSideStore() }",
+    "Task{ await importCertificateFromStore() }",
+    "rename certificate import action without SideStore coupling"
+)
+replace_once(
+    settings,
+    "func importCertificateFromSideStore() async {",
+    "func importCertificateFromStore() async {",
+    "rename certificate import routine"
+)
+replace_once(
+    settings,
+    """        let storeScheme : String
+        if store == .AltStore {
+            storeScheme = "altstore-classic"
+        } else {
+            storeScheme = "sidestore"
+        }
+        
+""",
+    """        let storeScheme = "altstore-classic"
+        
+""",
+    "restrict external certificate callback URL to AltStore"
+)
+replace_once(
+    settings,
+    "onSideStoreCertificateCallback(certificateData: certData, password: password)",
+    "onStoreCertificateCallback(certificateData: certData, password: password)",
+    "rename generic certificate callback call"
+)
+replace_once(
+    settings,
+    "func onSideStoreCertificateCallback(certificateData: Data, password: String)",
+    "func onStoreCertificateCallback(certificateData: Data, password: String)",
+    "rename generic certificate callback handler"
+)
+replace_once(
+    settings,
+    "onSideStoreCertificateCallback(certificateData: data, password: password)",
+    "onStoreCertificateCallback(certificateData: data, password: password)",
+    "rename certificate callback from imported store data"
+)
+
 # Remove SideStore-only debug control and its destructive file operation.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
