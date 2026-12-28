@@ -29,8 +29,8 @@ replace_once(
 banner_source = banner.read_text()
 if "enum LCHomeWallpaperStore" in banner_source:
     raise SystemExit("Home Screen wallpaper store is already present.")
-banner.write_text(banner_source + r"""
- 
+banner.write_text(banner_source.rstrip() + r"""
+
 enum LCHomeWallpaperStore {
     static let changed = Notification.Name("LCHomeScreenWallpaperDidChange")
 
