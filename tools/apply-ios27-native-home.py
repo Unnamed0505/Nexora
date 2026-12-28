@@ -367,9 +367,19 @@ replace_once(
     }
 
     @objc public func dismissNativeSwitcher() {
-        guard isSwitcherVisible else { return }
+        guard isSwitcherVisible, let window = keyWindow, let hostingController else { return }
         isSwitcherVisible = false
-        updateDockFrame(animated: true)
+        let width = dockWidth
+        let height: CGFloat = 76
+        let target = CGRect(x: max(0, window.bounds.width - width),
+                            y: (window.bounds.height - height) / 2,
+                            width: width,
+                            height: height)
+        UIView.animate(withDuration: 0.32, delay: 0, options: [.curveEaseInOut]) {
+            hostingController.view.frame = target
+            hostingController.view.alpha = 1
+            hostingController.view.transform = .identity
+        }
     }
 
     @objc public func returnToHome() {
@@ -385,9 +395,8 @@ replace_once(
            let controller = view._viewDelegate() as? DecoratedAppSceneViewController {
             controller.minimizeWindow()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
-            self.hideDock()
-        }
+        // Keep the edge handle available on the Home Screen so the user can
+        // reopen the switcher without first launching another app.
     }
 
     @objc public func closeRunningApp(_ appUUID: String) {
