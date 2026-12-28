@@ -134,7 +134,7 @@ public final class LCHomeAppTileControl: UIControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func layoutSubviews() {
+    public override func layoutSubviews() {
         super.layoutSubviews()
         let side: CGFloat = 60
         iconView.frame = CGRect(x: (bounds.width - side) / 2, y: 2, width: side, height: side)
@@ -159,7 +159,7 @@ public struct LCHomeAppIconTile: UIViewRepresentable {
     let onChangeIcon: () -> Void
     let onResetIcon: () -> Void
 
-    func makeCoordinator() -> Coordinator {
+    public func makeCoordinator() -> Coordinator {
         Coordinator(
             app: app,
             menuForApp: menuForApp,
@@ -232,7 +232,7 @@ public struct LCHomeAppIconTile: UIViewRepresentable {
 
         @objc func didTap() { onLaunch() }
 
-        func contextMenuInteraction(
+        public func contextMenuInteraction(
             _ interaction: UIContextMenuInteraction,
             configurationForMenuAtLocation location: CGPoint
         ) -> UIContextMenuConfiguration? {
