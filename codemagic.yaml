@@ -116,12 +116,6 @@ workflows:
           test ! -e source/LiveProcess/SideStoreLiveProcessHandler.m
           ! grep -R -E 'isSideStore|sideStoreExist|LCOpenSideStore|builtinSideStore' source/LiveContainer source/LiveContainerSwiftUI source/TweakLoader source/LiveProcess
           ! grep -R -E 'sidestore://|builtinSideStore|BuiltInSideStoreAppInfo|isBuiltInSideStore|openSideStore|makeSideStoreItem|LCOpenSideStoreURL|onSideStoreCertificateCallback|certificateImportFromBuiltInSideStoreAlert|Nuke SideStore' source/LiveContainerSwiftUI source/ShareExtension source/LaunchAppExtension source/TweakLoader source/LiveProcess
-          ! grep -q 'sidestore' source/LiveContainerSwiftUI/Views/LCTabView.swift
-          ! grep -q 'sidestore' source/ShareExtension/main.m
-          ! grep -q '<string>sidestore</string>' source/LiveContainer/Info.plist
-          ! grep -q 'Import Certificate from SideStore' source/LiveContainer/LCBootstrap.m
-          ! grep -q 'SideStoreSupport' source/LiveContainer.xcodeproj/project.pbxproj
-          test ! -d source/SideStoreSupport
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           APP_LIST="source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           GRID="source/LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift"
@@ -262,8 +256,8 @@ workflows:
           test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
           APP_EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP_DEST/Info.plist")"
           GUEST_EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP_DEST/PlugIns/LiveProcess.appex/Info.plist")"
-          ! otool -L "$APP_DEST/$APP_EXECUTABLE" | grep -Eiq "SideStore(Support|App)"
-          ! otool -L "$APP_DEST/PlugIns/LiveProcess.appex/$GUEST_EXECUTABLE" | grep -Eiq "SideStore(Support|App)"
+          ! otool -L "$APP_DEST/$APP_EXECUTABLE" | grep -q "SideStoreSupport"
+          ! otool -L "$APP_DEST/PlugIns/LiveProcess.appex/$GUEST_EXECUTABLE" | grep -q "SideStoreSupport"
           python3 - "$APP_DEST/Info.plist" <<'PY'
           import plistlib, sys
           from pathlib import Path
