@@ -33,7 +33,6 @@ jobs:
           python3 -m py_compile \
             tools/apply-builtin-jit.py \
             tools/strata-port/patch-appearance-settings.py \
-            tools/strata-port/patch-guest-memory-entitlement.py \
             tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-launch-performance.py \
             tools/strata-port/patch-memory-donor.py \
@@ -82,7 +81,6 @@ jobs:
           python3 tools/strata-port/patch-jit-launch-mode.py source
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
           python3 tools/strata-port/patch-memory-overlay.py source strata-memory-source
-          python3 tools/strata-port/patch-guest-memory-entitlement.py source
           python3 tools/strata-port/patch-native-home-preservation.py source
           python3 tools/strata-port/patch-appearance-settings.py source
 
