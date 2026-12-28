@@ -409,15 +409,6 @@ if start < 0 or end < 0 or source.find("    private func launchBuiltInSideStore(
 share_vm.write_text(source[:start] + source[end:])
 print("Removed built-in SideStore Share Extension launcher")
 
-# The built-in SideStore icon cache helper becomes unused after removing its app row.
-share_source = share_vm.read_text()
-start = share_source.find("    private func builtInSideStoreIconURL() -> URL? {")
-end = share_source.find("    private func iconURL(for appURL: URL) -> URL? {", start)
-if start < 0 or end < 0 or share_source.find("    private func builtInSideStoreIconURL() -> URL? {", start + 1) >= 0:
-    raise SystemExit("Could not uniquely locate builtInSideStoreIconURL()")
-share_vm.write_text(share_source[:start] + share_source[end:])
-print("Removed unused built-in SideStore icon cache helper")
-
 share_models = root / "ShareExtension/ShareModels.swift"
 replace_once(share_models, "    let isBuiltInSideStore: Bool\n", "", "remove built-in SideStore flag from ShareApp model")
 
