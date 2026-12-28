@@ -191,7 +191,7 @@ workflows:
               ("LiveContainer/Tweaks/Dead10ccFix.m", "sourcecode.c.objc"),
               ("LiveContainer/Tweaks/Dyld.m", "sourcecode.c.objc"),
               ("LiveContainer/Tweaks/IDFV.m", "sourcecode.c.objc"),
-              ("LiveContainer/Tweaks/NSBundle+FixCydiaSubstrate.m", "sourcecode.c.objjc"),
+              ("LiveContainer/Tweaks/NSBundle+FixCydiaSubstrate.m", "sourcecode.c.objc"),
               ("LiveContainer/Tweaks/NSFileManager+GuestHooks.m", "sourcecode.c.objc"),
               ("LiveContainer/Tweaks/NSURLSessionConfiguration+GuestHooks.m", "sourcecode.c.objc"),
               ("LiveContainer/Tweaks/NSUserDefaults.m", "sourcecode.c.objc"),
