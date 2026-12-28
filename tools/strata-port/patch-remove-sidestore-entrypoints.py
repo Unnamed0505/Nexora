@@ -617,7 +617,9 @@ replace_once(
     "remove SideStoreSupport from project target list"
 )
 project_text = project.read_text()
-if "SideStoreSupport.framework in Embed Frameworks" in project_text or "173545AD2E2C7913001B3B4C /* PBXTargetDependency */" in project_text:
+if ("SideStoreSupport.framework in Embed Frameworks" in project_text
+        or "173545AD2E2C7913001B3B4C /* PBXTargetDependency */" in project_text
+        or "173545A72E2C7913001B3B4C /* SideStoreSupport */," in project_text):
     raise SystemExit("SideStoreSupport is still embedded or built as a LiveContainer target dependency")
 print("PASS: SideStoreSupport is no longer an app embed or implicit build dependency")
 
