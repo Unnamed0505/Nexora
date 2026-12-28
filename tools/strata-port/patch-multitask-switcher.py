@@ -327,7 +327,8 @@ replace_once(
             self.switcherPreviews.removeAll()
 
             if restorePrevious, let previousUUID {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                // Match the native 0.30s minimize animation plus a small margin.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) {
                     _ = self.bringMultitaskViewToFront(uuid: previousUUID)
                 }
             }
@@ -336,7 +337,8 @@ replace_once(
 
     @objc public func switchToAppFromSwitcher(_ appUUID: String) {
         dismissAppSwitcher(restorePrevious: false)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+        // minimizeWindow() uses a 0.30s UIKit animation; wait for completion before restoring.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) {
             _ = self.bringMultitaskViewToFront(uuid: appUUID)
         }
     }
