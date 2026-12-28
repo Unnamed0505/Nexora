@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build:
     name: Compile, package and inspect IPA
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 100
     env:
       SCHEME: LiveContainer
@@ -38,7 +38,7 @@ jobs:
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26.6.0'
+          xcode-version: '27.2'
 
       - name: Install build tools
         run: |
