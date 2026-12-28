@@ -1,0 +1,163 @@
+workflows:
+  ios27-native-home:
+    name: LiveContainer — iOS 27 Native Home
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: 27.2
+      vars:
+        LC_SOURCE_REPOSITORY: https://github.com/LiveContainer/LiveContainer.git
+        LC_SOURCE_REVISION: 527ea7ec64b4a2ac9de4016cc7d20969a32e81f1
+        LC_SCHEME: LiveContainer
+        LC_ARCHIVE_PATH: archive.xcarchive
+        LC_IPA_PATH: ipa-staging
+
+    scripts:
+      - name: Verify build environment
+        script: |
+          set -euo pipefail
+          echo "Codemagic build: $CM_BUILD_ID"
+          echo "Branch: $CM_BRANCH"
+          echo "Commit: $CM_COMMIT"
+          xcodebuild -version
+          python3 --version
+          test "$CM_BRANCH" = "ios27-clean-native-home"
+
+      - name: Checkout the exact clean LiveContainer source
+        script: |
+          set -euo pipefail
+          git clone "$LC_SOURCE_REPOSITORY" source
+          git -C source checkout --detach "$LC_SOURCE_REVISION"
+          git -C source submodule update --init --recursive
+          actual="$(git -C source rev-parse HEAD)"
+          test "$actual" = "$LC_SOURCE_REVISION"
+          test -f source/LiveContainer.xcodeproj/project.pbxproj
+          test -f source/LiveContainerSwiftUI/Views/LCTabView.swift
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          info = plistlib.loads(Path("source/LiveContainer/Info.plist").read_bytes())
+          if info.get("CFBundleIdentifier") != "$(PRODUCT_BUNDLE_IDENTIFIER)":
+              raise SystemExit("Unexpected upstream bundle identifier template")
+          if info.get("CFBundleShortVersionString") != "3.8.18":
+              raise SystemExit("Pinned source is not LiveContainer 3.8.18")
+          config = Path("source/xcconfigs/Global.xcconfig").read_text()
+          expected = "LIVECONTAINER_BUNDLE_IDENTIFIER = com.kdt.livecontainer$(DEVELOPMENT_TEAM_SUFFIX)"
+          if expected not in config:
+              raise SystemExit("Unexpected bundle identifier build setting")
+          print("PASS: clean LiveContainer 3.8.18 baseline")
+          PY
+
+      - name: Validate patchers and apply Built-in JIT
+        script: |
+          set -euo pipefail
+          python3 -m py_compile tools/apply-builtin-jit.py tools/apply-ios27-native-home.py
+          python3 tools/apply-builtin-jit.py source
+          grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
+          python3 - <<'PY'
+          from pathlib import Path
+          project = Path("source/LiveContainer.xcodeproj/project.pbxproj").read_text()
+          for config_id, config_name in (
+              ("17E23DEB2F443A9300C55733", "Debug"),
+              ("17E23DEC2F443A9300C55733", "Release"),
+          ):
+              token = f"{config_id} /* {config_name} */ = {{"
+              start = project.index(token)
+              end = project.index("\n\t\t};", start)
+              if 'OTHER_LDFLAGS = "$(inherited)";' not in project[start:end]:
+                  raise SystemExit(f"ShareExtension {config_name} does not inherit linker flags")
+          print("PASS: Built-in JIT linker configuration")
+          PY
+
+      - name: Apply requested Home Screen and App Switcher changes
+        script: |
+          set -euo pipefail
+          python3 tools/apply-ios27-native-home.py --source source
+          git -C source diff --check
+
+      - name: Archive LiveContainer
+        script: |
+          set -o pipefail
+          xcodebuild archive \
+            -project source/LiveContainer.xcodeproj \
+            -scheme "$LC_SCHEME" \
+            -archivePath "$LC_ARCHIVE_PATH" \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-xcodebuild.log | xcbeautify
+
+      - name: Embed Built-in JIT helper and package IPA
+        script: |
+          set -euo pipefail
+          APP_SOURCE="$LC_ARCHIVE_PATH/Products/Applications/LiveContainer.app"
+          APP_DEST="$LC_IPA_PATH/Payload/LiveContainer.app"
+          test -d "$APP_SOURCE"
+          python3 source/Scripts/embed-builtin-jit-helper.py "$APP_SOURCE"
+          mkdir -p "$LC_IPA_PATH/Payload"
+          ditto "$APP_SOURCE" "$APP_DEST"
+          test -d "$APP_DEST/PlugIns/BuiltInJITHelper.appex"
+          rm -rf "$APP_DEST/Frameworks/SideStoreSupport.framework"
+          rm -rf "$APP_DEST/Frameworks/SideStoreApp.framework"
+          python3 - "$APP_DEST/Info.plist" <<'PY'
+          import plistlib, sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          info = plistlib.loads(path.read_bytes())
+          if info.get("CFBundleIdentifier") != "com.kdt.livecontainer":
+              raise SystemExit("Unexpected app bundle identifier")
+          for entry in info.get("CFBundleURLTypes", []):
+              schemes = [str(x).lower() for x in entry.get("CFBundleURLSchemes", [])]
+              if "sidestore" in schemes or any(x.startswith("sidestore-") for x in schemes):
+                  raise SystemExit("SideStore URL handler found in clean app metadata")
+          PY
+          test ! -e "$APP_DEST/Frameworks/SideStoreSupport.framework"
+          test ! -e "$APP_DEST/Frameworks/SideStoreApp.framework"
+          mkdir -p "$CM_BUILD_DIR/out"
+          (cd "$LC_IPA_PATH" && /usr/bin/zip -qry "$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
+          test -s "$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa"
+
+      - name: Verify final IPA
+        script: |
+          set -euo pipefail
+          IPA="$CM_BUILD_DIR/out/LiveContainer-iOS27-Native-Home.ipa"
+          unzip -tq "$IPA"
+          if unzip -Z1 "$IPA" | grep -Eiq 'SideStoreApp\.framework|SideStoreSupport\.framework|Baristore'; then
+            echo "Third-party store component found in IPA"
+            exit 1
+          fi
+          python3 - "$IPA" <<'PY'
+          import plistlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = set(archive.namelist())
+              app_path = "Payload/LiveContainer.app/Info.plist"
+              helper_path = "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/Info.plist"
+              required = (
+                  app_path,
+                  "Payload/LiveContainer.app/PlugIns/LiveProcess.appex/Info.plist",
+                  "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/Info.plist",
+                  "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex/Info.plist",
+                  helper_path,
+              )
+              for item in required:
+                  if item not in names:
+                      raise SystemExit("Required component missing: " + item)
+              app = plistlib.loads(archive.read(app_path))
+              helper = plistlib.loads(archive.read(helper_path))
+              if app.get("CFBundleIdentifier") != "com.kdt.livecontainer":
+                  raise SystemExit("Unexpected app bundle identifier")
+              if helper.get("CFBundleIdentifier") != app["CFBundleIdentifier"] + ".JITHelper":
+                  raise SystemExit("Built-in JIT helper bundle identifier mismatch")
+              if helper.get("NSExtension", {}).get("NSExtensionPrincipalClass") != "LCBuiltInJITRequestHandler":
+                  raise SystemExit("Built-in JIT request handler missing")
+              executable = helper.get("CFBundleExecutable")
+              if not executable or "Payload/LiveContainer.app/PlugIns/BuiltInJITHelper.appex/" + executable not in names:
+                  raise SystemExit("Built-in JIT helper executable missing")
+          print("PASS: clean LiveContainer IPA, native extensions and Built-in JIT helper")
+          PY
+          shasum -a 256 "$IPA"
+
+    artifacts:
+      - out/LiveContainer-iOS27-Native-Home.ipa
+      - build-xcodebuild.log
