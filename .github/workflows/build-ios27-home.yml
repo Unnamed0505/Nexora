@@ -104,7 +104,6 @@ jobs:
           export archive_path="${ARCHIVE_PATH}"
           export scheme="${SCHEME}"
           sh .github/build_github.sh
-          test -s "LiveContainer+${SCHEME#LiveContainer}.ipa" && true
           test -s "LiveContainer+SideStore.ipa"
           unzip -t "LiveContainer+SideStore.ipa" | tail -n 2
 
