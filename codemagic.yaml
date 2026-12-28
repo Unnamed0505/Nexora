@@ -73,6 +73,7 @@ workflows:
             tools/strata-port/patch-memory-support.py \
             tools/strata-port/add-memory-entitlement-request.py \
             tools/strata-port/patch-launch-performance.py \
+            tools/strata-port/patch-jit-launch-mode.py \
             tools/strata-port/patch-background-keepalive.py \
             tools/strata-port/patch-appearance-settings.py
           # Install guest relay before donor mode so both share one LiveProcess entrypoint.
@@ -83,6 +84,7 @@ workflows:
           python3 tools/strata-port/patch-strata-deck.py source
           python3 tools/strata-port/patch-switcher-ios27.py source
           python3 tools/apply-builtin-jit.py source
+          python3 tools/strata-port/patch-jit-launch-mode.py source
           # Keep generic host/guest memory diagnostics; do not carry BariStore-granted entitlements.
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
           grep -q -- "-lidevice_ffi" source/xcconfigs/ShareExtension.xcconfig
@@ -144,6 +146,8 @@ workflows:
           grep -q 'MultitaskAppSwitcherView' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'SwitcherMotion.entrance.delay(cardDelay)' source/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
           grep -q 'LCGuestTripleTapRelay' source/LiveProcess/LivePlugIn.m
+          grep -q 'LCBuiltInJITLaunchMode' source/LiveContainerSwiftUI/Views/LCBuiltInJITScriptSelection.swift
+          grep -q 'Picker("Launch mode"' source/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
           git -C source diff --check
 
       - name: Install build utility
