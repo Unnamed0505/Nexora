@@ -2,6 +2,7 @@
 """Patch the pinned, clean LiveContainer source for the requested native Home UI."""
 from pathlib import Path
 import argparse
+import shutil
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True, type=Path)
@@ -33,8 +34,12 @@ def replace_between(path: Path, start: str, end: str, replacement: str, label: s
 # The added view replaces the existing Apps page in place; no additional tab or
 # second desktop is created. The original controller continues to own installs.
 home = root / "LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift"
-if not home.is_file():
-    raise SystemExit("The native Home Screen implementation is missing.")
+template = Path(__file__).resolve().parent.parent / "LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift"
+if not template.is_file():
+    raise SystemExit(f"Home Screen template not found in build repository: {template}")
+home.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(template, home)
+print(f"Copied Home Screen template into clean source: {home.relative_to(root)}")
 
 tabs = root / "LiveContainerSwiftUI/Views/LCTabView.swift"
 replace_once(
