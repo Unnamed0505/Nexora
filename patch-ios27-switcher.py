@@ -86,14 +86,13 @@ link_index = settings_source.find("LCMultitaskSettingView()")
 if link_index < 0:
     raise SystemExit("Legacy multitasking settings link was not found.")
 start_index = settings_source.rfind("                if #available(iOS 16.1, *) {", 0, link_index)
-footer_marker = """                    } footer: {
-                        Text("lc.settings.multitaskDesc".loc)
-                    }
-                }"""
-footer_index = settings_source.find(footer_marker, link_index)
-if start_index < 0 or footer_index < 0:
-    raise SystemExit("Legacy multitasking settings section boundaries were not found.")
-end_index = footer_index + len(footer_marker)
+description_index = settings_source.find('Text("lc.settings.multitaskDesc".loc)', link_index)
+if description_index < 0:
+    raise SystemExit("Legacy multitasking settings description was not found.")
+end_index = settings_source.find("\n                }", description_index)
+if end_index < 0:
+    raise SystemExit("Legacy multitasking settings closing boundary was not found.")
+end_index += len("\n                }")
 settings_source = settings_source[:start_index] + settings_source[end_index:]
 settings.write_text(settings_source)
 print("Removed the legacy multitasking Settings section.")
@@ -128,8 +127,7 @@ replace_once(
     "remove obsolete floating Dock width and collapse controls"
 )
 
-# The Dock display is removed, but isDockEnabled() still protects the
-# virtual-window registry from nativeWindow scene launches. Do not remove those guards.
+# Start the edge handle independently of the retired Dock preference.
 replace_once(
     dock,
     """    func show() {
@@ -141,28 +139,32 @@ replace_once(
     "start observing scene and application lifecycle when the edge handle appears"
 )
 
-# Every normal launch now uses the virtual guest window. Keep registration/removal
-# independent of the retired Dock-mode preference so all guests appear as cards.
-replace_once(
-    dock,
-    """    @objc public func removeRunningApp(_ appUUID: String) {
-        guard isDockEnabled() else { return }
-        
-        DispatchQueue.main.async {""",
-    """    @objc public func removeRunningApp(_ appUUID: String) {
-        DispatchQueue.main.async {""",
-    "track closed guest apps regardless of the retired Dock setting"
+def remove_dock_guard(method_start: str, next_method: str, label: str) -> None:
+    source = dock.read_text()
+    if source.count(method_start) != 1:
+        raise SystemExit(f"{label}: method start was not found exactly once.")
+    start = source.index(method_start)
+    end = source.find(next_method, start + len(method_start))
+    if end < 0:
+        raise SystemExit(f"{label}: next method boundary was not found.")
+    block = source[start:end]
+    guard = "        guard isDockEnabled() else { return }\n"
+    if block.count(guard) != 1:
+        raise SystemExit(f"{label}: expected exactly one legacy Dock guard, found {block.count(guard)}.")
+    block = block.replace(guard, "", 1)
+    dock.write_text(source[:start] + block + source[end:])
+    print(f"Patched {label}")
+
+# The virtual guest registry is now the sole source of switcher cards.
+remove_dock_guard(
+    "    @objc public func removeRunningApp(_ appUUID: String) {",
+    "    @objc public func showDock() {",
+    "track closed guest apps independently of the old Dock mode",
 )
-
-replace_once(
-    dock,
-    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
-        guard isDockEnabled() else { return }
-
-        DispatchQueue.main.async {""",
-    """    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
-        DispatchQueue.main.async {""",
-    "register every virtual guest in the new switcher"
+remove_dock_guard(
+    "    @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {",
+    "    private func collapsedDockHeight(for width: CGFloat) -> CGFloat {",
+    "register every virtual guest in the new switcher",
 )
 
 
