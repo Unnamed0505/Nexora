@@ -91,6 +91,7 @@ workflows:
           python3 tools/strata-port/patch-memory-support.py source strata-memory-source
           test -s source/LiveProcess/StrataProcessMemory.m
           test -s source/LiveProcess/StrataProcessMemory.h
+          grep -q 'E1292AE72DCA3A660065E12D.*path = LiveProcess;' source/LiveContainer.xcodeproj/project.pbxproj
           grep -q 'void StrataStartProcessMemoryDiagnostics' source/LiveProcess/StrataProcessMemory.m
           grep -q 'void StrataStartMemoryOverlaySampler' source/LiveProcess/StrataProcessMemory.m
           grep -q '#import "StrataProcessMemory.h"' source/LiveProcess/StrataGuestMemory.m
