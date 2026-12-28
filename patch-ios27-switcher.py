@@ -59,17 +59,11 @@ replace_method(
 
 # A short press returns to the one existing LC home screen. A two-second hold
 # presents the new card switcher. A tap waits for the long-press recognizer to fail.
-replace_once(
+replace_method(
     dock,
-    """    private func configureGestures(on handle: EdgeMultitaskHandleView) {
-        guard handle.gestureRecognizers?.isEmpty ?? true else { return }
-        let tap = UITapGestureRecognizer(target: self, action: #selector(openSwitcher))
-        let swipe = UIPanGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
-        swipe.delegate = self
-        handle.addGestureRecognizer(tap)
-        handle.addGestureRecognizer(swipe)
-    }""",
-    """    private func configureGestures(on handle: EdgeMultitaskHandleView) {
+    "private func configureGestures(on handle: EdgeMultitaskHandleView) {",
+    "private func bringToFront() {",
+    """private func configureGestures(on handle: EdgeMultitaskHandleView) {
         guard handle.gestureRecognizers?.isEmpty ?? true else { return }
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(openSwitcher(_:)))
         longPress.minimumPressDuration = 2.0
@@ -82,16 +76,17 @@ replace_once(
 
         handle.addGestureRecognizer(longPress)
         handle.addGestureRecognizer(tap)
-    }""",
+    }
+
+""",
     "make right-edge handle use short tap for Home and two-second hold for switcher"
 )
 
-replace_once(
+replace_method(
     dock,
-    """    @objc private func openSwitcher() {
-        MultitaskDockManager.shared.showAppSwitcher()
-    }""",
-    """    @objc private func returnToHome() {
+    "@objc private func openSwitcher() {",
+    "@objc private func handleSwipe(",
+    """@objc private func returnToHome() {
         let manager = MultitaskDockManager.shared
         manager.dismissAppSwitcher()
         manager.minimizeForegroundWindowForHome()
@@ -100,7 +95,9 @@ replace_once(
     @objc private func openSwitcher(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
         MultitaskDockManager.shared.showAppSwitcher()
-    }""",
+    }
+
+""",
     "separate Home and switcher actions"
 )
 
