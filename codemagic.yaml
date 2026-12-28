@@ -1,471 +1,154 @@
 workflows:
-  livecontainer-strata-deck:
-    name: LiveContainer — Strata Deck + Built-in JIT + SideStore + BariStore
-    max_build_duration: 120
+  livecontainer-home-paging-clean:
+    name: LiveContainer — Clean Home Paging
+    max_build_duration: 90
     instance_type: mac_mini_m2
 
     environment:
-      groups:
-        - telegram
       xcode: 27.2
 
     scripts:
-      - name: Fetch pinned LiveContainer source
+      - name: Fetch clean upstream LiveContainer source
         script: |
           set -euo pipefail
           SOURCE_DIR="$CM_BUILD_DIR/LiveContainer"
           git clone --no-checkout https://github.com/LiveContainer/LiveContainer.git "$SOURCE_DIR"
           git -C "$SOURCE_DIR" checkout --detach 8db91242de6e8aba139bbb97dcd897dc7ea6294b
           git -C "$SOURCE_DIR" submodule update --init --recursive
+          test -s "$SOURCE_DIR/LiveContainer.xcodeproj/project.pbxproj"
 
-      - name: Fetch pinned Strata and StikJIT sources
+      - name: Install build tools
         script: |
           set -euo pipefail
-          STRATA_DIR="$CM_BUILD_DIR/strata-source"
-          STIKJIT_DIR="$CM_BUILD_DIR/stikjit-source"
+          brew install xcbeautify
 
-          git clone --no-checkout https://github.com/huzaifahshahid71-ops/Strata.git "$STRATA_DIR"
-          git -C "$STRATA_DIR" checkout --detach 3221d76e332ceb1330882b4d55fdb6a1bf565cb0
-
-          git clone --no-checkout https://github.com/StikDebug/StikJIT.git "$STIKJIT_DIR"
-          git -C "$STIKJIT_DIR" checkout --detach a9ccad90c7a8cb547f77ff338890e6633a65ac43
-
-      - name: Fetch pinned SideStore Increased Memory Limit fix
-        script: |
-          set -euo pipefail
-          SIDESTORE_DIR="$CM_BUILD_DIR/sidestore-memoryfix-source"
-          git clone --no-checkout https://github.com/LiveContainer/SideStore.git "$SIDESTORE_DIR"
-          git -C "$SIDESTORE_DIR" checkout --detach 6c257acf15ef95a47759aaf4ff73819d5305d03a
-          git -C "$SIDESTORE_DIR" submodule update --init --recursive
-          python3 "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" "$SIDESTORE_DIR"
-          test -s "$SIDESTORE_DIR/SideStore/Core/Auth/IncreasedMemoryLimitCapability.swift"
-
-      - name: Install build and SideStore packaging tools
-        script: |
-          set -euo pipefail
-          brew install xcbeautify ldid wget xcodegen uv node
-          curl -L --fail --retry 3 \
-            -o "$CM_BUILD_DIR/dylibify" \
-            https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
-          chmod +x "$CM_BUILD_DIR/dylibify"
-          sudo mv "$CM_BUILD_DIR/dylibify" /usr/local/bin/dylibify
-
-      - name: Validate patch scripts
-        script: |
-          set -euo pipefail
-          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
-          python3 -m py_compile \
-            "$CM_BUILD_DIR/patch-app-grid.py" \
-            "$CM_BUILD_DIR/patch-home-screen.py" \
-            "$CM_BUILD_DIR/patch-multitask-switcher.py" \
-            "$CM_BUILD_DIR/patch-switcher-polish.py" \
-            "$CM_BUILD_DIR/patch-strata-deck.py" \
-            "$CM_BUILD_DIR/patch-switcher-ios27.py" \
-            "$CM_BUILD_DIR/patch-memory-donor.py" \
-            "$CM_BUILD_DIR/patch-interface-enhancements.py" \
-            "$CM_BUILD_DIR/patch-home-display-performance.py" \
-            "$CM_BUILD_DIR/patch-builtin-jit.py" \
-            "$CM_BUILD_DIR/patch-jit-launch-mode.py" \
-            "$CM_BUILD_DIR/patch-local-bridge.py" \
-            "$CM_BUILD_DIR/patch-bari-store-host.py" \
-            "$CM_BUILD_DIR/patch-bari-store-source.py" \
-            "$CM_BUILD_DIR/patch-bari-store-memory.py" \
-            "$CM_BUILD_DIR/patch-bari-liveprocess-memory.py" \
-            "$CM_BUILD_DIR/patch-guest-memory-entitlement.py" \
-            "$CM_BUILD_DIR/patch-ashell-bari-exec.py" \
-            "$CM_BUILD_DIR/patch-ashell-artifact-download.py" \
-            "$CM_BUILD_DIR/patch-ashell-ios27.py" \
-            "$CM_BUILD_DIR/patch-memory-support.py" \
-            "$CM_BUILD_DIR/patch-settings-typecheck.py" \
-            "$CM_BUILD_DIR/patch-final-home-fixes.py" \
-            "$CM_BUILD_DIR/patch-background-and-grid.py" \
-            "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
-            "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
-            "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
-            "$CM_BUILD_DIR/package-standalone-sidestore.py" \
-            "$CM_BUILD_DIR/embed-jit-helper.py"
-
-
-      - name: Build pinned BariStore a-Shell mini host IPA
-        script: |
-          set -euo pipefail
-          bash -n "$CM_BUILD_DIR/build-bari-store-host.sh"
-          bash "$CM_BUILD_DIR/build-bari-store-host.sh"
-
-      - name: Build SideStore with Increased Memory Limit provisioning fix
-        script: |
-          set -euo pipefail
-          SIDESTORE_DIR="$CM_BUILD_DIR/sidestore-memoryfix-source"
-          OUTPUT_DIR="$CM_BUILD_DIR/output/sidestore-memoryfix"
-          mkdir -p "$OUTPUT_DIR/DerivedData" "$OUTPUT_DIR/SourcePackages"
-          cd "$SIDESTORE_DIR"
-          xcodebuild archive \
-            -project AltStore.xcodeproj \
-            -scheme SideStore \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$OUTPUT_DIR/SideStore-memoryfix.xcarchive" \
-            -derivedDataPath "$OUTPUT_DIR/DerivedData" \
-            -clonedSourcePackagesDirPath "$OUTPUT_DIR/SourcePackages" \
-            -skipPackageUpdates \
-            -onlyUsePackageVersionsFromResolvedFile \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            DEVELOPMENT_TEAM=XYZ0123456 \
-            ORG_IDENTIFIER=com.SideStore \
-            MARKETING_VERSION=0.7.0-memoryfix
-          SIDESTORE_APP="$OUTPUT_DIR/SideStore-memoryfix.xcarchive/Products/Applications/SideStore.app"
-          test -s "$SIDESTORE_APP/SideStore"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$SIDESTORE_APP/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$SIDESTORE_APP/Info.plist"
-          ditto "$SIDESTORE_APP" "$OUTPUT_DIR/SideStore.app"
-          python3 "$CM_BUILD_DIR/package-standalone-sidestore.py" "$SIDESTORE_APP" "$OUTPUT_DIR/SideStore-MemoryFix.ipa"
-
-      - name: Build the pinned StikJIT XCFramework
+      - name: Apply only the existing Home Screen grid and page UI
         script: |
           set -euo pipefail
           SOURCE_DIR="$CM_BUILD_DIR/LiveContainer"
-          STIKJIT_DIR="$CM_BUILD_DIR/stikjit-source"
-          mkdir -p "$SOURCE_DIR/Vendor/StikJIT"
-          cd "$STIKJIT_DIR"
-          xcodegen generate
-          xcodebuild archive \
-            -project StikJIT.xcodeproj \
-            -scheme StikJIT \
-            -destination 'generic/platform=iOS' \
-            -archivePath build/StikJIT-iOS.xcarchive \
-            -configuration Release \
-            IPHONEOS_DEPLOYMENT_TARGET=17.4 \
-            SWIFT_VERSION=5.0 \
-            SKIP_INSTALL=NO \
-            BUILD_LIBRARY_FOR_DISTRIBUTION=YES \
-            CODE_SIGNING_ALLOWED=NO
-          xcodebuild -create-xcframework \
-            -framework build/StikJIT-iOS.xcarchive/Products/Library/Frameworks/StikJIT.framework \
-            -output "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework"
-          test -s "$SOURCE_DIR/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework/StikJIT"
 
-      - name: Apply source patches and validate the reviewed file set
-        script: |
-          set -euo pipefail
-          SOURCE_DIR="$CM_BUILD_DIR/LiveContainer"
           python3 "$CM_BUILD_DIR/patch-app-grid.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-home-screen.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-multitask-switcher.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-switcher-polish.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-strata-deck.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-switcher-ios27.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-memory-donor.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-interface-enhancements.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-home-display-performance.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-builtin-jit.py" "$SOURCE_DIR" "$CM_BUILD_DIR/strata-source" "$CM_BUILD_DIR/stikjit-source"
-          python3 "$CM_BUILD_DIR/patch-memory-support.py" "$SOURCE_DIR" "$CM_BUILD_DIR/strata-source"
-          python3 "$CM_BUILD_DIR/patch-guest-memory-entitlement.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-settings-typecheck.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-jit-launch-mode.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-local-bridge.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-bari-store-host.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
 
-          grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-          grep -q "entryScale: entryScale" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-          grep -q "let sideOffset = side \\* inset \\* progress" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-          grep -q 'opacity(index == initialDeckPage ? 1 : (isPresented ? 1 : 0))' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-          grep -q "StrataJITLaunchMode" "$SOURCE_DIR/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift"
-          grep -q 'Label("Local Bridge", systemImage: "network")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-          grep -q 'struct StrataLocalBridgeSettingsView: View' "$SOURCE_DIR/LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift"
-          grep -q 'private var builtInJITSettingsRow' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-          grep -q 'builtInJITSettingsRow' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-          grep -q 'guestIncreasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/Models/LCAppInfo.h"
-          grep -q 'LCGuestIncreasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/Models/LCAppInfo.m"
-          grep -q 'increasedMemory:(BOOL)increasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/Utilities/LCUtils.h"
-          grep -q 'increasedMemory:(BOOL)increasedMemory' "$SOURCE_DIR/LiveContainerSwiftUI/codesign/CodeSigner.h"
-          grep -q 'kSecCodeSignerEntitlements' "$SOURCE_DIR/LiveContainerSwiftUI/codesign/CodeSigner.m"
-          grep -q 'Label("BariStore", systemImage: "bag")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
-          grep -q 'private func openBariStoreURL' "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
-          grep -q 'payload.hasPrefix("baristore openjit ")' "$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
-          grep -q 'baristore refresh' "$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
-          grep -q 'components.host?.lowercased() == "exec"' "$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
-          grep -q 'payload.utf8.count <= 131072' "$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
-          grep -q 'bariStoreValidatedCommand(words)' "$CM_BUILD_DIR/ashell-source/a-Shell/SceneDelegate.swift"
-          grep -q 'payload.utf8.count <= 131072' "$CM_BUILD_DIR/ashell-source/a-Shell/SceneDelegate.swift"
-          grep -q 'sidestoreData.utf8.count <= 65536' "$CM_BUILD_DIR/ashell-source/a-Shell/SceneDelegate.swift"
-          grep -q 'Data(base64Encoded: sidestoreData)' "$CM_BUILD_DIR/ashell-source/a-Shell/SceneDelegate.swift"
-          grep -q "livecontainer-memory-grants.json" "$CM_BUILD_DIR/baristore-source/baristore/app.py"
-          grep -q "Apple did not return a valid, current Increased Memory provisioning profile" "$CM_BUILD_DIR/baristore-source/baristore/app.py"
-          grep -q 'LIVEPROCESS_SUFFIX = "LiveProcess.appex"' "$CM_BUILD_DIR/baristore-source/baristore/install.py"
-          grep -q 'liveprocess_memory =' "$CM_BUILD_DIR/baristore-source/baristore/install.py"
-          grep -q 'memory_ids.update(app_id for path, app_id in e.ids.items() if path.endswith(LIVEPROCESS_SUFFIX))' "$CM_BUILD_DIR/baristore-source/baristore/install.py"
-          grep -q 'BARISTORE_PATCH_LIVEPROCESS' "$CM_BUILD_DIR/ashell-source/Util/CommandEnvironment.swift"
-          grep -q 'NSLocalNetworkUsageDescription' "$SOURCE_DIR/LiveContainer/Info.plist"
-          grep -q '_remotepairing._tcp' "$SOURCE_DIR/LiveContainer/Info.plist"
-          grep -q 'BariStoreHost.ipa' "$SOURCE_DIR/LiveContainer.xcodeproj/project.pbxproj"
-          test -s "$SOURCE_DIR/Resources/BariStoreHost.ipa"
-          test -s "$SOURCE_DIR/Resources/BariStore-LICENSE.txt"
-          test -s "$SOURCE_DIR/Resources/A-Shell-LICENSE.txt"
-          test -s "$SOURCE_DIR/Resources/BariStore-THIRD-PARTY-NOTICES.md"
-          test -s "$SOURCE_DIR/Resources/A-Shell-THIRD-PARTY-NOTICES.md"
+          python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+
+          required = (
+              "TabView(selection: $homePage)",
+              ".tabViewStyle(.page(indexDisplayMode: .never))",
+          )
+          for marker in required:
+              if marker not in source:
+                  raise SystemExit(f"Home paging preflight failed: missing {marker}")
+
+          forbidden = (
+              ".interactiveSpring(",
+              ".animation(.spring(",
+              ".animation(.interactiveSpring(",
+          )
+          for marker in forbidden:
+              if marker in source:
+                  raise SystemExit(f"Home paging preflight failed: unwanted spring remains: {marker}")
+
+          for line in source.splitlines():
+              if ".animation(" in line and "value: homePage" in line:
+                  raise SystemExit("Home paging preflight failed: implicit animation overrides the native page gesture.")
+
+          print("PASS: native interactive page-style TabView is retained; no spring is attached to page swipes.")
+          PY
+
+          python3 -m py_compile "$CM_BUILD_DIR/patch-app-grid.py" "$CM_BUILD_DIR/patch-home-screen.py"
           git -C "$SOURCE_DIR" diff --check
           git -C "$SOURCE_DIR" diff --stat
+          echo "Only the Home Screen grid/page source patches were applied."
 
-          EXPECTED="$(cat <<'EXPECTED_SOURCE_FILES'
-          LiveContainer.xcodeproj/project.pbxproj
-          LiveContainer/Info.plist
-          LiveContainer/LCBootstrap.m
-          LiveContainer/LivePlugInSupport/LivePlugInServer.h
-          LiveContainer/LivePlugInSupport/LivePlugInServer.m
-          LiveContainer/StrataProcessMemory.h
-          LiveContainer/StrataProcessMemory.m
-          LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift
-          LiveContainerSwiftUI/Models/LCAppInfo.h
-          LiveContainerSwiftUI/Models/LCAppInfo.m
-          LiveContainerSwiftUI/Models/LCAppModel.swift
-          LiveContainerSwiftUI/Models/LCStorageManagementModel.swift
-          LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h
-          LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m
-          LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h
-          LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m
-          LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift
-          LiveContainerSwiftUI/MultitaskSupport/StrataGuestAcknowledgement.h
-          LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift
-          LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift
-          LiveContainerSwiftUI/Utilities/LCUtils.h
-          LiveContainerSwiftUI/Utilities/LCUtils.m
-          LiveContainerSwiftUI/Utilities/Shared.swift
-          LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
-          LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift
-          LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift
-          LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppSkeletonBanner.swift
-          LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-          LiveContainerSwiftUI/Views/LCTabView.swift
-          LiveContainerSwiftUI/Views/LiveBoardBuiltInJIT.swift
-          LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift
-          LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-          LiveContainerSwiftUI/Views/StrataJITHandoff.swift
-          LiveContainerSwiftUI/Views/StrataJITScriptPolicy.swift
-          LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift
-          LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift
-          LiveContainerSwiftUI/Views/StrataPairingRecord.swift
-          LiveContainerSwiftUI/codesign/CodeSigner.h
-          LiveContainerSwiftUI/codesign/CodeSigner.m
-          LiveProcess/LivePlugIn.m
-          LiveProcess/StrataGuestMemory.h
-          LiveProcess/StrataGuestMemory.m
-          LiveProcess/StrataJITGuestGate.h
-          LiveProcess/StrataJITGuestGate.m
-          LiveProcess/main.m
-          Resources/A-Shell-LICENSE.txt
-          Resources/A-Shell-THIRD-PARTY-NOTICES.md
-          Resources/BariStore-LICENSE.txt
-          Resources/BariStore-THIRD-PARTY-NOTICES.md
-          Resources/BariStoreHost.ipa
-          ShareExtension/EXExtensionContextImplementationHook.m
-          ShareExtension/StrataJITScriptSafety.swift
-          ShareExtension/StrataJITWorker.swift
-          Vendor/StikJIT/LICENSE
-          Vendor/StikJIT/UPSTREAM.txt
-          xcconfigs/ShareExtension.xcconfig
-          EXPECTED_SOURCE_FILES
-          )"
-          echo "Build configuration revision:"
-          git -C "$CM_BUILD_DIR" rev-parse HEAD
-          echo "Pinned LiveContainer source revision:"
-          git -C "$SOURCE_DIR" rev-parse HEAD
-
-          ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | LC_ALL=C sort -u)"
-          UNEXPECTED="$(comm -23 <(printf '%s\n' "$ACTUAL" | LC_ALL=C sort -u) <(printf '%s\n' "$EXPECTED" | LC_ALL=C sort -u))"
-          if [ -n "$UNEXPECTED" ]; then
-            echo "Unexpected source changes outside the reviewed allowlist; refusing to build:"
-            printf '%s\n' "$UNEXPECTED"
-            exit 1
-          fi
-          if [ -z "$ACTUAL" ]; then
-            echo "No source changes were produced by the patch pipeline; refusing to build."
-            exit 1
-          fi
-          echo "Actual changed source paths ($(printf '%s\n' "$ACTUAL" | wc -l | tr -d ' ')):"
-          printf '%s\n' "$ACTUAL"
-          echo "PASS: every changed source path is covered by the reviewed allowlist."
-
-      - name: Archive LiveContainer for iOS
+      - name: Archive LiveContainer
         script: |
           set -euo pipefail
           SOURCE_DIR="$CM_BUILD_DIR/LiveContainer"
           OUTPUT_DIR="$CM_BUILD_DIR/output"
-          ARCHIVE_PATH="$OUTPUT_DIR/archive"
           mkdir -p "$OUTPUT_DIR"
           cd "$SOURCE_DIR"
           set -o pipefail
           xcodebuild archive \
             -project LiveContainer.xcodeproj \
             -scheme LiveContainer \
-            -archivePath "$ARCHIVE_PATH.xcarchive" \
+            -archivePath "$OUTPUT_DIR/LiveContainer.xcarchive" \
             -sdk iphoneos \
             -configuration Release \
             -destination 'generic/platform=iOS' \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             SWIFT_VERSION=5.0 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$OUTPUT_DIR/build-xcodebuild.log" | xcbeautify
 
-      - name: Embed StikJIT in the helper extension
+      - name: Package clean unsigned IPA without optional integrations
         script: |
           set -euo pipefail
-          APP="$CM_BUILD_DIR/output/archive.xcarchive/Products/Applications/LiveContainer.app"
-          EXT="$APP/PlugIns/ShareExtension.appex"
-          FRAMEWORK="$CM_BUILD_DIR/LiveContainer/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework"
-          test -s "$FRAMEWORK/StikJIT"
-          mkdir -p "$EXT/Frameworks"
-          ditto "$FRAMEWORK" "$EXT/Frameworks/StikJIT.framework"
-          test -s "$EXT/Frameworks/StikJIT.framework/StikJIT"
+          APP="$CM_BUILD_DIR/output/LiveContainer.xcarchive/Products/Applications/LiveContainer.app"
+          STAGE="$CM_BUILD_DIR/output/package"
+          IPA="$CM_BUILD_DIR/output/LiveContainer-Home-Paging-Clean.ipa"
 
-      - name: Package unsigned IPA with SideStore and Built-in JIT helper
+          test -s "$APP/LiveContainer"
+          test -s "$APP/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI"
+
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/Payload"
+          ditto "$APP" "$STAGE/Payload/LiveContainer.app"
+
+          # The upstream project keeps this support framework in the archive
+          # for its optional SideStore packaging step. It is not part of the
+          # standalone LiveContainer IPA.
+          rm -rf "$STAGE/Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework"
+          rm -rf "$STAGE/Payload/LiveContainer.app/Frameworks/SideStoreApp.framework"
+          rm -rf "$STAGE/Payload/LiveContainer.app/PlugIns/JITHelper.appex"
+          rm -rf "$STAGE/Payload/LiveContainer.app/BariStore"
+          rm -f "$STAGE/Payload/LiveContainer.app/BariStoreHost.ipa"
+
+          rm -f "$IPA"
+          (cd "$STAGE" && zip -qry "$IPA" Payload)
+          unzip -t "$IPA" | tail -n 2
+          shasum -a 256 "$IPA"
+          ls -lh "$IPA"
+
+      - name: Verify that no optional integration was packaged
         script: |
           set -euo pipefail
-          SOURCE_DIR="$CM_BUILD_DIR/LiveContainer"
-          cd "$SOURCE_DIR"
-          export scheme="LiveContainer"
-          export archive_path="$CM_BUILD_DIR/output/archive"
-          sh .github/build_github.sh
-          test -s "LiveContainer+SideStore.ipa"
-          python3 "$CM_BUILD_DIR/add-memory-entitlement-request.py" "LiveContainer+SideStore.ipa"
-          python3 "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" "$CM_BUILD_DIR/output/sidestore-memoryfix/SideStore.app" "LiveContainer+SideStore.ipa"
-          test -s "LiveContainer+SideStore.ipa" || { echo "SideStore embedding removed or failed to restore the LiveContainer IPA."; exit 1; }
-
-          python3 "$CM_BUILD_DIR/embed-jit-helper.py" "LiveContainer+SideStore.ipa"
-          test -s "LiveContainer+SideStore-JITHelper.ipa"
-          python3 "$CM_BUILD_DIR/add-memory-entitlement-request.py" "LiveContainer+SideStore-JITHelper.ipa" --verify-only
-          unzip -t "LiveContainer+SideStore-JITHelper.ipa" | tail -n 2
-          mv "LiveContainer+SideStore-JITHelper.ipa" "LiveContainer+SideStore.ipa"
-          shasum -a 256 "LiveContainer+SideStore.ipa"
-          cp "LiveContainer+SideStore.ipa" "$CM_BUILD_DIR/output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa"
-
-      - name: Verify IPA payload
-        script: |
-          set -euo pipefail
-          python3 - "$CM_BUILD_DIR/output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa" "$CM_BUILD_DIR/LiveContainer/entitlements.xml" "$CM_BUILD_DIR/LiveContainer/LiveProcess/LiveProcess.entitlements" <<'PY'
-          import io
-          import plistlib
+          python3 - "$CM_BUILD_DIR/output/LiveContainer-Home-Paging-Clean.ipa" <<'PY'
           import sys
-          import tarfile
           import zipfile
 
           ipa = sys.argv[1]
-          required = [
-              "Payload/LiveContainer.app/LiveContainer",
-              "Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI",
-              "Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore",
-              "Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework/SideStoreSupport",
-              "Payload/LiveContainer.app/PlugIns/LiveProcess.appex/Info.plist",
-              "Payload/LiveContainer.app/PlugIns/JITHelper.appex/Info.plist",
-              "Payload/LiveContainer.app/PlugIns/ShareExtension.appex/Frameworks/StikJIT.framework/StikJIT",
-              "Payload/LiveContainer.app/PlugIns/JITHelper.appex/ShareExtension",
-              "Payload/LiveContainer.app/PlugIns/JITHelper.appex/Frameworks/StikJIT.framework/StikJIT",
-              "Payload/LiveContainer.app/BariStoreHost.ipa",
-              "Payload/LiveContainer.app/BariStore/Legal/BariStore-LICENSE.txt",
-              "Payload/LiveContainer.app/BariStore/Legal/A-Shell-LICENSE.txt",
-              "Payload/LiveContainer.app/BariStore/Legal/BariStore-THIRD-PARTY-NOTICES.md",
-              "Payload/LiveContainer.app/BariStore/Legal/A-Shell-THIRD-PARTY-NOTICES.md",
-          ]
+          forbidden = (
+              "SideStoreApp.framework/",
+              "SideStoreSupport.framework/",
+              "JITHelper.appex/",
+              "BariStoreHost.ipa",
+              "/BariStore/",
+          )
 
           with zipfile.ZipFile(ipa) as archive:
               bad = archive.testzip()
               if bad:
-                  raise SystemExit("IPA CRC failure: " + bad)
-              names = set(archive.namelist())
-              missing = [item for item in required if item not in names]
-              if missing:
-                  raise SystemExit("Missing IPA components: " + ", ".join(missing))
+                  raise SystemExit(f"IPA archive integrity failure: {bad}")
+              names = archive.namelist()
+              required = (
+                  "Payload/LiveContainer.app/LiveContainer",
+                  "Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI",
+              )
+              for path in required:
+                  if path not in names:
+                      raise SystemExit(f"IPA is missing required file: {path}")
+              matches = [name for name in names if any(token in name for token in forbidden)]
+              if matches:
+                  raise SystemExit("Unexpected optional integrations found: " + ", ".join(matches[:20]))
 
-              app_info = plistlib.loads(archive.read("Payload/LiveContainer.app/Info.plist"))
-              assert app_info.get("LSSupportsGameMode") is True
-              assert app_info.get("GCSupportsGameMode") is True
-              assert app_info.get("NSLocalNetworkUsageDescription")
-              assert "_remotepairing._tcp" in app_info.get("NSBonjourServices", [])
-              helper_path = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/Info.plist"
-              helper_info = plistlib.loads(archive.read(helper_path))
-              assert helper_info["CFBundleIdentifier"].endswith(".JITHelper")
-              assert helper_info["NSExtension"]["NSExtensionPrincipalClass"] == "StrataJITRequestHandler"
-
-              host_data = archive.read("Payload/LiveContainer.app/BariStoreHost.ipa")
-              with zipfile.ZipFile(io.BytesIO(host_data)) as host:
-                  host_bad = host.testzip()
-                  if host_bad:
-                      raise SystemExit("BariStore host IPA CRC failure: " + host_bad)
-                  host_names = set(host.namelist())
-                  host_required = [
-                      "Payload/a-Shell-mini.app/a-Shell-mini",
-                      "Payload/a-Shell-mini.app/BariStore-source.tar.gz",
-                      "Payload/a-Shell-mini.app/BariStore-install.sh",
-                      "Payload/a-Shell-mini.app/patch-bari-store-source.py",
-                      "Payload/a-Shell-mini.app/patch-bari-store-memory.py",
-                      "Payload/a-Shell-mini.app/patch-bari-liveprocess-memory.py",
-                      "Payload/a-Shell-mini.app/Frameworks/ios_system.framework/ios_system",
-                      "Payload/a-Shell-mini.app/Frameworks/Python.framework/Python",
-                      "Payload/a-Shell-mini.app/Frameworks/Python-_cffi_backend.framework/Python-_cffi_backend",
-                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._openssl.framework/Python-cryptography.hazmat.bindings._openssl",
-                      "Payload/a-Shell-mini.app/Frameworks/Python-cryptography.hazmat.bindings._padding.framework/Python-cryptography.hazmat.bindings._padding",
-                      "Payload/a-Shell-mini.app/Frameworks/pythonA.framework/pythonA",
-                      "Payload/a-Shell-mini.app/Frameworks/PythonA_cffi_backend.framework/PythonA_cffi_backend",
-                      "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._openssl.framework/PythonAcryptography.hazmat.bindings._openssl",
-                      "Payload/a-Shell-mini.app/Frameworks/PythonAcryptography.hazmat.bindings._padding.framework/PythonAcryptography.hazmat.bindings._padding",
-                  ]
-                  missing_host = [item for item in host_required if item not in host_names]
-                  if missing_host:
-                      raise SystemExit("BariStore host is missing: " + ", ".join(missing_host))
-                  mini_info = plistlib.loads(host.read("Payload/a-Shell-mini.app/Info.plist"))
-                  assert mini_info["CFBundleIdentifier"] == "com.barismd.baristorehost"
-                  assert mini_info["ShellWorkerCount"] == 0
-                  assert "INIntentsSupported" not in mini_info
-                  schemes = {scheme for row in mini_info.get("CFBundleURLTypes", []) for scheme in row.get("CFBundleURLSchemes", [])}
-                  assert "ashellmini" in schemes
-                  assert not any(name.startswith("Payload/a-Shell-mini.app/PlugIns/") for name in host_names)
-                  source_tar = host.read("Payload/a-Shell-mini.app/BariStore-source.tar.gz")
-                  with tarfile.open(fileobj=io.BytesIO(source_tar), mode="r:gz") as source:
-                      members = set(source.getnames())
-                      assert any(name.endswith("/baristore/validate.py") for name in members)
-                      assert any(name.endswith("/baristore/crypto.py") for name in members)
-
-          for entitlement_path in (sys.argv[2], sys.argv[3]):
-              with open(entitlement_path, "rb") as stream:
-                  entitlements = plistlib.load(stream)
-              assert entitlements.get("com.apple.developer.kernel.increased-memory-limit") is True, entitlement_path
-          print("PASS: Game Mode, host/LiveProcess memory requests, guest re-sign entitlement preservation, SideStore MemoryFix, StikJIT and embedded BariStore runtime verified.")
+          print("PASS: valid standalone LiveContainer IPA; SideStore, JITHelper and BariStore payloads are absent.")
           PY
 
-      - name: Deliver IPA to Telegram
-        script: |
-          set -euo pipefail
-          IPA="$CM_BUILD_DIR/output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa"
-          test -s "$IPA"
-
-          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ]; then
-            echo "Telegram delivery skipped: TELEGRAM_BOT_TOKEN is not configured."
-            exit 0
-          fi
-
-          # Remove accidental whitespace/newlines from copied Codemagic secrets.
-          TELEGRAM_TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-          if ! [[ "$TELEGRAM_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]]; then
-            echo "Telegram delivery failed: TELEGRAM_BOT_TOKEN has an invalid format."
-            echo "Paste only the token from BotFather, without quotes, spaces, or a 'bot' prefix."
-            exit 1
-          fi
-
-          # Telegram Bot API rejects documents above its upload limit with HTTP 413.
-          # Keep the IPA as a Codemagic artifact even when Telegram cannot accept it.
-          if ! curl --fail-with-body --silent --show-error --max-time 300 \
-            -F "chat_id=6718645649" \
-            -F "document=@${IPA};type=application/octet-stream;filename=LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa" \
-            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument"; then
-            echo "WARNING: Telegram upload failed (possibly HTTP 413). The IPA remains available in Codemagic Artifacts."
-            exit 0
-          fi
-
     artifacts:
-      - output/LiveContainer-StrataDeck-BuiltInJIT-SideStore.ipa
-      - output/sidestore-memoryfix/SideStore-MemoryFix.ipa
-      - output/baristore-host/BariStoreHost.ipa
-      - output/baristore-host/BariStore-source.tar.gz
+      - output/LiveContainer-Home-Paging-Clean.ipa
       - output/build-xcodebuild.log
