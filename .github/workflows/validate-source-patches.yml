@@ -24,6 +24,7 @@ on:
       - patch-bari-store-host.py
       - patch-final-home-fixes.py
       - patch-background-and-grid.py
+      - patch-home-native-paging.py
       - patch-guest-memory-entitlement.py
       - patch-bari-store-source.py
       - patch-bari-store-memory.py
@@ -145,6 +146,7 @@ jobs:
             patch-bari-store-host.py \
             patch-final-home-fixes.py \
             patch-background-and-grid.py \
+            patch-home-native-paging.py
             patch-guest-memory-entitlement.py \
             patch-bari-store-source.py \
             patch-bari-store-memory.py \
@@ -229,6 +231,7 @@ jobs:
           python3 patch-bari-store-host.py source
           python3 patch-final-home-fixes.py source
           python3 patch-background-and-grid.py source
+          python3 patch-home-native-paging.py source
 
           grep -Fq 'private func openBariStoreURL' source/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
           grep -Fq 'Label("BariStore", systemImage: "bag")' source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
