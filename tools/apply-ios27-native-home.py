@@ -260,13 +260,23 @@ replace_once(
 # Route all ordinary app launches into virtual guest windows so every running
 # app has a real view available for snapshot cards in the new switcher.
 model = root / "LiveContainerSwiftUI/Models/LCAppModel.swift"
-replace_once(
-    model,
-    """                return uiIsMultitaskModeSpecificed == .yes ||
-                (uiIsMultitaskModeSpecificed == .default && UserDefaults.standard.bool(forKey: "LCLaunchInMultitaskMode"))""",
-    """                return true""",
-    "use the single virtual-window backend for the new app switcher"
-)
+model_source = model.read_text()
+multitask_gate = """                return uiIsMultitaskModeSpecificed == .yes ||
+                (uiIsMultitaskModeSpecificed == .default && UserDefaults.standard.bool(forKey: "LCLaunchInMultitaskMode"))"""
+if multitask_gate in model_source:
+    replace_once(
+        model,
+        multitask_gate,
+        """                return true""",
+        "use the single virtual-window backend for the new app switcher"
+    )
+else:
+    marker = "var shouldLaunchInMultitaskMode"
+    start = model_source.find(marker)
+    end = model_source.find("\\n    }", start)
+    if start < 0 or end < 0 or "return true" not in model_source[start:end]:
+        raise SystemExit("The app launch backend is neither original nor already configured for the Home switcher.")
+    print("PASS: Built-in JIT already configured the single virtual-window backend.")
 
 
 
