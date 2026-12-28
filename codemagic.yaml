@@ -72,7 +72,8 @@ workflows:
             tools/strata-port/patch-memory-donor.py \
             tools/strata-port/patch-memory-support.py \
             tools/strata-port/add-memory-entitlement-request.py \
-            tools/strata-port/patch-launch-performance.py
+            tools/strata-port/patch-launch-performance.py \
+            tools/strata-port/patch-background-keepalive.py
           # Install guest relay before donor mode so both share one LiveProcess entrypoint.
           python3 tools/strata-port/patch-multitask-switcher.py source
           python3 tools/strata-port/patch-memory-donor.py source
@@ -103,6 +104,7 @@ workflows:
         script: |
           set -euo pipefail
           python3 tools/apply-ios27-native-home.py --source source
+          python3 tools/strata-port/patch-background-keepalive.py source
           SETTINGS="source/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           grep -q 'LCMultitaskSettingView()' "$SETTINGS"
           grep -q 'lc.settings.importCertificate' "$SETTINGS"
@@ -114,6 +116,7 @@ workflows:
           grep -q 'LCHomeWallpaperStore' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'LCNativeHomeColumns' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'LCNativeHomeIconScale' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
+          grep -q 'StrataKeepGuestAlive' "$SETTINGS"
           ! grep -q 'forKey: "LCMultitaskMode"' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           ! grep -q 'LCLaunchMultitaskMaximized' source/LiveContainerSwiftUI/Views/AppList/LCHomeScreenView.swift
           grep -q 'Memory diagnostics' "$SETTINGS"
