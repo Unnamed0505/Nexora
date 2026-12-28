@@ -148,32 +148,6 @@ workflows:
           from pathlib import Path
           p = Path("source/LiveContainer.xcodeproj/project.pbxproj")
           x = p.read_text()
-          target_id = "E1292BD52DCA3B660065E12D"
-          target_marker = target_id + " /* LiveContainerShared */ = {"
-          start = x.find(target_marker)
-          end = x.find("\n\t\t};", start)
-          if start < 0 or end < 0:
-              raise SystemExit("LiveContainerShared target block not found")
-          target = x[start:end]
-          groups = (
-              ("1768BBF030A9B61D0037D5C8", "LivePlugInSupport"),
-              ("E1292C1A2DCA48F00065E12D", "Tweaks"),
-          )
-          for gid, name in groups:
-              root_marker = gid + " /* " + name + " */ = {"
-              if root_marker not in x:
-                  raise SystemExit("Required synchronized source group missing: " + name)
-              if gid not in target:
-                  anchor = "fileSystemSynchronizedGroups = ("
-                  if anchor not in target:
-                      target = target.replace("buildPhases = (", "buildPhases = (", 1)
-                      target = target.replace("dependencies = (", "dependencies = (", 1)
-                      target = target.replace("buildRules = (", "buildRules = (", 1)
-                      target = target.replace("packageProductDependencies = (", "fileSystemSynchronizedGroups = (\n\t\t\t\t" + gid + " /* " + name + " */,\n\t\t\t\t);\n\t\t\t\tpackageProductDependencies = (", 1)
-                  else:
-                      pos = target.find(anchor) + len(anchor)
-                      target = target[:pos] + "\n\t\t\t\t" + gid + " /* " + name + " */," + target[pos:]
-          x = x[:start] + target + x[end:]
           build_id = "B20000000000000000000001"
           file_id = "B20000000000000000000002"
           if "litehook/src/litehook.c" not in x:
@@ -192,7 +166,6 @@ workflows:
           if build_id not in x or file_id not in x:
               raise SystemExit("litehook.c source registration failed")
           p.write_text(x)
-          print("PASS: LiveContainerShared includes LivePlugInSupport and Tweaks source groups")
           print("PASS: litehook.c is compiled into LiveContainerShared")
           PY
           python3 - <<'PY'
