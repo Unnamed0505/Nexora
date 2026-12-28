@@ -263,7 +263,7 @@ struct LCHomeScreenView: View {
             return CGPoint(x: min(max(tileWidth / 2, saved.x), width - tileWidth / 2),
                            y: max(tileHeight / 2, saved.y))
         }
-        let columns = max(1, Int((width - 24) / 94))
+        let columns = SharedModel.isPhone ? 4 : 6
         let cellWidth = width / CGFloat(columns)
         return CGPoint(x: cellWidth * (CGFloat(index % columns) + 0.5),
                        y: 64 + CGFloat(index / columns) * rowSpacing)
