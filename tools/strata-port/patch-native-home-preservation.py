@@ -457,9 +457,10 @@ private struct LCHomePhotoPicker: UIViewControllerRepresentable {
             picker.dismiss(animated: true)
             guard let provider = results.first?.itemProvider,
                   provider.canLoadObject(ofClass: UIImage.self) else { return }
-            provider.loadObject(ofClass: UIImage.self) { [onPick] object, _ in
+            let completion = onPick
+            provider.loadObject(ofClass: UIImage.self) { object, _ in
                 guard let image = object as? UIImage else { return }
-                DispatchQueue.main.async { onPick(image) }
+                DispatchQueue.main.async { completion(image) }
             }
         }
     }
