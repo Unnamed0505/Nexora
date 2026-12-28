@@ -159,26 +159,14 @@ replace_once(
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
     settings,
-    """                Section("Appearance") {
-                    Picker("Mode", selection: $interfaceTheme) {
-                        Text("System").tag("system")
-                        Text("Light").tag("light")
-                        Text("Dark").tag("dark")
+    """                        Text("Dark").tag("dark")
+                    }
+                }""",
+    """                        Text("Dark").tag("dark")
                     }
                 }
 
-                Section {""",
-    """                Section("Appearance") {
-                    Picker("Mode", selection: $interfaceTheme) {
-                        Text("System").tag("system")
-                        Text("Light").tag("light")
-                        Text("Dark").tag("dark")
-                    }
-                }
-
-                LCBackgroundKeepAliveSettingsSection()
-
-                Section {""",
+                LCBackgroundKeepAliveSettingsSection()""",
     "place background keep-alive beside native appearance and multitasking settings"
 )
 if "private struct LCBackgroundKeepAliveSettingsSection: View" in settings.read_text():
