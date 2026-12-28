@@ -49,7 +49,7 @@ workflows:
               start = project.find(token)
               if start < 0:
                   raise SystemExit(f"LiveContainerShared {config_name} build configuration not found")
-              end = project.find("\\n\\t\\t};", start)
+              end = project.find("\n\t\t};", start)
               if end < 0:
                   raise SystemExit(f"Could not locate end of LiveContainerShared {config_name} build configuration")
               block = project[start:end]
@@ -57,7 +57,7 @@ workflows:
               if setting not in block:
                   if "buildSettings = {" not in block:
                       raise SystemExit(f"Missing buildSettings in LiveContainerShared {config_name}")
-                  block = block.replace("buildSettings = {", "buildSettings = {\\n\\t\\t\\t\\t" + setting, 1)
+                  block = block.replace("buildSettings = {", "buildSettings = {\n\t\t\t\t" + setting, 1)
                   project = project[:start] + block + project[end:]
           project_path.write_text(project)
           print("PASS: LiveContainerShared searches litehook/src in Debug and Release")
