@@ -941,6 +941,33 @@ LIBRARY_SEARCH_PATHS = $(inherited) $(SRCROOT)/Vendor/StikJIT/idevice
 OTHER_LDFLAGS = $(inherited) -lidevice_ffi -Wl,-hidden-lidevice_ffi -framework JavaScriptCore -framework Network -framework Security -framework CFNetwork -framework SystemConfiguration -framework IOKit
 ''')
 
+# The upstream target-level OTHER_LDFLAGS = "" overrides the xcconfig. Preserve
+# the inherited xcconfig flags for both ShareExtension configurations so the
+# pinned StikJIT transport archive and its required system frameworks are linked.
+project_file = root / "LiveContainer.xcodeproj/project.pbxproj"
+project_source = project_file.read_text()
+for config_id, config_name in (
+    ("17E23DEB2F443A9300C55733", "Debug"),
+    ("17E23DEC2F443A9300C55733", "Release"),
+):
+    token = f"{config_id} /* {config_name} */ = {{"
+    if project_source.count(token) != 1:
+        raise SystemExit(f"Could not locate the ShareExtension {config_name} build configuration exactly once.")
+    start = project_source.index(token)
+    end = project_source.find("\n\t\t};", start)
+    if end < 0:
+        raise SystemExit(f"Could not find the end of the ShareExtension {config_name} build configuration.")
+    block = project_source[start:end]
+    empty_flags = 'OTHER_LDFLAGS = "";'
+    inherited_flags = 'OTHER_LDFLAGS = "$(inherited)";'
+    if block.count(empty_flags) == 1:
+        block = block.replace(empty_flags, inherited_flags, 1)
+    elif block.count(inherited_flags) != 1:
+        raise SystemExit(f"Unexpected ShareExtension {config_name} OTHER_LDFLAGS setting.")
+    project_source = project_source[:start] + block + project_source[end:]
+project_file.write_text(project_source)
+print("Patched both ShareExtension target configurations to inherit Built-in JIT linker flags.")
+
 # Keep the normal share-sheet path intact; only the cloned extension's principal
 # class is the headless request handler.
 print("Built-in JIT source integration completed.")
