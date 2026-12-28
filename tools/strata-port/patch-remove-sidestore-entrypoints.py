@@ -834,28 +834,14 @@ if side_store_source.exists():
     raise SystemExit("SideStoreSupport source directory was not removed")
 print("PASS: SideStoreSupport source directory removed")
 bootstrap = root / "LiveContainer/LCBootstrap.m"
-replace_once(
+remove_braced_block(
     bootstrap,
-    """    if(sideStoreExist) {
-        if (!isLiveProcess && (isSideStore || ![guestAppInfo[@"dontInjectTweakLoader"] boolValue])) {
-            dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/SideStoreSupport.framework/SideStoreSupport"].UTF8String, RTLD_LAZY);
-        } else if (isLiveProcess && isSideStore) {
-            dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/SideStoreSupport.framework/SideStoreSupport"].UTF8String, RTLD_LAZY);
-        }
-    }
-
-""",
-    "",
+    '    if(sideStoreExist) {\n        if (!isLiveProcess',
     "remove SideStoreSupport runtime loading from guest bootstrap"
 )
-replace_once(
+remove_braced_block(
     bootstrap,
-    """    if(sideStoreExist) {
-        void* sideStoreHandle = dlopen("@executable_path/Frameworks/SideStoreSupport.framework/SideStoreSupport", RTLD_LAZY);
-    }
-
-""",
-    "",
+    '    if(sideStoreExist) {\n        void* sideStoreHandle',
     "remove SideStoreSupport runtime loading from app bootstrap"
 )
 
