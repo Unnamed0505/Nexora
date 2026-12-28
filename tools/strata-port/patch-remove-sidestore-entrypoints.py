@@ -2,6 +2,7 @@
 """Remove user-visible SideStore launch entry points from the pinned LiveContainer baseline."""
 from pathlib import Path
 import sys
+import shutil
 
 if len(sys.argv) != 2:
     raise SystemExit("usage: patch-remove-sidestore-entrypoints.py <LiveContainer source directory>")
