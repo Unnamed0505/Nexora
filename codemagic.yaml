@@ -187,6 +187,15 @@ workflows:
               if marker not in project: raise SystemExit("PBXBuildFile section start missing")
               project = project.replace(marker, marker + "\n" + "".join(builds), 1)
           if entries:
+              # PBXFileReference and PBXBuildFile insertions above change all later offsets.
+              # Re-find the Sources phase in the updated project before replacing it.
+              ps = project.find(phase_marker)
+              pe = project.find("\n\t\t};", ps)
+              if ps < 0 or pe < 0:
+                  raise SystemExit("LiveContainerShared Sources phase became unavailable after PBX section updates")
+              phase = project[ps:pe]
+              if "files = (" not in phase:
+                  raise SystemExit("LiveContainerShared Sources phase has no files list")
               phase = phase.replace("files = (", "files = (\n" + "".join(entries), 1)
               project = project[:ps] + phase + project[pe:]
           project_path.write_text(project)
