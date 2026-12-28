@@ -245,6 +245,99 @@ replace_once(
     "remove built-in SideStore launcher helper"
 )
 
+storage_ui = root / "LiveContainerSwiftUI/Views/Settings/DataManagement/LCStorageManagementSections.swift"
+replace_once(
+    storage_ui,
+    "                            .strikethrough(appItem.appModel.appInfo is BuiltInSideStoreAppInfo)\n",
+    "",
+    "remove SideStore-specific storage row styling"
+)
+replace_once(
+    settings,
+    "    @StateObject private var certificateImportFromBuiltInSideStoreAlert = YesNoHelper()\n",
+    "",
+    "remove built-in SideStore certificate alert state"
+)
+replace_once(
+    settings,
+    """            .alert("lc.settings.importCertFromBuiltinSideStore".loc, isPresented: $certificateImportFromBuiltInSideStoreAlert.show) {
+                Button {
+                    certificateImportFromBuiltInSideStoreAlert.close(result: true)
+                } label: {
+                    Text("lc.common.ok".loc)
+                }
+                Button("lc.common.cancel".loc, role: .cancel) {
+                    certificateImportFromBuiltInSideStoreAlert.close(result: false)
+                }
+            } message: {
+                Text("lc.settings.importCertFromBuiltinSideStoreDesc".loc)
+            }
+""",
+    "",
+    "remove built-in SideStore certificate confirmation alert"
+)
+replace_once(
+    settings,
+    """        if UserDefaults.sideStoreExist() {
+            if let ans = await certificateImportFromBuiltInSideStoreAlert.open(), ans {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrAccount as String: "signingCertificate",
+                    kSecReturnData as String: true,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecAttrService as String: "com.kdt.livecontainer",
+                    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+                ]
+                
+                var item: CFTypeRef?
+                let status = SecItemCopyMatching(query as CFDictionary, &item)
+                
+                guard status == errSecSuccess else {
+                    if status == errSecItemNotFound {
+                        errorInfo = "lc.settings.importCertFromBuiltinSideStore.certNotFounndErr".loc
+                        errorShow = true
+                    } else {
+                        errorInfo = "Keychain read error: \\(status)"
+                        errorShow = true
+                    }
+                    return
+                }
+                
+                guard let data = item as? Data else {
+                    errorInfo = "Failed to decode certificate data"
+                    errorShow = true
+                    return
+                }
+                
+                let passwordQuery: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrAccount as String: "signingCertificatePassword",
+                    kSecReturnData as String: true,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecAttrService as String: "com.kdt.livecontainer",
+                    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+                ]
+                
+                var passwordItem: CFTypeRef?
+                let passwordStatus = SecItemCopyMatching(passwordQuery as CFDictionary, &passwordItem)
+                var password = ""
+                if passwordStatus == errSecSuccess,
+                   let passwordData = passwordItem as? Data,
+                   let pwd = String(data: passwordData, encoding: .utf8) {
+                    password = pwd
+                }
+                
+                onSideStoreCertificateCallback(certificateData: data, password: password)
+                
+                return
+            }
+        }
+        
+""",
+    "",
+    "remove built-in SideStore keychain certificate import"
+)
+
 # Remove SideStore-only debug control and its destructive file operation.
 settings = root / "LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
 replace_once(
