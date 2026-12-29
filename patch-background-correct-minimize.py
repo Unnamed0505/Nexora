@@ -81,27 +81,27 @@ replace_once(
 replace_once(
     scene,
     "    [self.view.window.windowScene _registerSettingsDiffActionArray:@[self] forKey:self.sceneID];",
-    "    if (self.usesHostingControllerAPI) {\\n"
-    "        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;\\n"
-    "        [center addObserver:self selector:@selector(lcHostDidEnterBackground:)\\n"
-    "                       name:UIApplicationDidEnterBackgroundNotification object:UIApp];\\n"
-    "        [center addObserver:self selector:@selector(lcHostWillEnterForeground:)\\n"
-    "                       name:UIApplicationWillEnterForegroundNotification object:UIApp];\\n"
-    "    }\\n\\n"
+    "    if (self.usesHostingControllerAPI) {\n"
+    "        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;\n"
+    "        [center addObserver:self selector:@selector(lcHostDidEnterBackground:)\n"
+    "                       name:UIApplicationDidEnterBackgroundNotification object:UIApp];\n"
+    "        [center addObserver:self selector:@selector(lcHostWillEnterForeground:)\n"
+    "                       name:UIApplicationWillEnterForegroundNotification object:UIApp];\n"
+    "    }\n\n"
     "    [self.view.window.windowScene _registerSettingsDiffActionArray:@[self] forKey:self.sceneID];",
     "observe host background/foreground transitions for hosted guests"
 )
 
 replace_once(
     scene,
-    "    dispatch_async(dispatch_get_main_queue(), ^{\\n        if(self.sceneID) {",
-    "    dispatch_async(dispatch_get_main_queue(), ^{\\n"
-    "        [[NSNotificationCenter defaultCenter] removeObserver:self\\n"
-    "                                                        name:UIApplicationDidEnterBackgroundNotification\\n"
-    "                                                      object:UIApp];\\n"
-    "        [[NSNotificationCenter defaultCenter] removeObserver:self\\n"
-    "                                                        name:UIApplicationWillEnterForegroundNotification\\n"
-    "                                                      object:UIApp];\\n"
+    "    dispatch_async(dispatch_get_main_queue(), ^{\n        if(self.sceneID) {",
+    "    dispatch_async(dispatch_get_main_queue(), ^{\n"
+    "        [[NSNotificationCenter defaultCenter] removeObserver:self\n"
+    "                                                        name:UIApplicationDidEnterBackgroundNotification\n"
+    "                                                      object:UIApp];\n"
+    "        [[NSNotificationCenter defaultCenter] removeObserver:self\n"
+    "                                                        name:UIApplicationWillEnterForegroundNotification\n"
+    "                                                      object:UIApp];\n"
     "        if(self.sceneID) {",
     "remove host lifecycle observers when a guest scene terminates"
 )
