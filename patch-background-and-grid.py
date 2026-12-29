@@ -223,12 +223,14 @@ replace_once(
             let candidateCapacity = max(1, appGridColumnCount * candidateRows)
             let requiredPages = max(1, (itemCount + candidateCapacity - 1) / candidateCapacity)
             let pageCount = isSearching ? requiredPages : max(savedHomePageCount, requiredPages)
-            let isLastPage = homePage >= pageCount - 1
-            let showsAddPage = !isSearching && isLastPage
-            let showsDeletePage = !isSearching && isLastPage && savedHomePageCount > requiredPages
-            let controlsHeight: CGFloat = (showsAddPage ? 38 : 0)
+            // Reserve the same control area on every page. Tying the grid's
+            // measured height to homePage makes the viewport resize as soon as
+            // TabView crosses its selection threshold during an active swipe.
+            let reservesAddPage = !isSearching
+            let reservesDeletePage = !isSearching && savedHomePageCount > requiredPages
+            let controlsHeight: CGFloat = (reservesAddPage ? 38 : 0)
                 + (pageCount > 1 ? 26 : 0)
-                + (showsDeletePage ? 28 : 0)
+                + (reservesDeletePage ? 28 : 0)
             let usableHeight = max(0, viewportHeight - controlsHeight - 4)
             let fittedRows = Int(floor((usableHeight + rowSpacing) / (rowHeight + rowSpacing)))
             let nextRows = min(max(fittedRows, minimumRows), 12)
@@ -248,17 +250,9 @@ replace_once(
     "calculate rows from the true viewport and scaled banner height"
 )
 
-# The TabView keeps its native interactive page gesture. Animate selection changes
-# only; never animate every item in filteredApps as that forces the entire grid to relayout.
-replace_once(
-    app_list,
-    """                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .environment(\\.layoutDirection, .leftToRight)""",
-    """                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .animation(.spring(response: 0.34, dampingFraction: 0.92), value: homePage)
-                        .environment(\\.layoutDirection, .leftToRight)""",
-    "keep native horizontal paging and animate only the selected page"
-)
+# Keep the native interactive pager free of a second, state-driven animation.
+# The page gesture itself owns the finger-following motion; an implicit spring
+# keyed to homePage can restart that motion when SwiftUI commits the selection.
 
 replace_once(
     app_list,
@@ -273,9 +267,6 @@ replace_once(
                         }
                         .onChange(of: viewport.size.height) { newHeight in
                             updateGridRowCount(for: newHeight)
-                        }
-                        .onChange(of: homePage) { _ in
-                            updateGridRowCount(for: viewport.size.height)
                         }
                         .onChange(of: searchContext.debouncedQuery) { _ in
                             homePage = 0
@@ -297,6 +288,17 @@ replace_once(
                             homePage = min(homePage, max(0, newCount - 1))
                         }""",
     "recalculate desktop capacity when size, orientation, or icon scale changes"
+)
+
+# The app-page viewport must not change height when homePage changes. Reserve
+# the controls' vertical space on every page; the controls themselves remain
+# visible only on the last page. This keeps the finger-tracking coordinate space
+# and page width/height stable for the entire interactive gesture.
+replace_once(
+    app_list,
+    ".frame(height: max(0, viewport.size.height - (homePage == homePageCount - 1 ? 38 + (searchContext.debouncedQuery.isEmpty && savedHomePageCount > minimumHomePageCount ? 28 : 0) : 0) - (homePageCount > 1 ? 26 : 0)))",
+    ".frame(height: max(0, viewport.size.height - (searchContext.debouncedQuery.isEmpty ? 38 + (savedHomePageCount > minimumHomePageCount ? 28 : 0) : 0) - (homePageCount > 1 ? 26 : 0)))",
+    "keep the page viewport height stable while swiping"
 )
 
 # Move the empty-area drop target into a full-size background layer. Cell drop
@@ -373,8 +375,12 @@ if "verticalSizeClass == .compact ? 3 : 6" in final_list:
     raise SystemExit("Final preflight: fixed three/six-row desktop capacity remains.")
 if "private func updateGridRowCount(for viewportHeight: CGFloat)" not in final_list:
     raise SystemExit("Final preflight: measured row-count calculation is missing.")
-if ".animation(.spring(response: 0.34, dampingFraction: 0.92), value: homePage)" not in final_list:
-    raise SystemExit("Final preflight: page-selection animation is missing.")
+if ".animation(.spring(response: 0.34, dampingFraction: 0.92), value: homePage)" in final_list:
+    raise SystemExit("Final preflight: implicit page-selection spring can interfere with the interactive swipe.")
+if ".onChange(of: homePage)" in final_list:
+    raise SystemExit("Final preflight: page selection must not trigger grid-height recalculation.")
+if "viewport.size.height - (homePage == homePageCount - 1 ?" in final_list:
+    raise SystemExit("Final preflight: page viewport height still depends on the selected page.")
 if ".animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)" in final_list:
     raise SystemExit("Final preflight: heavy whole-grid data animation has returned.")
 if ".background {" not in final_list or "targetIndex: min(pageIndex * appPageCapacity + pageApps.count" not in final_list:
