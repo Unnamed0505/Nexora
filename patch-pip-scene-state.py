@@ -45,6 +45,17 @@ replace_once(
     "preserve current guest foreground state during background-notification toggles"
 )
 
+replace_once(
+    scene,
+    "        if (isVisible && !self.shouldIgnoreSceneUpdates) {\n"
+    "            [self setSceneForeground:YES];\n"
+    "        }",
+    "        if (isVisible && !self.shouldIgnoreSceneUpdates && !self.sceneManuallyBackgrounded) {\n"
+    "            [self setSceneForeground:YES];\n"
+    "        }",
+    "do not reactivate a manually backgrounded guest when the host returns"
+)
+
 decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
 replace_once(
     decorated,
@@ -66,5 +77,7 @@ if "self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground" no
     raise SystemExit("Preflight failed: decorated delegate still overrides guest background requests.")
 if "settings.foreground = self.sceneManuallyBackgrounded ? NO : settings.foreground;" not in scene_text:
     raise SystemExit("Preflight failed: background-notification toggle does not preserve the current guest scene state.")
+if "isVisible && !self.shouldIgnoreSceneUpdates && !self.sceneManuallyBackgrounded" not in scene_text:
+    raise SystemExit("Preflight failed: host foreground callback can still reactivate a manually backgrounded guest.")
 
-print("PASS: minimized guest foreground state is preserved across scene callbacks and background-notification toggles.")
+print("PASS: manually backgrounded guest scenes stay backgrounded across host foreground callbacks and settings changes.")
