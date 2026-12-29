@@ -248,10 +248,10 @@ replace_once(
 
 replace_once(
     dock,
-    "            // Capture previews before minimizing; minimized remote views may no longer render.\\n",
-    "            LCTripleTapFileLogger.importPiPGuestLog()\\n"
-    "            LCTripleTapFileLogger.append(\\"Host: presenting custom switcher; runningApps=\\\\(self.apps.count)\\")\\n"
-    "            // Capture previews before minimizing; minimized remote views may no longer render.\\n",
+    "            // Capture previews before minimizing; minimized remote views may no longer render.\n",
+    "            LCTripleTapFileLogger.importPiPGuestLog()\n"
+    "            LCTripleTapFileLogger.append(\"Host: presenting custom switcher; runningApps=\\(self.apps.count)\")\n"
+    "            // Capture previews before minimizing; minimized remote views may no longer render.\n",
     "import lifecycle traces when the user opens the switcher"
 )
 
