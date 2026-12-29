@@ -128,6 +128,7 @@ workflows:
             "$CM_BUILD_DIR/patch-final-home-fixes.py" \
             "$CM_BUILD_DIR/patch-background-and-grid.py" \
             "$CM_BUILD_DIR/patch-pip-diagnostics.py" \
+            "$CM_BUILD_DIR/patch-background-correct-minimize.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -155,6 +156,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-diagnostics.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-background-correct-minimize.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
@@ -166,6 +168,9 @@ workflows:
           PY
 
           grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "setSceneForeground:(BOOL)foreground" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
+          grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+          grep -q "setSceneForeground(true)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "entryScale: entryScale" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "let sideOffset = side \\* inset \\* progress" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q 'opacity(index == initialDeckPage ? 1 : (isPresented ? 1 : 0))' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
