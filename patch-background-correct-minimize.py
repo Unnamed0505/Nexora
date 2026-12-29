@@ -36,7 +36,7 @@ scene_method = """- (void)setSceneForeground:(BOOL)foreground {
 
     [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
         settings.foreground = foreground;
-        settings.deactivationReasons = foreground ? 0 : UISceneDeactivationReasonAll;
+        settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;
         LCPiPHostDiagnosticLog([NSString stringWithFormat:
             @"guest-scene-foreground foreground=%d deactivationReasons=%lu sceneID=%@ pid=%d",
             settings.foreground,
