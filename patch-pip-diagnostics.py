@@ -251,9 +251,7 @@ replace_once(
     "            // Resolve the foreground guest from actual host-view z-order.\n",
     "            LCTripleTapFileLogger.importPiPGuestLog()\n"
     "            LCTripleTapFileLogger.append(\"Host: presenting custom switcher; runningApps=\\(self.apps.count)\")\n"
-    "            // Resolve the foreground guest from actual host-view z-order.\n"
-    "            LCTripleTapFileLogger.append(\"Host: presenting custom switcher; runningApps=\\(self.apps.count)\")\n"
-    "            // Capture previews before minimizing; minimized remote views may no longer render.\n",
+    "            // Resolve the foreground guest from actual host-view z-order.\n",
     "import lifecycle traces when the user opens the switcher"
 )
 
