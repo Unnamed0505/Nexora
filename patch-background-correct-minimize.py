@@ -145,6 +145,8 @@ if "decoratedVC.appSceneVC.setSceneForeground(true)" not in dock_text:
     raise SystemExit("Preflight failed: restore path does not reactivate the guest scene.")
 if "LCPiPHostDiagnosticLog" not in scene_text:
     raise SystemExit("Preflight failed: scene-state diagnostics are missing.")
+if "settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;" not in scene_text:
+    raise SystemExit("Preflight failed: scene deactivation mask is missing or incompatible.")
 if "lcHostDidEnterBackground:" not in scene_text or "lcHostWillEnterForeground:" not in scene_text:
     raise SystemExit("Preflight failed: host lifecycle observers are missing.")
 if "host-background-ignored-during-LC-PiP" not in scene_text:
