@@ -248,8 +248,10 @@ replace_once(
 
 replace_once(
     dock,
-    "        DispatchQueue.main.async {\n            guard let window = EdgeMultitaskHandleController.shared.overlayWindow else { return }\n\n            // Capture previews before minimizing; minimized remote views may no longer render.\n",
-    "        DispatchQueue.main.async {\n            LCTripleTapFileLogger.importPiPGuestLog()\n            LCTripleTapFileLogger.append(\"Host: presenting custom switcher; runningApps=\\(self.apps.count)\")\n            guard let window = EdgeMultitaskHandleController.shared.overlayWindow else { return }\n\n            // Capture previews before minimizing; minimized remote views may no longer render.\n",
+    "            // Capture previews before minimizing; minimized remote views may no longer render.\\n",
+    "            LCTripleTapFileLogger.importPiPGuestLog()\\n"
+    "            LCTripleTapFileLogger.append(\\"Host: presenting custom switcher; runningApps=\\\\(self.apps.count)\\")\\n"
+    "            // Capture previews before minimizing; minimized remote views may no longer render.\\n",
     "import lifecycle traces when the user opens the switcher"
 )
 
