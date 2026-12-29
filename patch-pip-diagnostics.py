@@ -46,7 +46,7 @@ static void LCPiPGuestDiagnosticLog(NSString *event) {
     UIApplication *application = UIApplication.sharedApplication;
     NSString *line = [NSString stringWithFormat:
         @"%@ pid=%d appState=%ld bgRemaining=%.2f audioCategory=%@ audioMode=%@ audioOptions=%lu otherAudio=%d secondarySilenced=%d event=%@\n",
-        [NSISO8601DateFormatter new].stringFromDate(NSDate.date),
+        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]],
         getpid(),
         (long)application.applicationState,
         application.backgroundTimeRemaining,
@@ -135,7 +135,7 @@ static void LCPiPHostDiagnosticLog(NSString *event) {
                                                  error:nil];
     NSURL *url = [directory URLByAppendingPathComponent:@"LiveContainer-PiP-Host.log"];
     NSString *line = [NSString stringWithFormat:@"%@ pid=%d event=%@\n",
-        [NSISO8601DateFormatter new].stringFromDate(NSDate.date), getpid(), event ?: @"(nil)"];
+        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]], getpid(), event ?: @"(nil)"];
     NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
     NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:url.path];
     if (!handle) {
@@ -180,6 +180,35 @@ replace_once(
 )
 
 decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+decorated_logger = r"""
+static void LCPiPDecoratedHostDiagnosticLog(NSString *event) {
+    NSURL *groupURL = [LCSharedUtils appGroupPath];
+    if (!groupURL) return;
+    NSURL *directory = [groupURL URLByAppendingPathComponent:@"Library/Logs" isDirectory:YES];
+    [NSFileManager.defaultManager createDirectoryAtURL:directory
+                           withIntermediateDirectories:YES
+                                            attributes:nil
+                                                 error:nil];
+    NSURL *url = [directory URLByAppendingPathComponent:@"LiveContainer-PiP-Host.log"];
+    NSString *line = [NSString stringWithFormat:@"%@ pid=%d event=%@\n",
+        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]], getpid(), event ?: @"(nil)"];
+    NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
+    NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:url.path];
+    if (!handle) {
+        [data writeToURL:url atomically:YES];
+        return;
+    }
+    [handle seekToEndOfFile];
+    [handle writeData:data];
+    [handle closeFile];
+}
+"""
+replace_once(
+    decorated,
+    '#import "utils.h"\n',
+    '#import "utils.h"\n#import "../../LiveContainer/LCSharedUtils.h"\n\n' + decorated_logger,
+    "add decorated-window host diagnostic logger"
+)
 replace_once(
     decorated,
     "- (void)minimizeWindow {\n    if (self.view.hidden) return;\n",
