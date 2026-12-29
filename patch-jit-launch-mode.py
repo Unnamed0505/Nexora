@@ -72,7 +72,7 @@ replace_once(
     "persist launch mode independently for each installed guest app"
 )
 
-const appModel = root / "LiveContainerSwiftUI/Models/LCAppModel.swift";
+appModel = root / "LiveContainerSwiftUI/Models/LCAppModel.swift"
 replace_once(
     appModel,
     """        let builtInJIT = LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue
@@ -98,7 +98,7 @@ replace_once(
     "use one resolved JIT decision throughout the launch pipeline"
 )
 
-const appSettings = root / "LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift";
+appSettings = root / "LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift"
 replace_once(
     appSettings,
     """                if #available(iOS 17.4, *), (model.uiIsJITNeeded || model.uiIs32bit) {""",
