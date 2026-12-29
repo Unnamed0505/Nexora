@@ -34,8 +34,10 @@ workflows:
         script: |
           set -euo pipefail
           SIDESTORE_DIR="$CM_BUILD_DIR/sidestore-memoryfix-source"
-          git clone --no-checkout https://github.com/LiveContainer/SideStore.git "$SIDESTORE_DIR"
-          git -C "$SIDESTORE_DIR" checkout --detach 6c257acf15ef95a47759aaf4ff73819d5305d03a
+          git init "$SIDESTORE_DIR"
+          git -C "$SIDESTORE_DIR" remote add origin https://github.com/LiveContainer/SideStore.git
+          git -C "$SIDESTORE_DIR" fetch --depth 1 origin 6c257acf15ef95a47759aaf4ff73819d5305d03a
+          git -C "$SIDESTORE_DIR" checkout --detach FETCH_HEAD
           git -C "$SIDESTORE_DIR" submodule update --init --recursive
           python3 "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" "$SIDESTORE_DIR"
           test -s "$SIDESTORE_DIR/SideStore/Core/Auth/IncreasedMemoryLimitCapability.swift"
