@@ -208,7 +208,7 @@ replace_once(
     decorated,
     "- (void)minimizeWindow {\n    if (self.view.hidden) return;\n",
     "- (void)minimizeWindow {\n"
-    "    LCPiPHostDiagnosticLog([NSString stringWithFormat:@\"minimizeWindow uuid=%@ hidden=%d alpha=%.2f pid=%d\", self.dataUUID, self.view.hidden, self.view.alpha, self.appSceneVC.pid]);\n"
+    "    LCPiPDecoratedHostDiagnosticLog([NSString stringWithFormat:@\"minimizeWindow uuid=%@ hidden=%d alpha=%.2f pid=%d\", self.dataUUID, self.view.hidden, self.view.alpha, self.appSceneVC.pid]);\n"
     "    if (self.view.hidden) return;\n",
     "record custom switcher visual minimization"
 )
