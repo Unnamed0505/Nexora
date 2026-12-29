@@ -23,8 +23,8 @@ bootstrap = root / "LiveContainer/LCBootstrap.m"
 
 replace_once(
     bootstrap,
-    "bool isLiveProcess = false;\\n",
-    "bool isLiveProcess = false;\\nstatic void LCPiPGuestDiagnosticsInstall(void);\\n",
+    "bool isLiveProcess = false;\n",
+    "bool isLiveProcess = false;\nstatic void LCPiPGuestDiagnosticsInstall(void);\n",
     "declare guest diagnostics installer before invokeAppMain"
 )
 
