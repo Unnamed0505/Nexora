@@ -158,7 +158,7 @@ workflows:
 
           path = Path(sys.argv[1])
           text = path.read_text()
-          path.write_text(text.rstrip() + "\\n")
+          path.write_text(text.rstrip() + "\n")
           PY
 
           grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
