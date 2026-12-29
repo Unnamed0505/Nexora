@@ -125,6 +125,7 @@ workflows:
             "$CM_BUILD_DIR/patch-settings-typecheck.py" \
             "$CM_BUILD_DIR/patch-final-home-fixes.py" \
             "$CM_BUILD_DIR/patch-background-and-grid.py" \
+            "$CM_BUILD_DIR/patch-pip-diagnostics.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -151,6 +152,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-local-bridge.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-pip-diagnostics.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
