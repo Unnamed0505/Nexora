@@ -47,7 +47,7 @@ static void LCPiPGuestDiagnosticLog(NSString *event) {
     NSString *line = [NSString stringWithFormat:
         @"%@ pid=%d appState=%ld bgRemaining=%.2f audioCategory=%@ audioMode=%@ audioOptions=%lu otherAudio=%d secondarySilenced=%d event=%@\n",
         [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]],
-        getpid(),
+        (int)[NSProcessInfo processInfo].processIdentifier,
         (long)application.applicationState,
         application.backgroundTimeRemaining,
         audio.category ?: @"(nil)",
@@ -135,7 +135,7 @@ static void LCPiPHostDiagnosticLog(NSString *event) {
                                                  error:nil];
     NSURL *url = [directory URLByAppendingPathComponent:@"LiveContainer-PiP-Host.log"];
     NSString *line = [NSString stringWithFormat:@"%@ pid=%d event=%@\n",
-        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]], getpid(), event ?: @"(nil)"];
+        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]], (int)[NSProcessInfo processInfo].processIdentifier, event ?: @"(nil)"];
     NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
     NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:url.path];
     if (!handle) {
@@ -191,7 +191,7 @@ static void LCPiPDecoratedHostDiagnosticLog(NSString *event) {
                                                  error:nil];
     NSURL *url = [directory URLByAppendingPathComponent:@"LiveContainer-PiP-Host.log"];
     NSString *line = [NSString stringWithFormat:@"%@ pid=%d event=%@\n",
-        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]], getpid(), event ?: @"(nil)"];
+        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]], (int)[NSProcessInfo processInfo].processIdentifier, event ?: @"(nil)"];
     NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
     NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:url.path];
     if (!handle) {
