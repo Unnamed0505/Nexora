@@ -21,6 +21,13 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 bootstrap = root / "LiveContainer/LCBootstrap.m"
 # AVFoundation is imported by patch-background-and-grid.py, which runs immediately before this patch.
 
+replace_once(
+    bootstrap,
+    "bool isLiveProcess = false;\\n",
+    "bool isLiveProcess = false;\\nstatic void LCPiPGuestDiagnosticsInstall(void);\\n",
+    "declare guest diagnostics installer before invokeAppMain"
+)
+
 guest_logger = r"""
 // Behavior-neutral PiP/audio diagnostics. Writes to the shared app-group container
 // so the host can import the trace into LiveContainer's Documents folder.
