@@ -19,12 +19,7 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 
 
 bootstrap = root / "LiveContainer/LCBootstrap.m"
-replace_once(
-    bootstrap,
-    '#import "StrataProcessMemory.h"\n',
-    '#import "StrataProcessMemory.h"\n@import AVFoundation;\n',
-    "import AVFoundation for guest diagnostics"
-)
+# AVFoundation is imported by patch-background-and-grid.py, which runs immediately before this patch.
 
 guest_logger = r"""
 // Behavior-neutral PiP/audio diagnostics. Writes to the shared app-group container
