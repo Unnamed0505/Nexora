@@ -301,6 +301,27 @@ replace_once(
     "keep the page viewport height stable while swiping"
 )
 
+# Keep the enclosing stack's total height stable when last-page controls hide.
+replace_once(
+    app_list,
+    """                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        if homePageCount > 1 {""",
+    """                                .buttonStyle(.plain)
+                            }
+                        } else {
+                            // Reserve the same Add/Delete control slot on every page.
+                            Color.clear.frame(height: searchContext.debouncedQuery.isEmpty
+                                ? 38 + (savedHomePageCount > minimumHomePageCount ? 28 : 0)
+                                : 0)
+                        }
+
+                        if homePageCount > 1 {""",
+    "preserve total page-stack height on non-final pages"
+)
+
 # Move the empty-area drop target into a full-size background layer. Cell drop
 # delegates remain on top, while the transparent background catches lower blank rows.
 replace_once(
