@@ -50,7 +50,7 @@ static void LCPiPGuestDiagnosticLog(NSString *event) {
         AVAudioSession *audio = AVAudioSession.sharedInstance;
         UIApplication *application = UIApplication.sharedApplication;
         NSString *line = [NSString stringWithFormat:
-            @"%@ pid=%d appState=%ld bgRemaining=%.2f audioCategory=%@ audioMode=%@ audioOptions=%lu otherAudio=%d secondarySilenced=%d group=%@ event=%@\\n",
+            @"%@ pid=%d appState=%ld bgRemaining=%.2f audioCategory=%@ audioMode=%@ audioOptions=%lu otherAudio=%d secondarySilenced=%d group=%@ event=%@\n",
             [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]],
             pid, (long)application.applicationState, application.backgroundTimeRemaining,
             audio.category ?: @"(nil)", audio.mode ?: @"(nil)",
@@ -163,7 +163,7 @@ static void LCPiPHostDiagnosticLog(NSString *event) {
         return;
     }
     NSURL *url = [directory URLByAppendingPathComponent:@"LiveContainer-PiP-Host.log"];
-    NSString *line = [NSString stringWithFormat:@"%@ pid=%d group=%@ event=%@\\n",
+    NSString *line = [NSString stringWithFormat:@"%@ pid=%d group=%@ event=%@\n",
         [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]],
         (int)NSProcessInfo.processInfo.processIdentifier, groupURL.path, event ?: @"(nil)"];
     NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
@@ -269,14 +269,14 @@ replace_once(
             return
         }
         let directory = groupURL.appendingPathComponent("Library/Logs", isDirectory: true)
-        append("PiP Import: group=\\(groupURL.path) logsDirExists=\\(FileManager.default.fileExists(atPath: directory.path))")
+        append("PiP Import: group=\(groupURL.path) logsDirExists=\(FileManager.default.fileExists(atPath: directory.path))")
         let sources: [(URL, String)] = [
             (directory.appendingPathComponent("LiveContainer-PiP-Guest.log"), "Guest"),
             (directory.appendingPathComponent("LiveContainer-PiP-Host.log"), "Host")
         ]
         for (url, source) in sources {
             guard FileManager.default.fileExists(atPath: url.path) else {
-                append("PiP Import: \\(source) MISSING path=\\(url.path)")
+                append("PiP Import: \(source) MISSING path=\(url.path)")
                 continue
             }
             do {
@@ -285,16 +285,16 @@ replace_once(
                 let data = try Data(contentsOf: url, options: [.mappedIfSafe])
                 let offset = source == "Guest" ? importedPiPGuestLogOffset : importedPiPHostLogOffset
                 let start = data.count < Int(offset) ? 0 : Int(offset)
-                append("PiP Import: \\(source) exists size=\\(size) bytesRead=\\(data.count) offset=\\(offset)")
+                append("PiP Import: \(source) exists size=\(size) bytesRead=\(data.count) offset=\(offset)")
                 guard data.count > start else { continue }
                 let newText = String(decoding: data.dropFirst(start), as: UTF8.self)
                 if source == "Guest" { importedPiPGuestLogOffset = UInt64(data.count) }
                 else { importedPiPHostLogOffset = UInt64(data.count) }
-                for line in newText.split(separator: "\\n") {
-                    append("PiP \\(source): \\(line)")
+                for line in newText.split(separator: "\n") {
+                    append("PiP \(source): \(line)")
                 }
             } catch {
-                append("PiP Import: \\(source) READ ERROR path=\\(url.path) error=\\(error)")
+                append("PiP Import: \(source) READ ERROR path=\(url.path) error=\(error)")
             }
         }
     }
