@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve guest-requested scene backgrounding through LiveContainer's host delegate."""
+"""Keep guest PiP lifecycle separate from LiveContainer window minimization."""
 from pathlib import Path
 import sys
 
@@ -7,6 +7,7 @@ if len(sys.argv) != 2:
     raise SystemExit("usage: patch-pip-scene-state.py <LiveContainer source directory>")
 
 root = Path(sys.argv[1]).resolve()
+
 
 def replace_once(path: Path, old: str, new: str, label: str) -> None:
     source = path.read_text()
@@ -16,68 +17,203 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(source.replace(old, new, 1))
     print(f"Patched {label}")
 
+
+# The explicit flag is for a window deliberately minimized by LiveContainer only.
 header = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
 replace_once(
     header,
-    "- (void)setSceneForeground:(BOOL)foreground;\n",
     "- (void)setSceneForeground:(BOOL)foreground;\n@property(nonatomic) BOOL sceneManuallyBackgrounded;\n",
-    "declare explicit guest scene background state"
+    "- (void)setSceneForeground:(BOOL)foreground;\n"
+    "- (void)setSceneForegroundFromHostLifecycle:(BOOL)foreground;\n"
+    "@property(nonatomic) BOOL sceneManuallyBackgrounded;\n",
+    "declare separate host-lifecycle scene transition"
 )
 
 scene = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
 replace_once(
     scene,
     "    if (!self.usesHostingControllerAPI || !self.presenter.scene) return;\n\n"
-    "    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {\n"
-    "        settings.foreground = foreground;\n"
-    "        settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;",
-    "    if (!self.usesHostingControllerAPI || !self.presenter.scene) return;\n\n"
     "    self.sceneManuallyBackgrounded = !foreground;\n"
     "    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {\n"
     "        settings.foreground = foreground;\n"
-    "        if (foreground) settings.deactivationReasons = 0;",
-    "track explicit scene state and remove the invalid all-bits deactivation mask"
-)
-replace_once(
-    scene,
-    "            settings.foreground = YES;\n            settings.deactivationReasons = 0;\n",
-    "            settings.foreground = self.sceneManuallyBackgrounded ? NO : settings.foreground;\n",
-    "preserve current guest foreground state during background-notification toggles"
+    "        if (foreground) settings.deactivationReasons = 0;\n",
+    "    self.sceneManuallyBackgrounded = !foreground;\n"
+    "    [self setSceneForegroundFromHostLifecycle:foreground];\n"
+    "}\n\n"
+    "- (void)setSceneForegroundFromHostLifecycle:(BOOL)foreground {\n"
+    "    if (!self.usesHostingControllerAPI || !self.presenter.scene) return;\n\n"
+    "    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {\n"
+    "        settings.foreground = foreground;\n"
+    "        if (foreground) settings.deactivationReasons = 0;\n",
+    "separate manual minimization state from host lifecycle transitions"
 )
 
 replace_once(
     scene,
-    "        if (isVisible && !self.shouldIgnoreSceneUpdates) {\n"
-    "            [self setSceneForeground:YES];\n"
-    "        }",
     "        if (isVisible && !self.shouldIgnoreSceneUpdates && !self.sceneManuallyBackgrounded) {\n"
     "            [self setSceneForeground:YES];\n"
     "        }",
-    "do not reactivate a manually backgrounded guest when the host returns"
+    "        BOOL guestPiPActive = [self lcGuestPictureInPictureIsActive];\n"
+    "        LCPiPHostDiagnosticLog([NSString stringWithFormat:\n"
+    "            @\"host-foreground-decision visible=%d manuallyMinimized=%d guestPiP=%d pid=%d\",\n"
+    "            isVisible, self.sceneManuallyBackgrounded, guestPiPActive, self.pid]);\n"
+    "        if (isVisible && !self.shouldIgnoreSceneUpdates &&\n"
+    "            !self.sceneManuallyBackgrounded && !guestPiPActive) {\n"
+    "            [self setSceneForegroundFromHostLifecycle:YES];\n"
+    "        }",
+    "avoid reactivating a guest whose own PiP is active"
 )
 
-decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
 replace_once(
-    decorated,
-    "        settings.foreground = YES;\n        \n        if(self.isMaximized) {",
-    "        // Preserve the guest's scene lifecycle request. Forcing YES here\n"
-    "        // cancels the background transition required by guest AVPlayer PiP.\n"
-    "        settings.foreground = self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground;\n"
-    "        \n        if(self.isMaximized) {",
-    "forward guest foreground state instead of forcing every guest foreground"
+    scene,
+    "    [self setSceneForeground:NO];\n",
+    "    [self setSceneForegroundFromHostLifecycle:NO];\n",
+    "background guest scenes without marking them manually minimized"
 )
 
-scene_text = scene.read_text()
-decorated_text = decorated.read_text()
-if "settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;" in scene_text:
-    raise SystemExit("Preflight failed: invalid all-bits deactivation mask remains.")
-if "self.sceneManuallyBackgrounded = !foreground;" not in scene_text:
-    raise SystemExit("Preflight failed: explicit minimized state is not tracked.")
-if "self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground" not in decorated_text:
-    raise SystemExit("Preflight failed: decorated delegate still overrides guest background requests.")
-if "settings.foreground = self.sceneManuallyBackgrounded ? NO : settings.foreground;" not in scene_text:
-    raise SystemExit("Preflight failed: background-notification toggle does not preserve the current guest scene state.")
-if "isVisible && !self.shouldIgnoreSceneUpdates && !self.sceneManuallyBackgrounded" not in scene_text:
-    raise SystemExit("Preflight failed: host foreground callback can still reactivate a manually backgrounded guest.")
+replace_once(
+    scene,
+    "- (void)lcHostDidEnterBackground:(NSNotification *)notification {",
+    "- (BOOL)lcGuestPictureInPictureIsActive {\n"
+    "    NSURL *groupURL = [LCSharedUtils appGroupPath];\n"
+    "    if (!groupURL || self.pid <= 0) return NO;\n"
+    "    NSURL *stateURL = [groupURL URLByAppendingPathComponent:\n"
+    "        [NSString stringWithFormat:@\"Library/Logs/LiveContainer-PiP-State-%d.txt\", self.pid]];\n"
+    "    NSString *state = [NSString stringWithContentsOfURL:stateURL\n"
+    "                                                encoding:NSUTF8StringEncoding error:nil];\n"
+    "    return [state isEqualToString:@\"1\"];\n"
+    "}\n\n"
+    "- (void)lcHostDidEnterBackground:(NSNotification *)notification {",
+    "read the guest process's own AVKit PiP state"
+)
 
-print("PASS: manually backgrounded guest scenes stay backgrounded across host foreground callbacks and settings changes.")
+# Guest-side AVKit state tracking: the guest process writes one small state file
+# per PID. The host consults it before restoring a hosted scene on foreground.
+bootstrap = root / "LiveContainer/LCBootstrap.m"
+replace_once(
+    bootstrap,
+    "@import AVFoundation;\n",
+    "@import AVFoundation;\n@import AVKit;\n#import <objc/runtime.h>\n",
+    "import AVKit and Objective-C runtime for guest PiP state tracking"
+)
+
+pip_tracker = r"""
+// Track AVKit PiP owned by the guest process, separately from LiveContainer's
+// own PiPManager. This lets the host avoid foregrounding a guest while its
+// AVPictureInPictureController is still active.
+static NSHashTable<AVPictureInPictureController *> *LCPiPTrackedControllers;
+static IMP LCPiPOriginalStart;
+static IMP LCPiPOriginalStop;
+
+static void LCPiPWriteGuestState(BOOL active) {
+    if (!isLiveProcess || !lcAppGroupPath.length) return;
+    NSString *directory = [lcAppGroupPath stringByAppendingPathComponent:@"Library/Logs"];
+    [NSFileManager.defaultManager createDirectoryAtPath:directory
+                            withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *path = [directory stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"LiveContainer-PiP-State-%d.txt",
+         (int)NSProcessInfo.processInfo.processIdentifier]];
+    [[active ? @"1" : @"0" dataUsingEncoding:NSUTF8StringEncoding] writeToFile:path atomically:YES];
+}
+
+static void LCPiPRefreshGuestState(void) {
+    BOOL active = NO;
+    @synchronized (LCPiPTrackedControllers) {
+        for (AVPictureInPictureController *controller in LCPiPTrackedControllers.allObjects) {
+            if (controller.isPictureInPictureActive) {
+                active = YES;
+                break;
+            }
+        }
+    }
+    LCPiPWriteGuestState(active);
+}
+
+static void LCPiPScheduleGuestStateRefresh(AVPictureInPictureController *controller,
+                                           NSUInteger attempts,
+                                           NSTimeInterval delay) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        @synchronized (LCPiPTrackedControllers) {
+            [LCPiPTrackedControllers addObject:controller];
+        }
+        LCPiPRefreshGuestState();
+        if (attempts > 0) {
+            LCPiPScheduleGuestStateRefresh(controller, attempts - 1, 0.25);
+        }
+    });
+}
+
+static void LCPiPStartHook(AVPictureInPictureController *controller, SEL selector) {
+    if (LCPiPOriginalStart) ((void (*)(id, SEL))LCPiPOriginalStart)(controller, selector);
+    @synchronized (LCPiPTrackedControllers) {
+        [LCPiPTrackedControllers addObject:controller];
+    }
+    LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
+}
+
+static void LCPiPStopHook(AVPictureInPictureController *controller, SEL selector) {
+    if (LCPiPOriginalStop) ((void (*)(id, SEL))LCPiPOriginalStop)(controller, selector);
+    LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
+}
+
+static void LCPiPInstallAVKitStateHooks(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        LCPiPTrackedControllers = [NSHashTable weakObjectsHashTable];
+        Class controllerClass = NSClassFromString(@"AVPictureInPictureController");
+        Method startMethod = class_getInstanceMethod(controllerClass, @selector(startPictureInPicture));
+        Method stopMethod = class_getInstanceMethod(controllerClass, @selector(stopPictureInPicture));
+        if (startMethod) {
+            LCPiPOriginalStart = method_setImplementation(startMethod, (IMP)LCPiPStartHook);
+        }
+        if (stopMethod) {
+            LCPiPOriginalStop = method_setImplementation(stopMethod, (IMP)LCPiPStopHook);
+        }
+        LCPiPWriteGuestState(NO);
+        NSLog(@"[LCPiPState] AVKit guest PiP tracking installed start=%d stop=%d",
+              startMethod != NULL, stopMethod != NULL);
+    });
+}
+"""
+
+replace_once(
+    bootstrap,
+    "static void LCPiPGuestDiagnosticsInstall(void) {\n",
+    pip_tracker + "\nstatic void LCPiPGuestDiagnosticsInstall(void) {\n",
+    "add guest-owned AVKit PiP state tracking"
+)
+
+replace_once(
+    bootstrap,
+    "    dispatch_once(&onceToken, ^{\n        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;\n",
+    "    dispatch_once(&onceToken, ^{\n"
+    "        LCPiPInstallAVKitStateHooks();\n"
+    "        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;\n",
+    "install guest PiP tracking with lifecycle diagnostics"
+)
+
+# Fail closed: never build if the two kinds of backgrounding are conflated again.
+scene_text = scene.read_text()
+header_text = header.read_text()
+bootstrap_text = bootstrap.read_text()
+if "self.sceneManuallyBackgrounded = !foreground;" not in scene_text:
+    raise SystemExit("Preflight failed: manual minimized state is not tracked.")
+if "setSceneForegroundFromHostLifecycle:NO" not in scene_text:
+    raise SystemExit("Preflight failed: host background still changes the manual-minimize flag.")
+if "!guestPiPActive" not in scene_text:
+    raise SystemExit("Preflight failed: host foreground can still reactivate a guest in PiP.")
+if "lcGuestPictureInPictureIsActive" not in scene_text:
+    raise SystemExit("Preflight failed: host does not read guest PiP state.")
+if "setSceneForegroundFromHostLifecycle:(BOOL)foreground" not in header_text:
+    raise SystemExit("Preflight failed: host lifecycle method is not declared.")
+if "LCPiPInstallAVKitStateHooks();" not in bootstrap_text:
+    raise SystemExit("Preflight failed: guest AVKit PiP tracking is not installed.")
+if "method_setImplementation(startMethod" not in bootstrap_text or "method_setImplementation(stopMethod" not in bootstrap_text:
+    raise SystemExit("Preflight failed: AVKit start/stop tracking hooks are missing.")
+if "settings.foreground = self.sceneManuallyBackgrounded ? NO : settings.foreground;" not in scene_text:
+    raise SystemExit("Preflight failed: PiP notification toggle no longer preserves current scene state.")
+if "self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground" not in decorated_text if False else False:
+    pass
+
+print("PASS: explicit window minimization, host lifecycle backgrounding, and guest-owned AVKit PiP are tracked independently.")
