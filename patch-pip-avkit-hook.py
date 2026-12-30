@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Force-load AVKit before installing guest PiP hooks and make installation verifiable."""
+"""Install guest PiP hooks on AVPictureInPictureController and loaded subclasses."""
 from pathlib import Path
 import sys
 
@@ -23,17 +23,71 @@ if end <= start:
 replacement = r"""
 static BOOL LCPiPHooksInstalled = NO;
 static void *LCPiPAVKitHandle = NULL;
+static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStartIMPs;
+static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStopIMPs;
+
+static NSValue *LCPiPClassKey(Class cls) {
+    return [NSValue valueWithPointer:(void *)cls];
+}
+
+static IMP LCPiPOriginalIMPForController(id controller, BOOL isStart) {
+    NSMutableDictionary *implementations = isStart ? LCPiPStartIMPs : LCPiPStopIMPs;
+    Class cls = object_getClass(controller);
+    @synchronized (implementations) {
+        while (cls) {
+            NSValue *value = implementations[LCPiPClassKey(cls)];
+            if (value) return (IMP)value.pointerValue;
+            cls = class_getSuperclass(cls);
+        }
+    }
+    return NULL;
+}
+
+static BOOL LCPiPIsSubclassOf(Class candidate, Class base) {
+    for (Class cls = candidate; cls; cls = class_getSuperclass(cls)) {
+        if (cls == base) return YES;
+    }
+    return NO;
+}
+
+static NSUInteger LCPiPHookOwnMethods(Class cls, SEL startSelector, SEL stopSelector) {
+    unsigned int methodCount = 0;
+    Method *methods = class_copyMethodList(cls, &methodCount);
+    NSUInteger installed = 0;
+    for (unsigned int i = 0; i < methodCount; i++) {
+        SEL selector = method_getName(methods[i]);
+        BOOL isStart = selector == startSelector;
+        BOOL isStop = selector == stopSelector;
+        if (!isStart && !isStop) continue;
+
+        IMP current = method_getImplementation(methods[i]);
+        IMP hook = isStart ? (IMP)LCPiPStartHook : (IMP)LCPiPStopHook;
+        if (current == hook) continue;
+
+        IMP original = method_setImplementation(methods[i], hook);
+        NSMutableDictionary *implementations = isStart ? LCPiPStartIMPs : LCPiPStopIMPs;
+        @synchronized (implementations) {
+            implementations[LCPiPClassKey(cls)] = [NSValue valueWithPointer:(void *)original];
+        }
+        if (isStart && cls == NSClassFromString(@"AVPictureInPictureController")) {
+            LCPiPOriginalStart = original;
+        } else if (isStop && cls == NSClassFromString(@"AVPictureInPictureController")) {
+            LCPiPOriginalStop = original;
+        }
+        installed++;
+    }
+    free(methods);
+    return installed;
+}
 
 static void LCPiPInstallAVKitStateHooks(void) {
     static dispatch_once_t initToken;
     dispatch_once(&initToken, ^{
         LCPiPTrackedControllers = [NSHashTable weakObjectsHashTable];
+        LCPiPStartIMPs = [NSMutableDictionary dictionary];
+        LCPiPStopIMPs = [NSMutableDictionary dictionary];
     });
-    if (LCPiPHooksInstalled) return;
 
-    // The guest hook is installed before the guest executable is dlopen'ed.
-    // AVKit may therefore not yet be present in this process. A string-only
-    // NSClassFromString lookup does not force the framework to load.
     if (!LCPiPAVKitHandle) {
         dlerror();
         LCPiPAVKitHandle = dlopen(
@@ -49,51 +103,79 @@ static void LCPiPInstallAVKitStateHooks(void) {
         LCPiPGuestDiagnosticLog([NSString stringWithFormat:
             @"pip-hook-class-missing avkitHandle=%d dlerror=%@",
             LCPiPAVKitHandle != NULL, errorText]);
-        NSLog(@"[LCPiPState] AVPictureInPictureController not loaded; AVKit handle=%p error=%@",
-              LCPiPAVKitHandle, errorText);
         return;
     }
 
     SEL startSelector = NSSelectorFromString(@"startPictureInPicture");
     SEL stopSelector = NSSelectorFromString(@"stopPictureInPicture");
-    Method startMethod = class_getInstanceMethod(controllerClass, startSelector);
-    Method stopMethod = class_getInstanceMethod(controllerClass, stopSelector);
+    int capacity = objc_getClassList(NULL, 0);
+    Class *classes = capacity > 0 ? calloc((size_t)capacity, sizeof(Class)) : NULL;
+    int classCount = classes ? objc_getClassList(classes, capacity) : 0;
+    NSUInteger newStartHooks = 0;
+    NSUInteger newStopHooks = 0;
 
-    if (!startMethod) {
-        LCPiPGuestDiagnosticLog(@"pip-hook-start-selector-missing");
-        NSLog(@"[LCPiPState] startPictureInPicture method not found on %@", controllerClass);
-        return;
+    // AVKit uses private subclasses on some OS releases. Hook each class's
+    // own implementation; changing only the public base class misses overrides.
+    for (int i = 0; i < classCount; i++) {
+        Class candidate = classes[i];
+        if (!LCPiPIsSubclassOf(candidate, controllerClass)) continue;
+        unsigned int before = 0;
+        Method *ownMethods = class_copyMethodList(candidate, &before);
+        BOOL ownsStart = NO;
+        BOOL ownsStop = NO;
+        for (unsigned int j = 0; j < before; j++) {
+            SEL selector = method_getName(ownMethods[j]);
+            if (selector == startSelector) ownsStart = YES;
+            if (selector == stopSelector) ownsStop = YES;
+        }
+        free(ownMethods);
+        if (ownsStart) newStartHooks += LCPiPHookOwnMethods(candidate, startSelector, stopSelector);
+        else if (ownsStop) newStopHooks += LCPiPHookOwnMethods(candidate, startSelector, stopSelector);
+        else continue;
+        // The helper handles both selectors when a class owns both. Count
+        // actual installed implementations from the maps below.
+    }
+    free(classes);
+
+    // Fallback for an implementation inherited from above the public class.
+    if (LCPiPStartIMPs.count == 0) {
+        Method method = class_getInstanceMethod(controllerClass, startSelector);
+        if (method && method_getImplementation(method) != (IMP)LCPiPStartHook) {
+            IMP original = method_setImplementation(method, (IMP)LCPiPStartHook);
+            @synchronized (LCPiPStartIMPs) {
+                LCPiPStartIMPs[LCPiPClassKey(controllerClass)] = [NSValue valueWithPointer:(void *)original];
+            }
+            LCPiPOriginalStart = original;
+        }
+    }
+    if (LCPiPStopIMPs.count == 0) {
+        Method method = class_getInstanceMethod(controllerClass, stopSelector);
+        if (method && method_getImplementation(method) != (IMP)LCPiPStopHook) {
+            IMP original = method_setImplementation(method, (IMP)LCPiPStopHook);
+            @synchronized (LCPiPStopIMPs) {
+                LCPiPStopIMPs[LCPiPClassKey(controllerClass)] = [NSValue valueWithPointer:(void *)original];
+            }
+            LCPiPOriginalStop = original;
+        }
     }
 
-    if (!LCPiPOriginalStart) {
-        LCPiPOriginalStart = method_setImplementation(startMethod, (IMP)LCPiPStartHook);
-    }
-    if (stopMethod && !LCPiPOriginalStop) {
-        LCPiPOriginalStop = method_setImplementation(stopMethod, (IMP)LCPiPStopHook);
-    }
-
-    LCPiPHooksInstalled = (LCPiPOriginalStart != NULL);
+    LCPiPHooksInstalled = LCPiPStartIMPs.count > 0;
     LCPiPGuestDiagnosticLog([NSString stringWithFormat:
-        @"pip-hook-installed class=%@ start=%d stop=%d avkitHandle=%d",
-        NSStringFromClass(controllerClass),
-        LCPiPOriginalStart != NULL,
-        LCPiPOriginalStop != NULL,
-        LCPiPAVKitHandle != NULL]);
-    NSLog(@"[LCPiPState] AVKit guest PiP tracking %@ start=%d stop=%d class=%@",
-          LCPiPHooksInstalled ? @"installed" : @"FAILED",
-          LCPiPOriginalStart != NULL, LCPiPOriginalStop != NULL,
-          NSStringFromClass(controllerClass));
+        @"pip-hook-scan classCount=%d startClasses=%lu stopClasses=%lu newStart=%lu newStop=%lu",
+        classCount, (unsigned long)LCPiPStartIMPs.count,
+        (unsigned long)LCPiPStopIMPs.count,
+        (unsigned long)newStartHooks, (unsigned long)newStopHooks]);
+    if (LCPiPHooksInstalled) {
+        LCPiPGuestDiagnosticLog(@"pip-hook-installed-public-and-private-classes");
+    }
 }
 
 static void LCPiPScheduleAVKitHookRetry(NSUInteger remaining) {
-    if (remaining == 0 || LCPiPHooksInstalled) return;
+    if (remaining == 0) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        if (LCPiPHooksInstalled) return;
         LCPiPInstallAVKitStateHooks();
-        if (!LCPiPHooksInstalled) {
-            LCPiPScheduleAVKitHookRetry(remaining - 1);
-        }
+        LCPiPScheduleAVKitHookRetry(remaining - 1);
     });
 }
 
@@ -109,17 +191,6 @@ def replace_once(old: str, new: str, label: str) -> None:
     print(f"Patched {label}")
 
 replace_once(
-    """        LCPiPInstallAVKitStateHooks();
-        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-""",
-    """        LCPiPInstallAVKitStateHooks();
-        if (!LCPiPHooksInstalled) LCPiPScheduleAVKitHookRetry(40);
-        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-""",
-    "force-load AVKit and retry hook installation until available"
-)
-
-replace_once(
     """static void LCPiPStartHook(AVPictureInPictureController *controller, SEL selector) {
     // Publish the transition before calling AVKit: startPictureInPicture can
     // trigger host backgrounding before AVKit reports isPictureInPictureActive.
@@ -131,24 +202,23 @@ replace_once(
     LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
 }
 """,
-    """static void LCPiPStartHook(AVPictureInPictureController *controller, SEL selector) {
-    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
-        @"pip-start-enter controller=%p possible=%d active=%d",
-        (void *)controller, controller.isPictureInPicturePossible,
-        controller.isPictureInPictureActive]);
+    """static IMP LCPiPOriginalIMPForController(id controller, BOOL isStart);
 
-    // Publish the transition before calling AVKit: startPictureInPicture can
-    // trigger host backgrounding before AVKit reports isPictureInPictureActive.
+static void LCPiPStartHook(AVPictureInPictureController *controller, SEL selector) {
+    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+        @"pip-start-enter controller=%p class=%@ possible=%d active=%d",
+        (void *)controller, NSStringFromClass(object_getClass(controller)),
+        controller.isPictureInPicturePossible, controller.isPictureInPictureActive]);
     LCPiPWriteGuestStateValue(@"starting");
     @synchronized (LCPiPTrackedControllers) {
         [LCPiPTrackedControllers addObject:controller];
     }
-    if (LCPiPOriginalStart) {
-        ((void (*)(id, SEL))LCPiPOriginalStart)(controller, selector);
+    IMP original = LCPiPOriginalIMPForController(controller, YES);
+    if (original) {
+        ((void (*)(id, SEL))original)(controller, selector);
     } else {
         LCPiPGuestDiagnosticLog(@"pip-start-original-implementation-missing");
     }
-
     LCPiPGuestDiagnosticLog([NSString stringWithFormat:
         @"pip-start-return controller=%p possible=%d active=%d",
         (void *)controller, controller.isPictureInPicturePossible,
@@ -156,7 +226,7 @@ replace_once(
     LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
 }
 """,
-    "log PiP start entry and AVKit return values"
+    "route PiP start through the original IMP for the actual runtime class"
 )
 
 replace_once(
@@ -167,25 +237,39 @@ replace_once(
 """,
     """static void LCPiPStopHook(AVPictureInPictureController *controller, SEL selector) {
     LCPiPGuestDiagnosticLog([NSString stringWithFormat:
-        @"pip-stop-enter controller=%p active=%d", (void *)controller,
+        @"pip-stop-enter controller=%p class=%@ active=%d",
+        (void *)controller, NSStringFromClass(object_getClass(controller)),
         controller.isPictureInPictureActive]);
-    if (LCPiPOriginalStop) ((void (*)(id, SEL))LCPiPOriginalStop)(controller, selector);
+    IMP original = LCPiPOriginalIMPForController(controller, NO);
+    if (original) ((void (*)(id, SEL))original)(controller, selector);
     LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
 }
 """,
-    "log PiP stop requests"
+    "route PiP stop through the original IMP for the actual runtime class"
+)
+
+replace_once(
+    """        LCPiPInstallAVKitStateHooks();
+        if (!LCPiPHooksInstalled) LCPiPScheduleAVKitHookRetry(40);
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+""",
+    """        LCPiPInstallAVKitStateHooks();
+        LCPiPScheduleAVKitHookRetry(40);
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+""",
+    "rescan AVKit classes for late-loaded private controller subclasses"
 )
 
 for marker in (
-    'dlopen(\n            "/System/Library/Frameworks/AVKit.framework/AVKit"',
-    "LCPiPScheduleAVKitHookRetry(40);",
-    "pip-hook-installed",
-    "pip-start-enter",
-    "pip-start-return",
-    "method_setImplementation(startMethod",
+    'objc_getClassList(NULL, 0)',
+    'class_copyMethodList(candidate',
+    'LCPiPOriginalIMPForController(controller, YES)',
+    'LCPiPOriginalIMPForController(controller, NO)',
+    'pip-hook-installed-public-and-private-classes',
+    'LCPiPScheduleAVKitHookRetry(40);',
 ):
     if marker not in source:
         raise SystemExit(f"PiP AVKit hook preflight failed: missing {marker}")
 
 bootstrap.write_text(source)
-print("PASS: AVKit is explicitly loaded, PiP hook installation retries, and start events are logged.")
+print("PASS: public and private AVKit controller implementations are hooked and rescanned.")
