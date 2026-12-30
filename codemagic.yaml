@@ -215,6 +215,7 @@ workflows:
             'LiveContainerSwiftUI/Views/StrataJITScriptPolicy.swift' \
             'LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift' \
             'LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift' \
+            'LiveContainerSwiftUI/Views/StrataPairingRecord.swift' \
             'LiveProcess/LivePlugIn.m' \
             'LiveProcess/StrataGuestMemory.h' \
             'LiveProcess/StrataGuestMemory.m' \
