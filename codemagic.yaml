@@ -183,6 +183,8 @@ workflows:
           git -C "$SOURCE_DIR" diff --stat
 
           EXPECTED="$(printf '%s\n' \
+            'LiveContainer.xcodeproj/project.pbxproj' \
+            'LiveContainer/Info.plist' \
             'LiveContainer/LCBootstrap.m' \
             'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
             'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
