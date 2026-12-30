@@ -101,7 +101,7 @@ pip_tracker = r"""
 // Track AVKit PiP owned by the guest process, separately from LiveContainer's
 // own PiPManager. This lets the host avoid foregrounding a guest while its
 // AVPictureInPictureController is still active.
-static NSHashTable<AVPictureInPictureController *> *LCPiPTrackedControllers;
+static NSHashTable *LCPiPTrackedControllers;
 static IMP LCPiPOriginalStart;
 static IMP LCPiPOriginalStop;
 
@@ -119,8 +119,10 @@ static void LCPiPWriteGuestState(BOOL active) {
 static void LCPiPRefreshGuestState(void) {
     BOOL active = NO;
     @synchronized (LCPiPTrackedControllers) {
-        for (AVPictureInPictureController *controller in LCPiPTrackedControllers.allObjects) {
-            if (controller.isPictureInPictureActive) {
+        SEL activeSelector = NSSelectorFromString(@"isPictureInPictureActive");
+        for (id controller in LCPiPTrackedControllers.allObjects) {
+            if ([controller respondsToSelector:activeSelector] &&
+                ((BOOL (*)(id, SEL))objc_msgSend)(controller, activeSelector)) {
                 active = YES;
                 break;
             }
@@ -129,7 +131,7 @@ static void LCPiPRefreshGuestState(void) {
     LCPiPWriteGuestState(active);
 }
 
-static void LCPiPScheduleGuestStateRefresh(AVPictureInPictureController *controller,
+static void LCPiPScheduleGuestStateRefresh(id controller,
                                            NSUInteger attempts,
                                            NSTimeInterval delay) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
@@ -161,9 +163,10 @@ static void LCPiPInstallAVKitStateHooks(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         LCPiPTrackedControllers = [NSHashTable weakObjectsHashTable];
+        dlopen("/System/Library/Frameworks/AVKit.framework/AVKit", RTLD_LAZY | RTLD_LOCAL);
         Class controllerClass = NSClassFromString(@"AVPictureInPictureController");
-        Method startMethod = class_getInstanceMethod(controllerClass, @selector(startPictureInPicture));
-        Method stopMethod = class_getInstanceMethod(controllerClass, @selector(stopPictureInPicture));
+        Method startMethod = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"startPictureInPicture"));
+        Method stopMethod = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"stopPictureInPicture"));
         if (startMethod) {
             LCPiPOriginalStart = method_setImplementation(startMethod, (IMP)LCPiPStartHook);
         }
