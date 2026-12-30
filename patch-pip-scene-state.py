@@ -136,6 +136,10 @@ replace_once(
     "forward guest scene lifecycle state through the decorated window delegate"
 )
 
+# The upstream file contains whitespace-only/trailing-space lines around the
+# maximized-window branch. Normalize this touched file before git diff --check.
+decorated.write_text("\\n".join(line.rstrip() for line in decorated.read_text().splitlines()) + "\\n")
+
 # Guest-side AVKit state tracking: the guest process writes one small state file
 # per PID. The host consults it before restoring a hosted scene on foreground.
 bootstrap = root / "LiveContainer/LCBootstrap.m"
