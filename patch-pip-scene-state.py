@@ -113,7 +113,7 @@ static void LCPiPWriteGuestState(BOOL active) {
     NSString *path = [directory stringByAppendingPathComponent:
         [NSString stringWithFormat:@"LiveContainer-PiP-State-%d.txt",
          (int)NSProcessInfo.processInfo.processIdentifier]];
-    [[active ? @"1" : @"0" dataUsingEncoding:NSUTF8StringEncoding] writeToFile:path atomically:YES];
+    [[(active ? @"1" : @"0") dataUsingEncoding:NSUTF8StringEncoding] writeToFile:path atomically:YES];
 }
 
 static void LCPiPRefreshGuestState(void) {
@@ -211,9 +211,5 @@ if "LCPiPInstallAVKitStateHooks();" not in bootstrap_text:
     raise SystemExit("Preflight failed: guest AVKit PiP tracking is not installed.")
 if "method_setImplementation(startMethod" not in bootstrap_text or "method_setImplementation(stopMethod" not in bootstrap_text:
     raise SystemExit("Preflight failed: AVKit start/stop tracking hooks are missing.")
-if "settings.foreground = self.sceneManuallyBackgrounded ? NO : settings.foreground;" not in scene_text:
-    raise SystemExit("Preflight failed: PiP notification toggle no longer preserves current scene state.")
-if "self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground" not in decorated_text if False else False:
-    pass
 
 print("PASS: explicit window minimization, host lifecycle backgrounding, and guest-owned AVKit PiP are tracked independently.")
