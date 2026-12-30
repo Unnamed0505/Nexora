@@ -23,6 +23,7 @@ if end <= start:
 replacement = r"""
 static BOOL LCPiPHooksInstalled = NO;
 static void *LCPiPAVKitHandle = NULL;
+static IMP LCPiPOriginalInitWithContentSource;
 static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStartIMPs;
 static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStopIMPs;
 
@@ -82,6 +83,26 @@ static NSUInteger LCPiPHookOwnMethods(Class cls, SEL startSelector, SEL stopSele
     return installed;
 }
 
+static id LCPiPInitWithContentSourceHook(AVPictureInPictureController *controller,
+                                                SEL selector,
+                                                AVPictureInPictureControllerContentSource *source) {
+    id result = LCPiPOriginalInitWithContentSource
+        ? ((id (*)(id, SEL, id))LCPiPOriginalInitWithContentSource)(controller, selector, source)
+        : nil;
+    if (result) {
+        LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+            @"pip-controller-created controller=%p class=%@ possible=%d active=%d autoFromInline=%d source=%@",
+            (void *)result, NSStringFromClass(object_getClass(result)),
+            [(AVPictureInPictureController *)result isPictureInPicturePossible],
+            [(AVPictureInPictureController *)result isPictureInPictureActive],
+            [(AVPictureInPictureController *)result canStartPictureInPictureAutomaticallyFromInline],
+            NSStringFromClass(object_getClass(source))]);
+    } else {
+        LCPiPGuestDiagnosticLog(@"pip-controller-init-returned-nil");
+    }
+    return result;
+}
+
 static void LCPiPInstallAVKitStateHooks(void) {
     static dispatch_once_t initToken;
     dispatch_once(&initToken, ^{
@@ -110,6 +131,13 @@ static void LCPiPInstallAVKitStateHooks(void) {
 
     SEL startSelector = NSSelectorFromString(@"startPictureInPicture");
     SEL stopSelector = NSSelectorFromString(@"stopPictureInPicture");
+    Method initMethod = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"initWithContentSource:"));
+    if (initMethod && method_getImplementation(initMethod) != (IMP)LCPiPInitWithContentSourceHook) {
+        LCPiPOriginalInitWithContentSource = method_setImplementation(
+            initMethod, (IMP)LCPiPInitWithContentSourceHook
+        );
+        LCPiPGuestDiagnosticLog(@"pip-controller-init-hook-installed");
+    }
     int capacity = objc_getClassList(NULL, 0);
     Class *classes = capacity > 0 ? calloc((size_t)capacity, sizeof(Class)) : NULL;
     int classCount = classes ? objc_getClassList(classes, capacity) : 0;
@@ -249,9 +277,10 @@ replace_once(
 """,
     """static void LCPiPStopHook(AVPictureInPictureController *controller, SEL selector) {
     LCPiPGuestDiagnosticLog([NSString stringWithFormat:
-        @"pip-stop-enter controller=%p class=%@ active=%d",
+        @"pip-stop-enter controller=%p class=%@ possible=%d active=%d autoFromInline=%d",
         (void *)controller, NSStringFromClass(object_getClass(controller)),
-        controller.isPictureInPictureActive]);
+        controller.isPictureInPicturePossible, controller.isPictureInPictureActive,
+        controller.canStartPictureInPictureAutomaticallyFromInline]);
     IMP original = LCPiPOriginalIMPForController(controller, NO);
     if (original) ((void (*)(id, SEL))original)(controller, selector);
     LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
