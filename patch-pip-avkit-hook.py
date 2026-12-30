@@ -25,6 +25,8 @@ static BOOL LCPiPHooksInstalled = NO;
 static void *LCPiPAVKitHandle = NULL;
 static IMP LCPiPOriginalInitWithContentSource;
 static IMP LCPiPOriginalInitWithPlayerLayer;
+static IMP LCPiPOriginalAVPlayerViewControllerViewDidLoad;
+static BOOL LCPiPAVPlayerViewControllerHookInstalled = NO;
 static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStartIMPs;
 static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStopIMPs;
 
@@ -120,6 +122,62 @@ static id LCPiPInitWithPlayerLayerHook(AVPictureInPictureController *controller,
     return result;
 }
 
+static void LCPiPAVPlayerViewControllerViewDidLoadHook(AVPlayerViewController *controller, SEL selector) {
+    if (LCPiPOriginalAVPlayerViewControllerViewDidLoad) {
+        ((void (*)(id, SEL))LCPiPOriginalAVPlayerViewControllerViewDidLoad)(controller, selector);
+    }
+
+    // AVPlayerViewController owns these settings. Setting them only on the
+    // lower-level AVPictureInPictureController does not configure this path.
+    controller.allowsPictureInPicturePlayback = YES;
+    controller.canStartPictureInPictureAutomaticallyFromInline = YES;
+
+    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+        @"pip-player-view-controller-ready controller=%p player=%d allows=%d autoFromInline=%d",
+        (void *)controller, controller.player != nil,
+        controller.allowsPictureInPicturePlayback,
+        controller.canStartPictureInPictureAutomaticallyFromInline]);
+}
+
+static BOOL LCPiPHookAVPlayerViewController(void) {
+    Class playerControllerClass = NSClassFromString(@"AVPlayerViewController");
+    if (!playerControllerClass) return NO;
+
+    SEL selector = @selector(viewDidLoad);
+    unsigned int count = 0;
+    Method *ownMethods = class_copyMethodList(playerControllerClass, &count);
+    Method ownMethod = NULL;
+    for (unsigned int i = 0; i < count; i++) {
+        if (method_getName(ownMethods[i]) == selector) {
+            ownMethod = ownMethods[i];
+            break;
+        }
+    }
+    free(ownMethods);
+
+    if (ownMethod) {
+        IMP current = method_getImplementation(ownMethod);
+        if (current != (IMP)LCPiPAVPlayerViewControllerViewDidLoadHook) {
+            LCPiPOriginalAVPlayerViewControllerViewDidLoad =
+                method_setImplementation(ownMethod, (IMP)LCPiPAVPlayerViewControllerViewDidLoadHook);
+        }
+    } else {
+        Method inheritedMethod = class_getInstanceMethod(playerControllerClass, selector);
+        if (!inheritedMethod) return NO;
+        LCPiPOriginalAVPlayerViewControllerViewDidLoad = method_getImplementation(inheritedMethod);
+        if (!class_addMethod(playerControllerClass, selector,
+                             (IMP)LCPiPAVPlayerViewControllerViewDidLoadHook,
+                             method_getTypeEncoding(inheritedMethod))) {
+            LCPiPOriginalAVPlayerViewControllerViewDidLoad = NULL;
+            return NO;
+        }
+    }
+
+    LCPiPAVPlayerViewControllerHookInstalled =
+        LCPiPOriginalAVPlayerViewControllerViewDidLoad != NULL;
+    return LCPiPAVPlayerViewControllerHookInstalled;
+}
+
 static void LCPiPInstallAVKitStateHooks(void) {
     static dispatch_once_t initToken;
     dispatch_once(&initToken, ^{
@@ -162,6 +220,13 @@ static void LCPiPInstallAVKitStateHooks(void) {
         );
         LCPiPGuestDiagnosticLog(@"pip-controller-player-layer-init-hook-installed");
     }
+    if (!LCPiPAVPlayerViewControllerHookInstalled) {
+        BOOL installed = LCPiPHookAVPlayerViewController();
+        if (installed) {
+            LCPiPGuestDiagnosticLog(@"pip-player-view-controller-viewDidLoad-hook-installed");
+        }
+    }
+
     int capacity = objc_getClassList(NULL, 0);
     Class *classes = capacity > 0 ? calloc((size_t)capacity, sizeof(Class)) : NULL;
     int classCount = classes ? objc_getClassList(classes, capacity) : 0;
@@ -331,6 +396,9 @@ for marker in (
     'LCPiPOriginalIMPForController(controller, NO)',
     'pip-hook-installed-public-and-private-classes',
     'LCPiPScheduleAVKitHookRetry(40);',
+    'pip-player-view-controller-viewDidLoad-hook-installed',
+    'controller.canStartPictureInPictureAutomaticallyFromInline = YES;',
+    'controller.allowsPictureInPicturePlayback = YES;',
 ):
     if marker not in source:
         raise SystemExit(f"PiP AVKit hook preflight failed: missing {marker}")
