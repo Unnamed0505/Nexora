@@ -22,7 +22,7 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 header = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
 replace_once(
     header,
-    "- (void)setSceneForeground:(BOOL)foreground;\n@property(nonatomic) BOOL sceneManuallyBackgrounded;\n",
+    "- (void)setSceneForeground:(BOOL)foreground;\n",
     "- (void)setSceneForeground:(BOOL)foreground;\n"
     "- (void)setSceneForegroundFromHostLifecycle:(BOOL)foreground;\n"
     "@property(nonatomic) BOOL sceneManuallyBackgrounded;\n",
