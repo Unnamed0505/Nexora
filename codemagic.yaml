@@ -130,6 +130,7 @@ workflows:
             "$CM_BUILD_DIR/patch-pip-diagnostics.py" \
             "$CM_BUILD_DIR/patch-background-correct-minimize.py" \
             "$CM_BUILD_DIR/patch-pip-scene-state.py" \
+            "$CM_BUILD_DIR/patch-pip-avkit-hook.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -159,6 +160,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-pip-diagnostics.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-correct-minimize.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-scene-state.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-pip-avkit-hook.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
