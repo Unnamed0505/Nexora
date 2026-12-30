@@ -771,11 +771,13 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
 
     @objc private func sceneLifecycleChanged(_ notification: Notification) {
         LCTripleTapFileLogger.importGuestLog()
+        LCTripleTapFileLogger.importPiPGuestLog()
         installForActiveScene(preferredScene: notification.object as? UIWindowScene)
     }
 
     @objc private func applicationDidBecomeActive(_ notification: Notification) {
         LCTripleTapFileLogger.importGuestLog()
+        LCTripleTapFileLogger.importPiPGuestLog()
         installForActiveScene()
     }
 
