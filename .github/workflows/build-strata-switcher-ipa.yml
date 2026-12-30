@@ -5,6 +5,7 @@ on:
     branches:
       - strata-deck-adaptation
       - strata-home-amoled-grid-speed
+      - pip-independent-diagnostics
     paths:
       - patch-strata-deck.py
       - patch-interface-enhancements.py
@@ -18,6 +19,7 @@ on:
       - embed-jit-helper.py
       - patch-multitask-switcher.py
       - patch-switcher-polish.py
+      - patch-pip-scene-state.py
       - .github/workflows/build-strata-switcher-ipa.yml
   workflow_dispatch:
 
@@ -149,6 +151,7 @@ jobs:
             patch-home-screen.py \
             patch-multitask-switcher.py \
             patch-switcher-polish.py \
+            patch-pip-scene-state.py \
             patch-strata-deck.py \
             patch-memory-donor.py \
             patch-interface-enhancements.py \
@@ -174,6 +177,7 @@ jobs:
           python3 patch-home-display-performance.py source
           python3 patch-builtin-jit.py source strata-source stikjit-source
           python3 patch-memory-support.py source strata-source
+          python3 patch-pip-scene-state.py source
           git -C source diff --check
           git -C source diff --stat
 
