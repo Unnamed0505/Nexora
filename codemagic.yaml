@@ -173,6 +173,8 @@ workflows:
 
           grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "setSceneForeground:(BOOL)foreground" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
+          grep -q "objc_getClassList(NULL, 0)" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "pip-hook-installed-public-and-private-classes" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           grep -q "setSceneForeground(true)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "entryScale: entryScale" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
