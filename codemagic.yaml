@@ -199,6 +199,9 @@ workflows:
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h' \
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
             'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
+            'LiveContainerSwiftUI/MultitaskSupport/StrataGuestAcknowledgement.h' \
+            'LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift' \
+            'LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift' \
             'LiveContainerSwiftUI/Utilities/LCUtils.h' \
             'LiveContainerSwiftUI/Utilities/LCUtils.m' \
             'LiveContainerSwiftUI/Utilities/Shared.swift' \
@@ -213,6 +216,7 @@ workflows:
             'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
             'LiveContainerSwiftUI/Views/StrataJITHandoff.swift' \
             'LiveContainerSwiftUI/Views/StrataJITScriptPolicy.swift' \
+            'LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift' \
             'LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift' \
             'LiveProcess/LivePlugIn.m' \
             'LiveProcess/StrataGuestMemory.h' \
@@ -225,8 +229,8 @@ workflows:
             'ShareExtension/StrataJITWorker.swift' \
             'Vendor/StikJIT/LICENSE' \
             'Vendor/StikJIT/UPSTREAM.txt' \
-            'xcconfigs/ShareExtension.xcconfig'
-             | sort)"
+            'xcconfigs/ShareExtension.xcconfig' \
+            | sort)"
           ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Unexpected source changes; refusing to build:"
