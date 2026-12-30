@@ -254,7 +254,6 @@ replace_once(
 
 replace_once(
     """        LCPiPInstallAVKitStateHooks();
-        if (!LCPiPHooksInstalled) LCPiPScheduleAVKitHookRetry(40);
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
 """,
     """        LCPiPInstallAVKitStateHooks();
