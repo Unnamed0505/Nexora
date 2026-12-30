@@ -346,6 +346,15 @@ replace_once(
     "        }\n"
     "        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in\n"
     "            lcWriteIndependentPiPLog(\"host-didBecomeActive\")\n"
+    "        }\n"
+    "        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in\n"
+    "            lcWriteIndependentPiPLog(\"host-willResignActive\")\n"
+    "        }\n"
+    "        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in\n"
+    "            lcWriteIndependentPiPLog(\"host-didEnterBackground\")\n"
+    "        }\n"
+    "        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in\n"
+    "            lcWriteIndependentPiPLog(\"host-willTerminate\")\n"
     "        }\n",
     "install multitasking-independent host PiP log and import guest trace on lifecycle"
 )
