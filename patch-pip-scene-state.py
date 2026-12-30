@@ -132,7 +132,7 @@ replace_once(
     "        settings.foreground = YES;\n",
     "        // Preserve the foreground state requested by the guest scene.\n"
     "        settings.foreground = self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground;\n"
-    "        \n        if(self.isMaximized) {",
+    "\n        if(self.isMaximized) {",
     "forward guest scene lifecycle state through the decorated window delegate"
 )
 
