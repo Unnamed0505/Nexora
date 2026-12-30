@@ -183,6 +183,7 @@ workflows:
           git -C "$SOURCE_DIR" diff --stat
 
           EXPECTED="$(printf '%s\n' \
+            'LiveContainer/LCBootstrap.m' \
             'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
             'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
             'LiveContainer/StrataProcessMemory.h' \
