@@ -320,4 +320,31 @@ replace_once(
     "import lifecycle traces when the user opens the switcher"
 )
 
+
+replace_once(
+    dock,
+    "private enum LCTripleTapFileLogger {\n",
+    "enum LCTripleTapFileLogger {\n",
+    "make the diagnostic importer callable from the host app delegate"
+)
+
+app_delegate = root / "LiveContainerSwiftUI/App/AppDelegate.swift"
+replace_once(
+    app_delegate,
+    "        application.shortcutItems = nil\n",
+    "        application.shortcutItems = nil\n"
+    "        // Import guest PiP/audio traces independently of the optional multitask switcher.\n"
+    "        LCTripleTapFileLogger.append(\"Host lifecycle: didFinishLaunching\")\n"
+    "        LCTripleTapFileLogger.importPiPGuestLog()\n"
+    "        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in\n"
+    "            LCTripleTapFileLogger.append(\"Host lifecycle: willEnterForeground\")\n"
+    "            LCTripleTapFileLogger.importPiPGuestLog()\n"
+    "        }\n"
+    "        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in\n"
+    "            LCTripleTapFileLogger.append(\"Host lifecycle: didBecomeActive\")\n"
+    "            LCTripleTapFileLogger.importPiPGuestLog()\n"
+    "        }\n",
+    "import PiP diagnostics on host launch and foreground independently of multitasking"
+)
+
 print("PASS: behavior-neutral PiP diagnostics patch applied.")
