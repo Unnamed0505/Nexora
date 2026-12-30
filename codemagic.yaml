@@ -130,6 +130,7 @@ workflows:
             "$CM_BUILD_DIR/patch-pip-diagnostics.py" \
             "$CM_BUILD_DIR/patch-background-correct-minimize.py" \
             "$CM_BUILD_DIR/patch-pip-scene-state.py" \
+            "$CM_BUILD_DIR/patch-pip-scene-background-fix.py" \
             "$CM_BUILD_DIR/patch-pip-avkit-hook.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
@@ -160,6 +161,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-pip-diagnostics.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-correct-minimize.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-scene-state.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-pip-scene-background-fix.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-avkit-hook.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
@@ -182,6 +184,9 @@ workflows:
           grep -q "controller.allowsPictureInPicturePlayback = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "controller.canStartPictureInPictureAutomaticallyFromInline = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+          grep -q "host-background-deactivated-guest-scene" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
+          grep -q "sceneHostBackgrounded" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
+          grep -q "self.appSceneVC.sceneManuallyBackgrounded || self.appSceneVC.sceneHostBackgrounded" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           grep -q "setSceneForeground(true)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "entryScale: entryScale" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "let sideOffset = side \\* inset \\* progress" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
