@@ -64,11 +64,13 @@ static NSUInteger LCPiPHookOwnMethods(Class cls, SEL startSelector, SEL stopSele
         IMP hook = isStart ? (IMP)LCPiPStartHook : (IMP)LCPiPStopHook;
         if (current == hook) continue;
 
-        IMP original = method_setImplementation(methods[i], hook);
+        IMP original = method_getImplementation(methods[i]);
         NSMutableDictionary *implementations = isStart ? LCPiPStartIMPs : LCPiPStopIMPs;
+        // Publish the original IMP before exposing the hook to other threads.
         @synchronized (implementations) {
             implementations[LCPiPClassKey(cls)] = [NSValue valueWithPointer:(void *)original];
         }
+        method_setImplementation(methods[i], hook);
         if (isStart && cls == NSClassFromString(@"AVPictureInPictureController")) {
             LCPiPOriginalStart = original;
         } else if (isStop && cls == NSClassFromString(@"AVPictureInPictureController")) {
@@ -141,20 +143,22 @@ static void LCPiPInstallAVKitStateHooks(void) {
     if (LCPiPStartIMPs.count == 0) {
         Method method = class_getInstanceMethod(controllerClass, startSelector);
         if (method && method_getImplementation(method) != (IMP)LCPiPStartHook) {
-            IMP original = method_setImplementation(method, (IMP)LCPiPStartHook);
+            IMP original = method_getImplementation(method);
             @synchronized (LCPiPStartIMPs) {
                 LCPiPStartIMPs[LCPiPClassKey(controllerClass)] = [NSValue valueWithPointer:(void *)original];
             }
+            method_setImplementation(method, (IMP)LCPiPStartHook);
             LCPiPOriginalStart = original;
         }
     }
     if (LCPiPStopIMPs.count == 0) {
         Method method = class_getInstanceMethod(controllerClass, stopSelector);
         if (method && method_getImplementation(method) != (IMP)LCPiPStopHook) {
-            IMP original = method_setImplementation(method, (IMP)LCPiPStopHook);
+            IMP original = method_getImplementation(method);
             @synchronized (LCPiPStopIMPs) {
                 LCPiPStopIMPs[LCPiPClassKey(controllerClass)] = [NSValue valueWithPointer:(void *)original];
             }
+            method_setImplementation(method, (IMP)LCPiPStopHook);
             LCPiPOriginalStop = original;
         }
     }
