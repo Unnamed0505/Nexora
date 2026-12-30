@@ -186,6 +186,14 @@ static void LCPiPScheduleAVKitHookRetry(NSUInteger remaining) {
 """
 source = source[:start] + replacement + source[end:]
 
+// ARC requires an explicit ownership-qualified pointer for calloc storage.
+const classArrayLine = "    Class *classes = capacity > 0 ? calloc((size_t)capacity, sizeof(Class)) : NULL;";
+const classArrayFixed = "    __unsafe_unretained Class *classes = capacity > 0 ? (__unsafe_unretained Class *)calloc((size_t)capacity, sizeof(Class)) : NULL;";
+if (source.count(classArrayLine) != 1) {
+    raise SystemExit("PiP AVKit hook patch: expected exactly one Class array allocation to fix for ARC.")
+source = source.replace(classArrayLine, classArrayFixed, 1)
+print("Patched ARC-safe Objective-C runtime class array allocation")
+
 def replace_once(old: str, new: str, label: str) -> None:
     global source
     count = source.count(old)
