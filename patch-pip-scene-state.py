@@ -32,20 +32,45 @@ replace_once(
 scene = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
 replace_once(
     scene,
-    "    if (!self.usesHostingControllerAPI || !self.presenter.scene) return;\n\n"
-    "    self.sceneManuallyBackgrounded = !foreground;\n"
-    "    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {\n"
-    "        settings.foreground = foreground;\n"
-    "        if (foreground) settings.deactivationReasons = 0;\n",
-    "    self.sceneManuallyBackgrounded = !foreground;\n"
-    "    [self setSceneForegroundFromHostLifecycle:foreground];\n"
-    "}\n\n"
-    "- (void)setSceneForegroundFromHostLifecycle:(BOOL)foreground {\n"
-    "    if (!self.usesHostingControllerAPI || !self.presenter.scene) return;\n\n"
-    "    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {\n"
-    "        settings.foreground = foreground;\n"
-    "        if (foreground) settings.deactivationReasons = 0;\n",
-    "separate manual minimization state from host lifecycle transitions"
+    """- (void)setSceneForeground:(BOOL)foreground {
+    // The hosting-controller API pins guest scenes to foreground unless the
+    // host explicitly updates FBS scene settings. A hidden UIView alone does
+    // not background the LiveProcess guest.
+    if (!self.usesHostingControllerAPI || !self.presenter.scene) return;
+
+    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
+        settings.foreground = foreground;
+        settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;
+        LCPiPHostDiagnosticLog([NSString stringWithFormat:
+            @"guest-scene-foreground foreground=%d deactivationReasons=%lu sceneID=%@ pid=%d",
+            settings.foreground,
+            (unsigned long)settings.deactivationReasons,
+            self.sceneID,
+            self.pid]);
+    }];
+}""",
+    """- (void)setSceneForeground:(BOOL)foreground {
+    // This entry point is reserved for explicit LiveContainer window minimize/restore.
+    self.sceneManuallyBackgrounded = !foreground;
+    [self setSceneForegroundFromHostLifecycle:foreground];
+}
+
+- (void)setSceneForegroundFromHostLifecycle:(BOOL)foreground {
+    // Host lifecycle changes must not mutate the explicit minimize flag.
+    if (!self.usesHostingControllerAPI || !self.presenter.scene) return;
+
+    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
+        settings.foreground = foreground;
+        if (foreground) settings.deactivationReasons = 0;
+        LCPiPHostDiagnosticLog([NSString stringWithFormat:
+            @"guest-scene-foreground foreground=%d deactivationReasons=%lu sceneID=%@ pid=%d",
+            settings.foreground,
+            (unsigned long)settings.deactivationReasons,
+            self.sceneID,
+            self.pid]);
+    }];
+}""",
+    "separate manual minimize state from host lifecycle scene updates"
 )
 
 replace_once(
