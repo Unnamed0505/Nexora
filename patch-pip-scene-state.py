@@ -113,7 +113,7 @@ replace_once(
     "    if ([self lcGuestPictureInPictureIsActive]) {\n"
     "        LCPiPHostDiagnosticLog(@\"host-background-ignored-during-guest-PiP\");\n"
     "        return;\n"
-    "    ",
+    "",
     "read the guest process's own AVKit PiP state"
 )
 
@@ -129,7 +129,7 @@ replace_once(
 
 replace_once(
     decorated,
-    "        settings.foreground = YES;\n        \n        if(self.isMaximized) {",
+    "        settings.foreground = YES;\n\n        if(self.isMaximized) {",
     "        // Preserve the foreground state requested by the guest scene.\n"
     "        settings.foreground = self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground;\n"
     "        \n        if(self.isMaximized) {",
