@@ -191,6 +191,7 @@ workflows:
             'LiveContainerSwiftUI/Utilities/Shared.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
             'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
+            'LiveContainerSwiftUI/App/AppDelegate.swift' \
             'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
             'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
