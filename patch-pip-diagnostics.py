@@ -32,43 +32,62 @@ guest_logger = r"""
 // Behavior-neutral PiP/audio diagnostics. Writes to the shared app-group container
 // so the host can import the trace into LiveContainer's Documents folder.
 static void LCPiPGuestDiagnosticLog(NSString *event) {
-    if (!isLiveProcess || !lcAppGroupPath.length) return;
-    NSString *directory = [lcAppGroupPath stringByAppendingPathComponent:@"Library/Logs"];
-    NSError *directoryError = nil;
-    [NSFileManager.defaultManager createDirectoryAtPath:directory
-                            withIntermediateDirectories:YES
-                                             attributes:nil
-                                                  error:&directoryError];
-    if (directoryError) {
-        NSLog(@"[LCPiPDiag][Guest] log directory error: %@", directoryError);
-        return;
+    @autoreleasepool {
+        int pid = (int)NSProcessInfo.processInfo.processIdentifier;
+        NSString *groupPath = lcAppGroupPath ?: @"(nil)";
+        NSString *directory = [groupPath stringByAppendingPathComponent:@"Library/Logs"];
+        NSError *directoryError = nil;
+        BOOL directoryReady = [NSFileManager.defaultManager createDirectoryAtPath:directory
+                                                       withIntermediateDirectories:YES
+                                                                        attributes:nil
+                                                                             error:&directoryError];
+        NSString *path = [directory stringByAppendingPathComponent:@"LiveContainer-PiP-Guest.log"];
+        if (!directoryReady || directoryError) {
+            NSLog(@"[LCPiPDiag][Guest] mkdir failed pid=%d live=%d group=%@ error=%@",
+                  pid, isLiveProcess, groupPath, directoryError);
+            return;
+        }
+        AVAudioSession *audio = AVAudioSession.sharedInstance;
+        UIApplication *application = UIApplication.sharedApplication;
+        NSString *line = [NSString stringWithFormat:
+            @"%@ pid=%d appState=%ld bgRemaining=%.2f audioCategory=%@ audioMode=%@ audioOptions=%lu otherAudio=%d secondarySilenced=%d group=%@ event=%@\\n",
+            [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]],
+            pid, (long)application.applicationState, application.backgroundTimeRemaining,
+            audio.category ?: @"(nil)", audio.mode ?: @"(nil)",
+            (unsigned long)audio.categoryOptions, audio.isOtherAudioPlaying,
+            audio.secondaryAudioShouldBeSilencedHint, groupPath, event ?: @"(nil)"];
+        NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
+        if (!data) {
+            NSLog(@"[LCPiPDiag][Guest] UTF8 encoding failed pid=%d path=%@", pid, path);
+            return;
+        }
+        @synchronized ([NSFileManager defaultManager]) {
+            NSFileManager *fm = NSFileManager.defaultManager;
+            if (![fm fileExistsAtPath:path]) {
+                NSError *writeError = nil;
+                BOOL written = [data writeToFile:path options:NSDataWritingAtomic error:&writeError];
+                if (!written || writeError) {
+                    NSLog(@"[LCPiPDiag][Guest] initial write failed pid=%d path=%@ error=%@", pid, path, writeError);
+                } else {
+                    NSLog(@"[LCPiPDiag][Guest] log created pid=%d path=%@ bytes=%lu", pid, path, (unsigned long)data.length);
+                }
+                return;
+            }
+            NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:path];
+            if (!handle) {
+                NSLog(@"[LCPiPDiag][Guest] open failed pid=%d path=%@", pid, path);
+                return;
+            }
+            @try {
+                [handle seekToEndOfFile];
+                [handle writeData:data];
+                [handle closeFile];
+            } @catch (NSException *exception) {
+                NSLog(@"[LCPiPDiag][Guest] append exception pid=%d path=%@ exception=%@", pid, path, exception);
+                @try { [handle closeFile]; } @catch (__unused NSException *ignored) {}
+            }
+        }
     }
-    NSString *path = [directory stringByAppendingPathComponent:@"LiveContainer-PiP-Guest.log"];
-    AVAudioSession *audio = AVAudioSession.sharedInstance;
-    UIApplication *application = UIApplication.sharedApplication;
-    NSString *line = [NSString stringWithFormat:
-        @"%@ pid=%d appState=%ld bgRemaining=%.2f audioCategory=%@ audioMode=%@ audioOptions=%lu otherAudio=%d secondarySilenced=%d event=%@\n",
-        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]],
-        (int)[NSProcessInfo processInfo].processIdentifier,
-        (long)application.applicationState,
-        application.backgroundTimeRemaining,
-        audio.category ?: @"(nil)",
-        audio.mode ?: @"(nil)",
-        (unsigned long)audio.categoryOptions,
-        audio.isOtherAudioPlaying,
-        audio.secondaryAudioShouldBeSilencedHint,
-        event ?: @"(nil)"];
-    NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
-    NSFileHandle *handle = nil;
-    if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
-        handle = [NSFileHandle fileHandleForWritingAtPath:path];
-        [handle seekToEndOfFile];
-    } else {
-        [data writeToFile:path atomically:YES];
-        return;
-    }
-    [handle writeData:data];
-    [handle closeFile];
 }
 
 static void LCPiPGuestDiagnosticsInstall(void) {
@@ -129,24 +148,41 @@ scene = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
 host_logger = r"""
 static void LCPiPHostDiagnosticLog(NSString *event) {
     NSURL *groupURL = [LCSharedUtils appGroupPath];
-    if (!groupURL) return;
+    if (!groupURL) {
+        NSLog(@"[LCPiPDiag][Host] appGroupPath unavailable event=%@", event);
+        return;
+    }
     NSURL *directory = [groupURL URLByAppendingPathComponent:@"Library/Logs" isDirectory:YES];
-    [NSFileManager.defaultManager createDirectoryAtURL:directory
-                           withIntermediateDirectories:YES
-                                            attributes:nil
-                                                 error:nil];
+    NSError *directoryError = nil;
+    BOOL directoryReady = [NSFileManager.defaultManager createDirectoryAtURL:directory
+                                                 withIntermediateDirectories:YES
+                                                                  attributes:nil
+                                                                       error:&directoryError];
+    if (!directoryReady || directoryError) {
+        NSLog(@"[LCPiPDiag][Host] mkdir failed path=%@ error=%@", directory.path, directoryError);
+        return;
+    }
     NSURL *url = [directory URLByAppendingPathComponent:@"LiveContainer-PiP-Host.log"];
-    NSString *line = [NSString stringWithFormat:@"%@ pid=%d event=%@\n",
-        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]], (int)[NSProcessInfo processInfo].processIdentifier, event ?: @"(nil)"];
+    NSString *line = [NSString stringWithFormat:@"%@ pid=%d group=%@ event=%@\\n",
+        [[NSISO8601DateFormatter new] stringFromDate:[NSDate date]],
+        (int)NSProcessInfo.processInfo.processIdentifier, groupURL.path, event ?: @"(nil)"];
     NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
     NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:url.path];
     if (!handle) {
-        [data writeToURL:url atomically:YES];
+        NSError *writeError = nil;
+        if (![data writeToURL:url options:NSDataWritingAtomic error:&writeError] || writeError) {
+            NSLog(@"[LCPiPDiag][Host] initial write failed path=%@ error=%@", url.path, writeError);
+        }
         return;
     }
-    [handle seekToEndOfFile];
-    [handle writeData:data];
-    [handle closeFile];
+    @try {
+        [handle seekToEndOfFile];
+        [handle writeData:data];
+        [handle closeFile];
+    } @catch (NSException *exception) {
+        NSLog(@"[LCPiPDiag][Host] append exception path=%@ exception=%@", url.path, exception);
+        @try { [handle closeFile]; } @catch (__unused NSException *ignored) {}
+    }
 }
 """
 
@@ -228,26 +264,40 @@ replace_once(
     private static var importedPiPHostLogOffset: UInt64 = 0
 
     static func importPiPGuestLog() {
-        guard let groupURL = LCSharedUtils.appGroupPath() else { return }
-        let sources = [
-            (groupURL.appendingPathComponent("Library/Logs/LiveContainer-PiP-Guest.log"), "Guest"),
-            (groupURL.appendingPathComponent("Library/Logs/LiveContainer-PiP-Host.log"), "Host")
+        guard let groupURL = LCSharedUtils.appGroupPath() else {
+            append("PiP Import: ERROR appGroupPath unavailable")
+            return
+        }
+        let directory = groupURL.appendingPathComponent("Library/Logs", isDirectory: true)
+        append("PiP Import: group=\\(groupURL.path) logsDirExists=\\(FileManager.default.fileExists(atPath: directory.path))")
+        let sources: [(URL, String)] = [
+            (directory.appendingPathComponent("LiveContainer-PiP-Guest.log"), "Guest"),
+            (directory.appendingPathComponent("LiveContainer-PiP-Host.log"), "Host")
         ]
         for (url, source) in sources {
-            guard let data = try? Data(contentsOf: url) else { continue }
-            let offset = source == "Guest" ? importedPiPGuestLogOffset : importedPiPHostLogOffset
-            let currentSize = UInt64(data.count)
-            let start = currentSize < offset ? 0 : Int(offset)
-            guard currentSize > UInt64(start) else { continue }
-            let newText = String(decoding: data.dropFirst(start), as: UTF8.self)
-            if source == "Guest" { importedPiPGuestLogOffset = currentSize }
-            else { importedPiPHostLogOffset = currentSize }
-            for line in newText.split(separator: "\n") {
-                append("PiP \(source): \(line)")
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                append("PiP Import: \\(source) MISSING path=\\(url.path)")
+                continue
+            }
+            do {
+                let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+                let size = (attributes[.size] as? NSNumber)?.uint64Value ?? 0
+                let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+                let offset = source == "Guest" ? importedPiPGuestLogOffset : importedPiPHostLogOffset
+                let start = data.count < Int(offset) ? 0 : Int(offset)
+                append("PiP Import: \\(source) exists size=\\(size) bytesRead=\\(data.count) offset=\\(offset)")
+                guard data.count > start else { continue }
+                let newText = String(decoding: data.dropFirst(start), as: UTF8.self)
+                if source == "Guest" { importedPiPGuestLogOffset = UInt64(data.count) }
+                else { importedPiPHostLogOffset = UInt64(data.count) }
+                for line in newText.split(separator: "\\n") {
+                    append("PiP \\(source): \\(line)")
+                }
+            } catch {
+                append("PiP Import: \\(source) READ ERROR path=\\(url.path) error=\\(error)")
             }
         }
     }
-
     static func append(_ message: String) {
 """,
     "import guest and host PiP traces into the local Documents log"
