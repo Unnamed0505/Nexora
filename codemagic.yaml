@@ -183,53 +183,49 @@ workflows:
           git -C "$SOURCE_DIR" diff --stat
 
           EXPECTED="$(printf '%s\n' \
+            'LiveContainer.xcodeproj/project.pbxproj' \
+            'LiveContainer/Info.plist' \
+            'LiveContainer/LCBootstrap.m' \
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
+            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
+            'LiveContainer/StrataProcessMemory.h' \
+            'LiveContainer/StrataProcessMemory.m' \
+            'LiveContainerSwiftUI/App/AppDelegate.swift' \
+            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
+            'LiveContainerSwiftUI/Models/LCAppModel.swift' \
+            'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
+            'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h' \
+            'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m' \
+            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h' \
+            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
+            'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.h' \
+            'LiveContainerSwiftUI/Utilities/LCUtils.m' \
+            'LiveContainerSwiftUI/Utilities/Shared.swift' \
+            'LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerView.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppBannerViewController.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppBanner/LCAppSkeletonBanner.swift' \
             'LiveContainerSwiftUI/Views/AppList/LCAppListView.swift' \
             'LiveContainerSwiftUI/Views/LCTabView.swift' \
-            'LiveContainerSwiftUI/Utilities/Shared.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
-            'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
-            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
-            'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
-            'LiveProcess/LivePlugIn.m' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
-            'LiveContainer/LivePlugInSupport/LivePlugInServer.m' \
-            'LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift' \
-            'LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h' \
-            'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m' \
-            'LiveContainerSwiftUI/MultitaskSupport/StrataGuestAcknowledgement.h' \
-            'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h' \
-            'LiveContainerSwiftUI/Utilities/LCUtils.h' \
-            'LiveContainerSwiftUI/Utilities/LCUtils.m' \
-            'LiveContainerSwiftUI/Models/LCAppModel.swift' \
             'LiveContainerSwiftUI/Views/LiveBoardBuiltInJIT.swift' \
             'LiveContainerSwiftUI/Views/LiveBoardJITSetup.swift' \
-            'LiveContainerSwiftUI/Views/StrataPairingRecord.swift' \
+            'LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift' \
             'LiveContainerSwiftUI/Views/StrataJITHandoff.swift' \
-            'LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift' \
             'LiveContainerSwiftUI/Views/StrataJITScriptPolicy.swift' \
-            'LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift' \
-            'LiveProcess/main.m' \
-            'LiveProcess/StrataJITGuestGate.h' \
-            'LiveProcess/StrataJITGuestGate.m' \
-            'ShareExtension/EXExtensionContextImplementationHook.m' \
-            'ShareExtension/StrataJITWorker.swift' \
-            'ShareExtension/StrataJITScriptSafety.swift' \
-            'Vendor/StikJIT/LICENSE' \
-            'Vendor/StikJIT/UPSTREAM.txt' \
-            'LiveContainer.xcodeproj/project.pbxproj' \
-            'xcconfigs/ShareExtension.xcconfig' \
-            'LiveContainer/LCBootstrap.m' \
-            'LiveContainer/Info.plist' \
-            'LiveContainer/StrataProcessMemory.h' \
-            'LiveContainer/StrataProcessMemory.m' \
+            'LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift' \
+            'LiveProcess/LivePlugIn.m' \
             'LiveProcess/StrataGuestMemory.h' \
             'LiveProcess/StrataGuestMemory.m' \
-            'LiveContainerSwiftUI/Views/StrataMemoryCapabilities.swift' \
+            'LiveProcess/StrataJITGuestGate.h' \
+            'LiveProcess/StrataJITGuestGate.m' \
+            'LiveProcess/main.m' \
+            'ShareExtension/EXExtensionContextImplementationHook.m' \
+            'ShareExtension/StrataJITScriptSafety.swift' \
+            'ShareExtension/StrataJITWorker.swift' \
+            'Vendor/StikJIT/LICENSE' \
+            'Vendor/StikJIT/UPSTREAM.txt' \
+            'xcconfigs/ShareExtension.xcconfig'
              | sort)"
           ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | sort)"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
