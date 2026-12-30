@@ -128,7 +128,7 @@ bootstrap = root / "LiveContainer/LCBootstrap.m"
 replace_once(
     bootstrap,
     "@import AVFoundation;\n",
-    "@import AVFoundation;\n@import AVKit;\n#import <objc/runtime.h>\n#import <objc/message.h>\n#import <dlfcn.h>\n",
+    "@import AVFoundation;\n@import AVKit;\n",
     "import AVKit and Objective-C runtime for guest PiP state tracking"
 )
 
@@ -136,7 +136,7 @@ pip_tracker = r"""
 // Track AVKit PiP owned by the guest process, separately from LiveContainer's
 // own PiPManager. This lets the host avoid foregrounding a guest while its
 // AVPictureInPictureController is still active.
-static NSHashTable *LCPiPTrackedControllers;
+static NSHashTable<AVPictureInPictureController *> *LCPiPTrackedControllers;
 static IMP LCPiPOriginalStart;
 static IMP LCPiPOriginalStop;
 
@@ -154,10 +154,8 @@ static void LCPiPWriteGuestState(BOOL active) {
 static void LCPiPRefreshGuestState(void) {
     BOOL active = NO;
     @synchronized (LCPiPTrackedControllers) {
-        SEL activeSelector = NSSelectorFromString(@"isPictureInPictureActive");
-        for (id controller in LCPiPTrackedControllers.allObjects) {
-            if ([controller respondsToSelector:activeSelector] &&
-                ((BOOL (*)(id, SEL))objc_msgSend)(controller, activeSelector)) {
+        for (AVPictureInPictureController *controller in LCPiPTrackedControllers.allObjects) {
+            if (controller.isPictureInPictureActive) {
                 active = YES;
                 break;
             }
@@ -198,7 +196,6 @@ static void LCPiPInstallAVKitStateHooks(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         LCPiPTrackedControllers = [NSHashTable weakObjectsHashTable];
-        dlopen("/System/Library/Frameworks/AVKit.framework/AVKit", RTLD_LAZY | RTLD_LOCAL);
         Class controllerClass = NSClassFromString(@"AVPictureInPictureController");
         Method startMethod = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"startPictureInPicture"));
         Method stopMethod = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"stopPictureInPicture"));
