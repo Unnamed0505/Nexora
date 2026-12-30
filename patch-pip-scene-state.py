@@ -128,7 +128,7 @@ bootstrap = root / "LiveContainer/LCBootstrap.m"
 replace_once(
     bootstrap,
     "@import AVFoundation;\n",
-    "@import AVFoundation;\n@import AVKit;\n#import <objc/runtime.h>\n",
+    "@import AVFoundation;\n@import AVKit;\n#import <objc/runtime.h>\n#import <objc/message.h>\n#import <dlfcn.h>\n",
     "import AVKit and Objective-C runtime for guest PiP state tracking"
 )
 
