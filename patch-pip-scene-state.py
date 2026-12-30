@@ -75,7 +75,7 @@ replace_once(
 
 replace_once(
     scene,
-    "        if (isVisible && !self.shouldIgnoreSceneUpdates && !self.sceneManuallyBackgrounded) {\n"
+    "        if (isVisible && !self.shouldIgnoreSceneUpdates) {\n"
     "            [self setSceneForeground:YES];\n"
     "        }",
     "        BOOL guestPiPActive = [self lcGuestPictureInPictureIsActive];\n"
@@ -110,6 +110,16 @@ replace_once(
     "}\n\n"
     "- (void)lcHostDidEnterBackground:(NSNotification *)notification {",
     "read the guest process's own AVKit PiP state"
+)
+
+decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+replace_once(
+    decorated,
+    "        settings.foreground = YES;\n        \n        if(self.isMaximized) {",
+    "        // Preserve the foreground state requested by the guest scene.\n"
+    "        settings.foreground = self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground;\n"
+    "        \n        if(self.isMaximized) {",
+    "forward guest scene lifecycle state through the decorated window delegate"
 )
 
 # Guest-side AVKit state tracking: the guest process writes one small state file
