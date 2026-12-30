@@ -255,6 +255,7 @@ replace_once(
 # Fail closed: never build if the two kinds of backgrounding are conflated again.
 scene_text = scene.read_text()
 header_text = header.read_text()
+decorated_text = decorated.read_text()
 bootstrap_text = bootstrap.read_text()
 if "self.sceneManuallyBackgrounded = !foreground;" not in scene_text:
     raise SystemExit("Preflight failed: manual minimized state is not tracked.")
