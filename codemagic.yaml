@@ -230,10 +230,12 @@ workflows:
             'Vendor/StikJIT/UPSTREAM.txt' \
             'xcconfigs/ShareExtension.xcconfig' \
             | sort)"
-          ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | sort)"
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "Unexpected source changes; refusing to build:"
-            printf '%s\n' "$ACTUAL"
+          ACTUAL="$(git -C "$SOURCE_DIR" status --porcelain --untracked-files=all | sed 's/^...//' | grep -v '^Vendor/StikJIT/StikJIT.xcframework/' | grep -v 'Vendor/StosSign/' | LC_ALL=C sort)"
+          EXPECTED="$(printf '%s\n' "$EXPECTED" | LC_ALL=C sort)"
+          if ! diff -u <(printf '%s\n' "$EXPECTED") <(printf '%s\n' "$ACTUAL"); then
+            echo "Reviewed source file set differs from actual changes; refusing to build."
+            echo "Git status (raw):"
+            git -C "$SOURCE_DIR" status --short --untracked-files=all
             exit 1
           fi
           echo "PASS: patch set modifies only the reviewed source files."
