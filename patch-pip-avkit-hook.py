@@ -24,6 +24,7 @@ replacement = r"""
 static BOOL LCPiPHooksInstalled = NO;
 static void *LCPiPAVKitHandle = NULL;
 static IMP LCPiPOriginalInitWithContentSource;
+static IMP LCPiPOriginalInitWithPlayerLayer;
 static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStartIMPs;
 static NSMutableDictionary<NSValue *, NSValue *> *LCPiPStopIMPs;
 
@@ -83,23 +84,39 @@ static NSUInteger LCPiPHookOwnMethods(Class cls, SEL startSelector, SEL stopSele
     return installed;
 }
 
+static void LCPiPEnableAutomaticInlinePiP(AVPictureInPictureController *controller,
+                                             NSString *initializer,
+                                             NSString *sourceClass) {
+    if (!controller) return;
+    // The guest app uses automatic PiP on Home gesture; there is no in-app PiP button.
+    // AVKit requires this opt-in for inline playback to enter PiP automatically.
+    controller.canStartPictureInPictureAutomaticallyFromInline = YES;
+    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+        @"pip-controller-created init=%@ controller=%p class=%@ possible=%d active=%d autoFromInline=%d source=%@",
+        initializer, (void *)controller, NSStringFromClass(object_getClass(controller)),
+        controller.isPictureInPicturePossible, controller.isPictureInPictureActive,
+        controller.canStartPictureInPictureAutomaticallyFromInline, sourceClass]);
+}
+
 static id LCPiPInitWithContentSourceHook(AVPictureInPictureController *controller,
                                                 SEL selector,
                                                 AVPictureInPictureControllerContentSource *source) {
     id result = LCPiPOriginalInitWithContentSource
         ? ((id (*)(id, SEL, id))LCPiPOriginalInitWithContentSource)(controller, selector, source)
         : nil;
-    if (result) {
-        LCPiPGuestDiagnosticLog([NSString stringWithFormat:
-            @"pip-controller-created controller=%p class=%@ possible=%d active=%d autoFromInline=%d source=%@",
-            (void *)result, NSStringFromClass(object_getClass(result)),
-            [(AVPictureInPictureController *)result isPictureInPicturePossible],
-            [(AVPictureInPictureController *)result isPictureInPictureActive],
-            [(AVPictureInPictureController *)result canStartPictureInPictureAutomaticallyFromInline],
-            NSStringFromClass(object_getClass(source))]);
-    } else {
-        LCPiPGuestDiagnosticLog(@"pip-controller-init-returned-nil");
-    }
+    if (result) LCPiPEnableAutomaticInlinePiP(result, @"initWithContentSource:", NSStringFromClass(object_getClass(source)));
+    else LCPiPGuestDiagnosticLog(@"pip-controller-content-source-init-returned-nil");
+    return result;
+}
+
+static id LCPiPInitWithPlayerLayerHook(AVPictureInPictureController *controller,
+                                      SEL selector,
+                                      AVPlayerLayer *playerLayer) {
+    id result = LCPiPOriginalInitWithPlayerLayer
+        ? ((id (*)(id, SEL, id))LCPiPOriginalInitWithPlayerLayer)(controller, selector, playerLayer)
+        : nil;
+    if (result) LCPiPEnableAutomaticInlinePiP(result, @"initWithPlayerLayer:", NSStringFromClass(object_getClass(playerLayer)));
+    else LCPiPGuestDiagnosticLog(@"pip-controller-player-layer-init-returned-nil");
     return result;
 }
 
@@ -131,12 +148,19 @@ static void LCPiPInstallAVKitStateHooks(void) {
 
     SEL startSelector = NSSelectorFromString(@"startPictureInPicture");
     SEL stopSelector = NSSelectorFromString(@"stopPictureInPicture");
-    Method initMethod = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"initWithContentSource:"));
-    if (initMethod && method_getImplementation(initMethod) != (IMP)LCPiPInitWithContentSourceHook) {
+    Method contentSourceInit = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"initWithContentSource:"));
+    if (contentSourceInit && method_getImplementation(contentSourceInit) != (IMP)LCPiPInitWithContentSourceHook) {
         LCPiPOriginalInitWithContentSource = method_setImplementation(
-            initMethod, (IMP)LCPiPInitWithContentSourceHook
+            contentSourceInit, (IMP)LCPiPInitWithContentSourceHook
         );
-        LCPiPGuestDiagnosticLog(@"pip-controller-init-hook-installed");
+        LCPiPGuestDiagnosticLog(@"pip-controller-content-source-init-hook-installed");
+    }
+    Method playerLayerInit = class_getInstanceMethod(controllerClass, NSSelectorFromString(@"initWithPlayerLayer:"));
+    if (playerLayerInit && method_getImplementation(playerLayerInit) != (IMP)LCPiPInitWithPlayerLayerHook) {
+        LCPiPOriginalInitWithPlayerLayer = method_setImplementation(
+            playerLayerInit, (IMP)LCPiPInitWithPlayerLayerHook
+        );
+        LCPiPGuestDiagnosticLog(@"pip-controller-player-layer-init-hook-installed");
     }
     int capacity = objc_getClassList(NULL, 0);
     Class *classes = capacity > 0 ? calloc((size_t)capacity, sizeof(Class)) : NULL;
