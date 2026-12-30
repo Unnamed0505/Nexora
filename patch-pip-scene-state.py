@@ -25,8 +25,9 @@ replace_once(
     "- (void)setSceneForeground:(BOOL)foreground;\n",
     "- (void)setSceneForeground:(BOOL)foreground;\n"
     "- (void)setSceneForegroundFromHostLifecycle:(BOOL)foreground;\n"
-    "@property(nonatomic) BOOL sceneManuallyBackgrounded;\n",
-    "declare separate host-lifecycle scene transition"
+    "@property(nonatomic) BOOL sceneManuallyBackgrounded;\n"
+    "- (BOOL)lcGuestPictureInPictureIsActive;\n",
+    "declare separate host-lifecycle scene transition and guest PiP query"
 )
 
 scene = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
@@ -106,13 +107,26 @@ replace_once(
     "        [NSString stringWithFormat:@\"Library/Logs/LiveContainer-PiP-State-%d.txt\", self.pid]];\n"
     "    NSString *state = [NSString stringWithContentsOfURL:stateURL\n"
     "                                                encoding:NSUTF8StringEncoding error:nil];\n"
-    "    return [state isEqualToString:@\"1\"];\n"
+    "    return [state isEqualToString:@\"1\"] || [state isEqualToString:@\"starting\"];\n"
     "}\n\n"
-    "- (void)lcHostDidEnterBackground:(NSNotification *)notification {",
+    "- (void)lcHostDidEnterBackground:(NSNotification *)notification {\n"
+    "    if ([self lcGuestPictureInPictureIsActive]) {\n"
+    "        LCPiPHostDiagnosticLog(@\"host-background-ignored-during-guest-PiP\");\n"
+    "        return;\n"
+    "    ",
     "read the guest process's own AVKit PiP state"
 )
 
 decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+replace_once(
+    decorated,
+    "    [self.appSceneVC setSceneForeground:NO];",
+    "    if (![self.appSceneVC lcGuestPictureInPictureIsActive]) {\n"
+    "        [self.appSceneVC setSceneForeground:NO];\n"
+    "    }",
+    "do not deactivate a guest scene while guest AVKit PiP is starting or active"
+)
+
 replace_once(
     decorated,
     "        settings.foreground = YES;\n        \n        if(self.isMaximized) {",
@@ -140,7 +154,7 @@ static NSHashTable<AVPictureInPictureController *> *LCPiPTrackedControllers;
 static IMP LCPiPOriginalStart;
 static IMP LCPiPOriginalStop;
 
-static void LCPiPWriteGuestState(BOOL active) {
+static void LCPiPWriteGuestStateValue(NSString *value) {
     if (!isLiveProcess || !lcAppGroupPath.length) return;
     NSString *directory = [lcAppGroupPath stringByAppendingPathComponent:@"Library/Logs"];
     [NSFileManager.defaultManager createDirectoryAtPath:directory
@@ -148,10 +162,14 @@ static void LCPiPWriteGuestState(BOOL active) {
     NSString *path = [directory stringByAppendingPathComponent:
         [NSString stringWithFormat:@"LiveContainer-PiP-State-%d.txt",
          (int)NSProcessInfo.processInfo.processIdentifier]];
-    [[(active ? @"1" : @"0") dataUsingEncoding:NSUTF8StringEncoding] writeToFile:path atomically:YES];
+    [[value dataUsingEncoding:NSUTF8StringEncoding] writeToFile:path atomically:YES];
 }
 
-static void LCPiPRefreshGuestState(void) {
+static void LCPiPWriteGuestState(BOOL active) {
+    LCPiPWriteGuestStateValue(active ? @"1" : @"0");
+}
+
+static BOOL LCPiPRefreshGuestState(void) {
     BOOL active = NO;
     @synchronized (LCPiPTrackedControllers) {
         for (AVPictureInPictureController *controller in LCPiPTrackedControllers.allObjects) {
@@ -161,7 +179,8 @@ static void LCPiPRefreshGuestState(void) {
             }
         }
     }
-    LCPiPWriteGuestState(active);
+    if (active) LCPiPWriteGuestState(YES);
+    return active;
 }
 
 static void LCPiPScheduleGuestStateRefresh(id controller,
@@ -172,18 +191,23 @@ static void LCPiPScheduleGuestStateRefresh(id controller,
         @synchronized (LCPiPTrackedControllers) {
             [LCPiPTrackedControllers addObject:controller];
         }
-        LCPiPRefreshGuestState();
+        BOOL active = LCPiPRefreshGuestState();
         if (attempts > 0) {
             LCPiPScheduleGuestStateRefresh(controller, attempts - 1, 0.25);
+        } else if (!active) {
+            LCPiPWriteGuestState(NO);
         }
     });
 }
 
 static void LCPiPStartHook(AVPictureInPictureController *controller, SEL selector) {
-    if (LCPiPOriginalStart) ((void (*)(id, SEL))LCPiPOriginalStart)(controller, selector);
+    // Publish the transition before calling AVKit: startPictureInPicture can
+    // trigger host backgrounding before AVKit reports isPictureInPictureActive.
+    LCPiPWriteGuestStateValue(@"starting");
     @synchronized (LCPiPTrackedControllers) {
         [LCPiPTrackedControllers addObject:controller];
     }
+    if (LCPiPOriginalStart) ((void (*)(id, SEL))LCPiPOriginalStart)(controller, selector);
     LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
 }
 
@@ -240,6 +264,12 @@ if "!guestPiPActive" not in scene_text:
     raise SystemExit("Preflight failed: host foreground can still reactivate a guest in PiP.")
 if "lcGuestPictureInPictureIsActive" not in scene_text:
     raise SystemExit("Preflight failed: host does not read guest PiP state.")
+if 'host-background-ignored-during-guest-PiP' not in scene_text:
+    raise SystemExit("Preflight failed: host background still deactivates a guest during PiP.")
+if "lcGuestPictureInPictureIsActive" not in decorated_text:
+    raise SystemExit("Preflight failed: manual minimize still deactivates a guest during PiP.")
+if 'LCPiPWriteGuestStateValue(@"starting");' not in bootstrap_text:
+    raise SystemExit("Preflight failed: AVKit PiP startup is not published before the AVKit call.")
 if "setSceneForegroundFromHostLifecycle:(BOOL)foreground" not in header_text:
     raise SystemExit("Preflight failed: host lifecycle method is not declared.")
 if "LCPiPInstallAVKitStateHooks();" not in bootstrap_text:
