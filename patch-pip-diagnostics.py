@@ -320,4 +320,37 @@ replace_once(
     "import lifecycle traces when the user opens the switcher"
 )
 
+
+app_delegate = root / "LiveContainerSwiftUI/App/AppDelegate.swift"
+replace_once(
+    app_delegate,
+    "        application.shortcutItems = nil\n",
+    "        application.shortcutItems = nil\n"
+    "        // Independent host trace: this file is written even when multitasking is disabled.\n"
+    "        func lcWriteIndependentPiPLog(_ event: String) {\n"
+    "            let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]\n"
+    "            let url = documents.appendingPathComponent(\"LiveContainer-PiP-Independent.log\")\n"
+    "            let line = ISO8601DateFormatter().string(from: Date()) + \" pid=\\(ProcessInfo.processInfo.processIdentifier) event=\\(event)\\n\"\n"
+    "            let data = Data(line.utf8)\n"
+    "            if let handle = try? FileHandle(forWritingTo: url) {\n"
+    "                do { try handle.seekToEnd(); try handle.write(contentsOf: data); try handle.close() }\n"
+    "                catch { NSLog(\"[LCPiPDiag][Independent] append failed: %@\", error as NSError) }\n"
+    "            } else {\n"
+    "                do { try data.write(to: url, options: .atomic) }\n"
+    "                catch { NSLog(\"[LCPiPDiag][Independent] create failed: %@\", error as NSError) }\n"
+    "            }\n"
+    "        }\n"
+    "        lcWriteIndependentPiPLog(\"host-didFinishLaunching\")\n"
+    "        LCTripleTapFileLogger.importPiPGuestLog()\n"
+    "        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in\n"
+    "            lcWriteIndependentPiPLog(\"host-willEnterForeground\")\n"
+    "            LCTripleTapFileLogger.importPiPGuestLog()\n"
+    "        }\n"
+    "        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in\n"
+    "            lcWriteIndependentPiPLog(\"host-didBecomeActive\")\n"
+    "            LCTripleTapFileLogger.importPiPGuestLog()\n"
+    "        }\n",
+    "install multitasking-independent host PiP log and import guest trace on lifecycle"
+)
+
 print("PASS: behavior-neutral PiP diagnostics patch applied.")
