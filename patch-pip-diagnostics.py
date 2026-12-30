@@ -341,14 +341,11 @@ replace_once(
     "            }\n"
     "        }\n"
     "        lcWriteIndependentPiPLog(\"host-didFinishLaunching\")\n"
-    "        LCTripleTapFileLogger.importPiPGuestLog()\n"
     "        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in\n"
     "            lcWriteIndependentPiPLog(\"host-willEnterForeground\")\n"
-    "            LCTripleTapFileLogger.importPiPGuestLog()\n"
     "        }\n"
     "        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in\n"
     "            lcWriteIndependentPiPLog(\"host-didBecomeActive\")\n"
-    "            LCTripleTapFileLogger.importPiPGuestLog()\n"
     "        }\n",
     "install multitasking-independent host PiP log and import guest trace on lifecycle"
 )
