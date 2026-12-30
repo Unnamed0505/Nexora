@@ -113,7 +113,7 @@ replace_once(
     "    if ([self lcGuestPictureInPictureIsActive]) {\n"
     "        LCPiPHostDiagnosticLog(@\"host-background-ignored-during-guest-PiP\");\n"
     "        return;\n"
-    "",
+    "    }\n",
     "read the guest process's own AVKit PiP state"
 )
 
