@@ -93,8 +93,11 @@ replace_once(
 replace_once(
     scene,
     "    [self setSceneForeground:NO];\n",
-    "    [self setSceneForegroundFromHostLifecycle:NO];\n",
-    "background guest scenes without marking them manually minimized"
+    "    // Do not force-deactivate the hosted guest when LiveContainer itself backgrounds.\n"
+    "    // AVKit must be allowed to perform its own PiP/background scene transition.\n"
+    "    // Explicit in-container minimization still uses setSceneForeground:NO.\n"
+    "    LCPiPHostDiagnosticLog(@\"host-background-left-to-iOS-scene-manager\");\n",
+    "leave host-background scene transitions to iOS so guest AVKit PiP and audio can continue"
 )
 
 replace_once(
@@ -262,14 +265,16 @@ decorated_text = decorated.read_text()
 bootstrap_text = bootstrap.read_text()
 if "self.sceneManuallyBackgrounded = !foreground;" not in scene_text:
     raise SystemExit("Preflight failed: manual minimized state is not tracked.")
-if "setSceneForegroundFromHostLifecycle:NO" not in scene_text:
-    raise SystemExit("Preflight failed: host background still changes the manual-minimize flag.")
+if 'host-background-left-to-iOS-scene-manager' not in scene_text:
+    raise SystemExit("Preflight failed: host background is not delegated to iOS scene management.")
+if "setSceneForegroundFromHostLifecycle:NO" in scene_text:
+    raise SystemExit("Preflight failed: host background still forcibly deactivates the guest scene.")
 if "!guestPiPActive" not in scene_text:
     raise SystemExit("Preflight failed: host foreground can still reactivate a guest in PiP.")
 if "lcGuestPictureInPictureIsActive" not in scene_text:
     raise SystemExit("Preflight failed: host does not read guest PiP state.")
-if 'host-background-ignored-during-guest-PiP' not in scene_text:
-    raise SystemExit("Preflight failed: host background still deactivates a guest during PiP.")
+if 'host-background-left-to-iOS-scene-manager' not in scene_text:
+    raise SystemExit("Preflight failed: iOS-managed host-background transition marker is missing.")
 if "lcGuestPictureInPictureIsActive" not in decorated_text:
     raise SystemExit("Preflight failed: manual minimize still deactivates a guest during PiP.")
 if 'LCPiPWriteGuestStateValue(@"starting");' not in bootstrap_text:
