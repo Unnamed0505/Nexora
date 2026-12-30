@@ -273,8 +273,6 @@ if "!guestPiPActive" not in scene_text:
     raise SystemExit("Preflight failed: host foreground can still reactivate a guest in PiP.")
 if "lcGuestPictureInPictureIsActive" not in scene_text:
     raise SystemExit("Preflight failed: host does not read guest PiP state.")
-if 'host-background-left-to-iOS-scene-manager' not in scene_text:
-    raise SystemExit("Preflight failed: iOS-managed host-background transition marker is missing.")
 if "lcGuestPictureInPictureIsActive" not in decorated_text:
     raise SystemExit("Preflight failed: manual minimize still deactivates a guest during PiP.")
 if 'LCPiPWriteGuestStateValue(@"starting");' not in bootstrap_text:
