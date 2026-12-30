@@ -34,7 +34,15 @@ guest_logger = r"""
 static void LCPiPGuestDiagnosticLog(NSString *event) {
     @autoreleasepool {
         int pid = (int)NSProcessInfo.processInfo.processIdentifier;
-        NSString *groupPath = lcAppGroupPath ?: @"(nil)";
+        if (!isLiveProcess) {
+            NSLog(@"[LCPiPDiag][Guest] installer called outside LiveProcess pid=%d", pid);
+            return;
+        }
+        if (!lcAppGroupPath.length) {
+            NSLog(@"[LCPiPDiag][Guest] app-group path unavailable pid=%d", pid);
+            return;
+        }
+        NSString *groupPath = lcAppGroupPath;
         NSString *directory = [groupPath stringByAppendingPathComponent:@"Library/Logs"];
         NSError *directoryError = nil;
         BOOL directoryReady = [NSFileManager.defaultManager createDirectoryAtPath:directory
