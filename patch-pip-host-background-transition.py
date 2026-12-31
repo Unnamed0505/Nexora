@@ -19,7 +19,7 @@ new = '''    // The host's UIApplication background notification does not automa
     // and can interrupt its media/audio session before AVKit completes PiP.
     [self setSceneForegroundFromHostLifecycle:NO];
     LCPiPHostDiagnosticLog(@"host-background-requested-guest-scene-background");
-    LCPiPHostDiagnosticLog(@"host-background-left-to-iOS-scene-manager");'''
+    LCPiPHostDiagnosticLog(@"host-background-forwarded-to-guest-scene");'''
 
 if source.count(old) != 1:
     raise SystemExit(
