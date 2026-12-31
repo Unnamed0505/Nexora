@@ -121,19 +121,15 @@ replace_once(
     "    return [state isEqualToString:@\"1\"];\n"
     "}\n\n"
     "- (void)lcWaitForGuestPiPActivationBeforeBackground:(NSUInteger)attemptsRemaining {\n"
-    "    if (self.sceneManuallyBackgrounded || self.shouldIgnoreSceneUpdates) return;\n"
-    "    if ([self lcGuestPictureInPictureIsConfirmedActive]) {\n"
-    "        LCPiPHostDiagnosticLog(@\"host-background-deactivating-guest-after-pip-active\");\n"
-    "        [self setSceneForegroundFromHostLifecycle:NO];\n"
-    "        return;\n"
-    "    }\n"
-    "    if (attemptsRemaining == 0) {\n"
-    "        LCPiPHostDiagnosticLog(@\"host-background-pip-not-confirmed-guest-left-attached\");\n"
-    "        return;\n"
-    "    }\n"
-    "    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{\n"
-    "        [self lcWaitForGuestPiPActivationBeforeBackground:attemptsRemaining - 1];\n"
-    "    });\n"
+    if (self.sceneManuallyBackgrounded || self.shouldIgnoreSceneUpdates) return;\n"
+    "    // Never deactivate the hosted guest when the host enters the iOS background.\n"
+    "    // The guest process must retain its scene/media lifecycle for AVPlayer, audio,\n"
+    "    // and AVKit PiP. UIKit owns the host Home transition; the custom deck only\n"
+    "    // controls visibility of its own window.\n"
+    "    BOOL confirmedPiP = [self lcGuestPictureInPictureIsConfirmedActive];\n"
+    "    LCPiPHostDiagnosticLog(confirmedPiP\n"
+    "        ? @\"host-background-guest-scene-kept-active-after-pip-confirmation\"\n"
+    "        : @\"host-background-guest-scene-kept-active-pip-not-confirmed\");\n"
     "}\n\n"
     "- (void)lcHostDidEnterBackground:(NSNotification *)notification {\n"
     "    if ([self lcGuestPictureInPictureIsActive]) {\n"
@@ -294,8 +290,8 @@ if "self.sceneManuallyBackgrounded = !foreground;" not in scene_text:
     raise SystemExit("Preflight failed: manual minimized state is not tracked.")
 if 'host-background-waiting-for-confirmed-guest-PiP' not in scene_text:
     raise SystemExit("Preflight failed: host background is not delegated to iOS scene management.")
-if "host-background-deactivating-guest-after-pip-active" not in scene_text:
-    raise SystemExit("Preflight failed: guest scene is not backgrounded after confirmed AVKit PiP activation.")
+if "host-background-guest-scene-kept-active-after-pip-confirmation" not in scene_text:
+    raise SystemExit("Preflight failed: host background does not explicitly preserve the hosted guest scene.")
 if "lcGuestPictureInPictureIsConfirmedActive" not in scene_text:
     raise SystemExit("Preflight failed: host cannot distinguish PiP startup from confirmed active PiP.")
 if "!guestPiPActive" not in scene_text:
