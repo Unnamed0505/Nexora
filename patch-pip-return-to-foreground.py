@@ -25,10 +25,9 @@ replace_once(
         }""",
     """        if (isVisible && !self.shouldIgnoreSceneUpdates &&
             !self.sceneManuallyBackgrounded) {
-            // Always reactivate the visible guest on host return. PiP state
-            // must not suppress scene restoration; the guest will stop the
-            // automatic PiP session after receiving this per-process signal.
-            [self setSceneForegroundFromHostLifecycle:YES];
+            // Do not write FBS scene settings from every guest controller
+            // during host activation. UIKit owns scene restoration; this
+            // callback only forwards the media handoff to the visible guest.
             if (self.usesHostingControllerAPI && self.pid > 0) {
                 NSString *signalName = [NSString stringWithFormat:
                     @"com.livecontainer.guest-pip-host-return.%d", self.pid];
@@ -238,7 +237,7 @@ replace_once(
 
 for marker in (
     "host-return-guest-pip-stop-signal-posted",
-    "setSceneForegroundFromHostLifecycle:YES",
+    "host-return-guest-pip-stop-signal-posted",
     "LCPiPHostReturnDarwinCallback",
     "host-return-darwin-listener-installed",
     "LCPiPStopGuestPiPForHostReturn()",
