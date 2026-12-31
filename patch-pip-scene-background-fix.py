@@ -22,7 +22,7 @@ decorated_text = decorated.read_text()
 # before AVKit can perform automatic PiP and can silence its audio session.
 required = (
     'host-background-waiting-for-confirmed-guest-PiP',
-    'host-background-deactivating-guest-after-pip-active',
+    'host-background-guest-scene-kept-active-after-pip-confirmation',
     'lcHostDidEnterBackground:',
     'lcHostWillEnterForeground:',
     'setSceneForegroundFromHostLifecycle:(BOOL)foreground',
@@ -34,7 +34,7 @@ for marker in required:
 
 if 'lcGuestPictureInPictureIsConfirmedActive' not in scene_text:
     raise SystemExit("PiP scene lifecycle preflight failed: no confirmed PiP activation gate before guest backgrounding.")
-if 'host-background-deactivated-guest-scene' in scene_text:
+if 'host-background-deactivating-guest-after-pip-active' in scene_text or 'setSceneForegroundFromHostLifecycle:NO' in scene_text:
     raise SystemExit("PiP scene lifecycle preflight failed: obsolete forced-deactivation path is present.")
 if 'sceneHostBackgrounded' in header_text or 'sceneHostBackgrounded' in decorated_text:
     raise SystemExit("PiP scene lifecycle preflight failed: obsolete host-background scene override is present.")
