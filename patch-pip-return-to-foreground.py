@@ -43,6 +43,19 @@ replace_once(
     "always reactivate visible guest and signal it to leave automatic PiP on host return"
 )
 
+# Host activation is already being coordinated by UIKit. Never push another
+# FBS foreground update from every guest controller; only forward the PiP handoff.
+scene_text = scene.read_text()
+return_start = scene_text.find("- (void)lcHostWillEnterForeground:(NSNotification *)notification {")
+return_end = scene_text.find("\n- (void)", return_start + 1)
+if return_start < 0 or return_end < 0:
+    raise SystemExit("PiP host-return preflight failed: host activation callback boundaries not found")
+return_method = scene_text[return_start:return_end]
+if "host-return-guest-pip-stop-signal-posted" not in return_method:
+    raise SystemExit("PiP host-return preflight failed: visible guest return signal is missing.")
+if "setSceneForegroundFromHostLifecycle" in return_method or "updateSettingsWithBlock" in return_method:
+    raise SystemExit("PiP host-return preflight failed: per-guest FBS scene writes remain in host activation callback.")
+
 bootstrap = root / "LiveContainer/LCBootstrap.m"
 replace_once(
     bootstrap,
