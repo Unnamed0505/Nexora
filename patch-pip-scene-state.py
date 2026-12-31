@@ -299,8 +299,14 @@ scene_text = scene.read_text()
 header_text = header.read_text()
 decorated_text = decorated.read_text()
 bootstrap_text = bootstrap.read_text()
-if "self.sceneManuallyBackgrounded = !foreground;" not in scene_text:
-    raise SystemExit("Preflight failed: manual minimized state is not tracked.")
+if "self.sceneManuallyBackgrounded = NO;" not in scene_text:
+    raise SystemExit("Preflight failed: custom multitasking must not mark the guest scene as manually backgrounded.")
+if 'guest-scene-deactivation-blocked-by-live-multitasking' not in scene_text:
+    raise SystemExit("Preflight failed: custom multitasking guest-scene deactivation guard is missing.")
+if 'host-lifecycle-guest-deactivation-blocked' not in scene_text:
+    raise SystemExit("Preflight failed: host lifecycle guest-scene deactivation guard is missing.")
+if "settings.foreground = foreground;" in scene_text:
+    raise SystemExit("Preflight failed: a false foreground value can still reach FBS.")
 if 'host-background-waiting-for-confirmed-guest-PiP' not in scene_text:
     raise SystemExit("Preflight failed: host background is not delegated to iOS scene management.")
 if "host-background-guest-scene-kept-active-after-pip-confirmation" not in scene_text:
