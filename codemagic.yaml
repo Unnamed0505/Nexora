@@ -249,7 +249,6 @@ workflows:
             'LiveContainer/StrataProcessMemory.m' \
             'LiveContainerSwiftUI/App/AppDelegate.swift' \
             'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
-            'LiveContainerSwiftUI/App/AppDelegate.swift' \
             'LiveContainerSwiftUI/Models/LCAppModel.swift' \
             'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h' \
