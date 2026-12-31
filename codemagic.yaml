@@ -189,7 +189,7 @@ workflows:
           grep -q "controller.canStartPictureInPictureAutomaticallyFromInline = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "LCMultitaskMinimizeKeepsGuestSceneAlive" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           ! grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
-          grep -q "host-background-left-to-iOS-scene-manager" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
+          grep -q "host-background-forwarded-to-guest-scene" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "setSceneForegroundFromHostLifecycle:(BOOL)foreground" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "host-background-requested-guest-scene-background" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "setSceneForegroundFromHostLifecycle:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
