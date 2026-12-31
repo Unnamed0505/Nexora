@@ -51,18 +51,30 @@ replace_once(
     }];
 }""",
     """- (void)setSceneForeground:(BOOL)foreground {
-    // This entry point is reserved for explicit LiveContainer window minimize/restore.
-    self.sceneManuallyBackgrounded = !foreground;
-    [self setSceneForegroundFromHostLifecycle:foreground];
+    // Multitasking may hide a guest window, but it must never deactivate the
+    // hosted guest scene. The guest process owns its media/audio lifecycle;
+    // UIKit/AVKit must be allowed to keep it executing while LiveContainer
+    // itself is in the iOS background.
+    self.sceneManuallyBackgrounded = NO;
+    if (!foreground) {
+        LCPiPHostDiagnosticLog(@"guest-scene-deactivation-blocked-by-live-multitasking");
+        return;
+    }
+    [self setSceneForegroundFromHostLifecycle:YES];
 }
 
 - (void)setSceneForegroundFromHostLifecycle:(BOOL)foreground {
-    // Host lifecycle changes must not mutate the explicit minimize flag.
+    // Only foreground restoration is permitted. A custom deck/window transition
+    // must not write foreground=NO or a full deactivation-reason mask to FBS.
+    if (!foreground) {
+        LCPiPHostDiagnosticLog(@"host-lifecycle-guest-deactivation-blocked");
+        return;
+    }
     if (!self.usesHostingControllerAPI || !self.presenter.scene) return;
 
     [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
-        settings.foreground = foreground;
-        if (foreground) settings.deactivationReasons = 0;
+        settings.foreground = YES;
+        settings.deactivationReasons = 0;
         LCPiPHostDiagnosticLog([NSString stringWithFormat:
             @"guest-scene-foreground foreground=%d deactivationReasons=%lu sceneID=%@ pid=%d",
             settings.foreground,
