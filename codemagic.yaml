@@ -136,6 +136,7 @@ workflows:
             "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" \
             "$CM_BUILD_DIR/patch-pip-host-to-guest-signal.py" \
             "$CM_BUILD_DIR/patch-pip-return-to-foreground.py" \
+            "$CM_BUILD_DIR/patch-pip-disable-forced-autostart.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -171,6 +172,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-host-to-guest-signal.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-return-to-foreground.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-pip-disable-forced-autostart.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
@@ -187,10 +189,10 @@ workflows:
           grep -q "pip-hook-installed-public-and-private-classes" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "pip-controller-player-layer-init-hook-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "pip-controller-content-source-init-hook-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "canStartPictureInPictureAutomaticallyFromInline = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "pip-controller-keeps-app-owned-auto-inline-policy" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "pip-player-view-controller-viewDidLoad-hook-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "controller.allowsPictureInPicturePlayback = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "controller.canStartPictureInPictureAutomaticallyFromInline = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "pip-player-view-controller-keeps-app-owned-policy" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          ! grep -q "controller.canStartPictureInPictureAutomaticallyFromInline = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "LCMultitaskMinimizeKeepsGuestSceneAlive" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           ! grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           grep -q "host-background-waiting-for-confirmed-guest-PiP" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
@@ -205,7 +207,7 @@ workflows:
           grep -q "lcGuestPictureInPictureIsConfirmedActive" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "settings.foreground = YES;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           grep -q "settings.deactivationReasons = 0;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
-          grep -q "pip-auto-start-requested-on-will-resign-active" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "pip-auto-start-disabled-preserve-app-owned-pip" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "UIApplicationWillResignActiveNotification" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-will-resign-guest-pip-signal-posted" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "CFNotificationCenterPostNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
@@ -217,9 +219,9 @@ workflows:
           grep -q "host-will-resign-darwin-signal-received" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-return-guest-pip-stop-signal-posted" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "host-return-darwin-listener-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "host-return-stopping-pip" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "LCPiPHostReturnWaitForForegroundAndStop(50)" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "host-return-foreground-stable-confirmed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "host-return-pip-left-under-guest-app-control" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          ! grep -q "LCPiPHostReturnWaitForForegroundAndStop(50)" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          ! grep -q "host-return-foreground-stable-confirmed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-return-foreground-timeout-pip-left-active" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "setSceneForegroundFromHostLifecycle:YES" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q '<string>audio</string>' "$SOURCE_DIR/LiveContainer/Info.plist"
