@@ -139,6 +139,38 @@ static void LCPiPStopGuestPiPForHostReturn(void) {
     LCPiPPollGuestPiPStopped(20);
 }
 
+static BOOL LCPiPGuestHasForegroundScene(void) {
+    UIApplication *application = UIApplication.sharedApplication;
+    if (application.applicationState != UIApplicationStateActive) return NO;
+
+    NSSet<UIScene *> *scenes = application.connectedScenes;
+    if (scenes.count == 0) return YES;
+    for (UIScene *scene in scenes) {
+        if (scene.activationState == UISceneActivationStateForegroundActive) return YES;
+    }
+    return NO;
+}
+
+static void LCPiPHostReturnWaitForForegroundAndStop(NSUInteger attemptsRemaining) {
+    if (LCPiPGuestHasForegroundScene()) {
+        LCPiPGuestDiagnosticLog(@"host-return-foreground-confirmed");
+        LCPiPStopGuestPiPForHostReturn();
+        return;
+    }
+
+    if (attemptsRemaining == 0) {
+        // Never stop PiP while the guest scene is still inactive: AVKit needs
+        // the inline presentation hierarchy restored before it can hand back.
+        LCPiPGuestDiagnosticLog(@"host-return-foreground-timeout-pip-left-active");
+        return;
+    }
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        LCPiPHostReturnWaitForForegroundAndStop(attemptsRemaining - 1);
+    });
+}
+
 static void LCPiPHostReturnDarwinCallback(CFNotificationCenterRef center,
                                            void *observer,
                                            CFStringRef name,
@@ -146,12 +178,9 @@ static void LCPiPHostReturnDarwinCallback(CFNotificationCenterRef center,
                                            CFDictionaryRef userInfo) {
     dispatch_async(dispatch_get_main_queue(), ^{
         LCPiPGuestDiagnosticLog(@"host-return-darwin-signal-received");
-        // Give the host's foreground scene update a moment to reattach the
-        // guest's inline player view before asking AVKit to end PiP.
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            LCPiPStopGuestPiPForHostReturn();
-        });
+        // Do not guess that 200 ms is enough. Wait until UIKit confirms that
+        // the guest application and its hosted scene are foreground-active.
+        LCPiPHostReturnWaitForForegroundAndStop(50);
     });
 }
 
@@ -224,6 +253,9 @@ for marker in (
     "LCPiPStopGuestPiPForHostReturn()",
     "[controller stopPictureInPicture]",
     "LCPiPPollGuestPiPStopped(20)",
+    "LCPiPHostReturnWaitForForegroundAndStop(50)",
+    "host-return-foreground-confirmed",
+    "host-return-foreground-timeout-pip-left-active",
     "host-return-pip-confirmed-inactive",
     'LCPiPWriteGuestStateValue(@"0")',
 ):
