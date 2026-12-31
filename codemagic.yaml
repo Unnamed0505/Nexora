@@ -210,6 +210,8 @@ workflows:
           grep -q "host-will-resign-guest-pip-signal-posted" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "CFNotificationCenterPostNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "name:UIApplicationDidBecomeActiveNotification object:UIApp" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
+          grep -q 'private static let ioQueue = DispatchQueue(label: "LCTripleTapFileLogger.io"' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "ioQueue.async {" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           ! grep -q "addObserver:self selector:@selector(lcHostDidEnterBackground:)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "CFNotificationCenterAddObserver" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-will-resign-darwin-signal-received" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
