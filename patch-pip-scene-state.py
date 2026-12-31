@@ -133,10 +133,11 @@ replace_once(
 replace_once(
     decorated,
     "        settings.foreground = YES;\n",
-    "        // Preserve upstream LiveContainer #942 shielding: keep the hosted guest\n"
-    "        // foreground while the host resigns active so its media is not interrupted.\n"
-    "        // AVKit PiP is requested from the guest WillResignActive notification.\n"
-    "        settings.foreground = YES;",
+    "        // Match upstream #1459: clear stale deactivation reasons as well as\n"
+    "        // pinning the hosted guest foreground. A stale controlCenter reason\n"
+    "        // can synthesize duplicate resign-active transitions.\n"
+    "        settings.foreground = YES;\n"
+    "        settings.deactivationReasons = 0;",
     "forward guest scene lifecycle state through the decorated window delegate"
 )
 
