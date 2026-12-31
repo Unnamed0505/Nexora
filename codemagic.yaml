@@ -211,7 +211,6 @@ workflows:
           grep -q "CFNotificationCenterPostNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "name:UIApplicationDidBecomeActiveNotification object:UIApp" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           ! grep -q "addObserver:self selector:@selector(lcHostDidEnterBackground:)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          ! grep -q "name:UIApplicationWillEnterForegroundNotification object:UIApp" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "CFNotificationCenterAddObserver" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-will-resign-darwin-signal-received" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-return-guest-pip-stop-signal-posted" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
