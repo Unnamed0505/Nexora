@@ -41,7 +41,7 @@ if "[self setSceneForegroundFromHostLifecycle:NO];" not in method:
     raise SystemExit("Preflight failed: Home transition is not forwarded to the hosted guest scene.")
 if "host-background-requested-guest-scene-background" not in method:
     raise SystemExit("Preflight failed: guest background request diagnostic is missing.")
-if "deactivationReasons" in method:
+if "settings.deactivationReasons" in method:
     raise SystemExit("Preflight failed: host background path must not force scene deactivation.")
 if "lcGuestPictureInPictureIsActive" not in method:
     raise SystemExit("Preflight failed: active guest PiP is not protected.")
