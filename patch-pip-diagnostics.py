@@ -362,4 +362,10 @@ replace_once(
     "install multitasking-independent host PiP log and import guest trace on lifecycle"
 )
 
-print("PASS: behavior-neutral PiP diagnostics patch applied.")
+dock_text = dock.read_text()
+if 'private static let ioQueue = DispatchQueue(label: "LCTripleTapFileLogger.io"' not in dock_text:
+    raise SystemExit("PiP diagnostics preflight failed: logger I/O queue is missing.")
+if "static func importPiPGuestLog() {\n        // Never block UIApplicationDidBecomeActive or scene activation on disk I/O.\n        ioQueue.async {" not in dock_text:
+    raise SystemExit("PiP diagnostics preflight failed: PiP log import is not asynchronous.")
+
+print("PASS: PiP diagnostics are installed; all lifecycle log imports run off the main thread.")
