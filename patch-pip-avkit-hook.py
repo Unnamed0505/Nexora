@@ -381,7 +381,7 @@ replace_once(
         [LCPiPTrackedControllers addObject:controller];
     }
     if (LCPiPOriginalStart) ((void (*)(id, SEL))LCPiPOriginalStart)(controller, selector);
-    LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
+    LCPiPScheduleGuestStateRefresh(controller, 24, 0.15);
 }
 """,
     """static IMP LCPiPOriginalIMPForController(id controller, BOOL isStart);
