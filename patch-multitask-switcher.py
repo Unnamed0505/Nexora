@@ -400,51 +400,58 @@ dock.write_text(dock.read_text() + r'''
 // Plain-text diagnostics are written by the host process into Documents,
 // which is already exposed in the iOS Files app by the upstream Info.plist.
 private enum LCTripleTapFileLogger {
+    // All diagnostic file I/O is serialized away from the UIKit main thread.
+    // Lifecycle callbacks must never synchronously read growing guest logs.
+    private static let ioQueue = DispatchQueue(label: "LCTripleTapFileLogger.io", qos: .utility)
     private static var importedGuestLogOffset: UInt64 = 0
 
     static func importGuestLog() {
-        guard let groupURL = LCSharedUtils.appGroupPath() else { return }
-        let guestURL = groupURL.appendingPathComponent("Library/Logs/LiveContainer-TripleTap-Guest.log")
-        guard let data = try? Data(contentsOf: guestURL) else { return }
-        let currentSize = UInt64(data.count)
-        if currentSize < importedGuestLogOffset { importedGuestLogOffset = 0 }
-        guard currentSize > importedGuestLogOffset else { return }
-        let newData = data.dropFirst(Int(importedGuestLogOffset))
-        let text = String(decoding: newData, as: UTF8.self)
-        importedGuestLogOffset = currentSize
-        for line in text.split(separator: "\n") {
-            append("Guest trace: \(line)")
+        ioQueue.async {
+            guard let groupURL = LCSharedUtils.appGroupPath() else { return }
+            let guestURL = groupURL.appendingPathComponent("Library/Logs/LiveContainer-TripleTap-Guest.log")
+            guard let data = try? Data(contentsOf: guestURL) else { return }
+            let currentSize = UInt64(data.count)
+            if currentSize < importedGuestLogOffset { importedGuestLogOffset = 0 }
+            guard currentSize > importedGuestLogOffset else { return }
+            let newData = data.dropFirst(Int(importedGuestLogOffset))
+            let text = String(decoding: newData, as: UTF8.self)
+            importedGuestLogOffset = currentSize
+            for line in text.split(separator: "\n") {
+                append("Guest trace: \(line)")
+            }
         }
     }
 
     static func append(_ message: String) {
-        let fileManager = FileManager.default
-        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            NSLog("[LCTripleTap] Documents directory unavailable")
-            return
-        }
-
-        let url = documents.appendingPathComponent("LiveContainer-TripleTap.log")
-        let timestamp = ISO8601DateFormatter().string(from: Date())
-        let line = "\(timestamp) \(message)\n"
-        do {
-            let data = Data(line.utf8)
-            if fileManager.fileExists(atPath: url.path) {
-                let attributes = try fileManager.attributesOfItem(atPath: url.path)
-                let currentSize = (attributes[.size] as? NSNumber)?.intValue ?? 0
-                if currentSize > 262144 {
-                    try data.write(to: url, options: .atomic)
-                    return
-                }
-                let handle = try FileHandle(forWritingTo: url)
-                try handle.seekToEnd()
-                try handle.write(contentsOf: data)
-                try handle.close()
-            } else {
-                try data.write(to: url, options: .atomic)
+        ioQueue.async {
+            let fileManager = FileManager.default
+            guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
+                NSLog("[LCTripleTap] Documents directory unavailable")
+                return
             }
-        } catch {
-            NSLog("[LCTripleTap] log file write failed: %@", String(describing: error))
+
+            let url = documents.appendingPathComponent("LiveContainer-TripleTap.log")
+            let timestamp = ISO8601DateFormatter().string(from: Date())
+            let line = "\(timestamp) \(message)\n"
+            do {
+                let data = Data(line.utf8)
+                if fileManager.fileExists(atPath: url.path) {
+                    let attributes = try fileManager.attributesOfItem(atPath: url.path)
+                    let currentSize = (attributes[.size] as? NSNumber)?.intValue ?? 0
+                    if currentSize > 262144 {
+                        try data.write(to: url, options: .atomic)
+                        return
+                    }
+                    let handle = try FileHandle(forWritingTo: url)
+                    try handle.seekToEnd()
+                    try handle.write(contentsOf: data)
+                    try handle.close()
+                } else {
+                    try data.write(to: url, options: .atomic)
+                }
+            } catch {
+                NSLog("[LCTripleTap] log file write failed: %@", String(describing: error))
+            }
         }
     }
 }
