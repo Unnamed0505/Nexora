@@ -56,10 +56,83 @@ start = source.find("static void LCPiPAutoStartGuestPiPOnWillResignActive(void) 
 end = source.find("\nstatic id LCPiPInitWithContentSourceHook", start)
 if start < 0 or end < 0:
     raise SystemExit("Forced PiP preflight: auto-start function boundaries not found.")
-source = source[:start] + """static void LCPiPAutoStartGuestPiPOnWillResignActive(void) {
-    // Host backgrounding is not permission to start PiP in an arbitrary guest.
-    // Starting here steals AVKit/media lifecycle ownership from the guest app.
-    LCPiPGuestDiagnosticLog(@"pip-auto-start-disabled-preserve-app-owned-pip");
+source = source[:start] + """static AVAudioPlayer *LCPiPGuestBackgroundAudioPlayer = nil;
+
+static NSData *LCPiPGuestBackgroundSilentWAV(void) {
+    const uint32_t rate = 8000, samples = 8000, dataSize = samples * 2;
+    NSMutableData *data = [NSMutableData dataWithCapacity:44 + dataSize];
+    uint32_t chunk = 36 + dataSize, fmtSize = 16, byteRate = rate * 2;
+    uint16_t pcm = 1, channels = 1, align = 2, bits = 16;
+    [data appendBytes:"RIFF" length:4];
+    [data appendBytes:&chunk length:4];
+    [data appendBytes:"WAVEfmt " length:8];
+    [data appendBytes:&fmtSize length:4];
+    [data appendBytes:&pcm length:2];
+    [data appendBytes:&channels length:2];
+    [data appendBytes:&rate length:4];
+    [data appendBytes:&byteRate length:4];
+    [data appendBytes:&align length:2];
+    [data appendBytes:&bits length:2];
+    [data appendBytes:"data" length:4];
+    [data appendBytes:&dataSize length:4];
+    [data increaseLengthBy:dataSize];
+    return data;
+}
+
+// Keep the LiveProcess extension eligible for background audio execution.
+// Crucially, do not call setCategory or alter mode/options: Rave and other
+// guests may require PlayAndRecord for voice chat while their media continues.
+static void LCPiPGuestBackgroundAudioKeepAliveStart(void) {
+    if (LCPiPGuestBackgroundAudioPlayer) return;
+
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    NSError *sessionError = nil;
+    BOOL activated = [session setActive:YES error:&sessionError];
+    if (!activated) {
+        LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+            @"guest-background-audio-session-activation-warning category=%@ mode=%@ options=%lu error=%@",
+            session.category, session.mode, (unsigned long)session.categoryOptions, sessionError]);
+    }
+
+    NSError *playerError = nil;
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithData:LCPiPGuestBackgroundSilentWAV()
+                                                          error:&playerError];
+    if (!player) {
+        LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+            @"guest-background-audio-keepalive-player-create-failed error=%@", playerError]);
+        return;
+    }
+    player.numberOfLoops = -1;
+    player.volume = 0.0;
+    [player prepareToPlay];
+    if (![player play]) {
+        LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+            @"guest-background-audio-keepalive-play-failed error=%@", playerError]);
+        [player stop];
+        return;
+    }
+
+    LCPiPGuestBackgroundAudioPlayer = player;
+    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+        @"guest-background-audio-keepalive-started category=%@ mode=%@ options=%lu",
+        session.category, session.mode, (unsigned long)session.categoryOptions]);
+}
+
+static void LCPiPGuestBackgroundAudioKeepAliveStop(void) {
+    if (!LCPiPGuestBackgroundAudioPlayer) return;
+    [LCPiPGuestBackgroundAudioPlayer stop];
+    LCPiPGuestBackgroundAudioPlayer = nil;
+    // Do not deactivate or reconfigure the guest session; the guest app owns it.
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+        @"guest-background-audio-keepalive-stopped category=%@ mode=%@ options=%lu",
+        session.category, session.mode, (unsigned long)session.categoryOptions]);
+}
+
+static void LCPiPAutoStartGuestPiPOnWillResignActive(void) {
+    // The host signal arrives before Home backgrounding. Keep the actual
+    // LiveProcess guest process running without hijacking its AVKit PiP policy.
+    LCPiPGuestBackgroundAudioKeepAliveStart();
 }
 """ + source[end:]
 
@@ -82,9 +155,10 @@ source = source[:start] + """static void LCPiPHostReturnDarwinCallback(CFNotific
                                            const void *object,
                                            CFDictionaryRef userInfo) {
     dispatch_async(dispatch_get_main_queue(), ^{
+        LCPiPGuestBackgroundAudioKeepAliveStop();
         LCPiPGuestDiagnosticLog(@"host-return-pip-left-under-guest-app-control");
-        // Do not stop AVKit PiP during host activation. The guest application
-        // and AVKit must complete their own inline/PiP handoff.
+        // AVKit PiP remains guest-owned; only our temporary silent keep-alive
+        // stream is stopped after the host has returned to the foreground.
     });
 }
 """ + source[end:]
