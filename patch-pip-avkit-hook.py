@@ -423,6 +423,12 @@ replace_once(
         (void *)controller, NSStringFromClass(object_getClass(controller)),
         controller.isPictureInPicturePossible, controller.isPictureInPictureActive,
         controller.canStartPictureInPictureAutomaticallyFromInline]);
+    // Capture the caller before invoking AVKit. This distinguishes an app-
+    // initiated stop from AVKit cleanup after an unsuccessful PiP transition.
+    NSArray<NSString *> *stopStack = NSThread.callStackSymbols;
+    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+        @"pip-stop-callstack controller=%p stack=%@",
+        (void *)controller, [stopStack componentsJoinedByString:@" | "]]);
     IMP original = LCPiPOriginalIMPForController(controller, NO);
     if (original) ((void (*)(id, SEL))original)(controller, selector);
     LCPiPScheduleGuestStateRefresh(controller, 8, 0.15);
