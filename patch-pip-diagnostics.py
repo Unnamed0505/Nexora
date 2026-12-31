@@ -272,6 +272,8 @@ replace_once(
     private static var importedPiPHostLogOffset: UInt64 = 0
 
     static func importPiPGuestLog() {
+        // Never block UIApplicationDidBecomeActive or scene activation on disk I/O.
+        ioQueue.async {
         guard let groupURL = LCSharedUtils.appGroupPath() else {
             append("PiP Import: ERROR appGroupPath unavailable")
             return
@@ -305,10 +307,11 @@ replace_once(
                 append("PiP Import: \(source) READ ERROR path=\(url.path) error=\(error)")
             }
         }
+        }
     }
     static func append(_ message: String) {
 """,
-    "import guest and host PiP traces into the local Documents log"
+    "import guest and host PiP traces off the main thread"
 )
 
 replace_once(
