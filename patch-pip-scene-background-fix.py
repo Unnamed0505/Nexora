@@ -45,7 +45,7 @@ if 'settings.deactivationReasons = (NSUInteger)-1;' in decorated_text:
 # to the system so AVKit can automatically enter PiP and keep audio alive.
 if '[self.appSceneVC setSceneForeground:NO];' not in decorated_text:
     raise SystemExit("PiP scene lifecycle preflight failed: manual minimize path was unexpectedly removed.")
-if 'self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground' not in decorated_text:
-    raise SystemExit("PiP scene lifecycle preflight failed: manual minimize state is not preserved.")
+if "settings.foreground = YES;" not in decorated_text:
+    raise SystemExit("PiP scene lifecycle preflight failed: upstream foreground shielding is missing.")
 
 print("PASS: host Home transition is owned by iOS; only explicit LiveContainer minimize deactivates the guest scene.")
