@@ -73,7 +73,7 @@ source = source[:stop_helpers] + source[callback_start:]
 
 # Leave any PiP explicitly owned by the guest app untouched on host activation.
 start = source.find("static void LCPiPHostReturnDarwinCallback(CFNotificationCenterRef center,")
-end = source.find("\\nstatic void LCPiPGuestDiagnosticsInstall(void)", start)
+end = source.find("\nstatic void LCPiPGuestDiagnosticsInstall(void)", start)
 if start < 0 or end < 0:
     raise SystemExit("Forced PiP preflight: host-return callback boundaries not found.")
 source = source[:start] + """static void LCPiPHostReturnDarwinCallback(CFNotificationCenterRef center,
