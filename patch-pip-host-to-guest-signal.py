@@ -69,14 +69,15 @@ replace_once(
         [center addObserver:self selector:@selector(lcHostWillEnterForeground:)
                        name:UIApplicationWillEnterForegroundNotification object:UIApp];
 """,
-    """        [center addObserver:self selector:@selector(lcHostWillResignActiveForGuestPiP:)
+    """        // Only the foreground PiP handoff is observed here. Background and
+        // foreground scene settings are owned by UIKit; per-guest observers
+        // caused a burst of redundant scene updates during host transitions.
+        [center addObserver:self selector:@selector(lcHostWillResignActiveForGuestPiP:)
                        name:UIApplicationWillResignActiveNotification object:UIApp];
-        [center addObserver:self selector:@selector(lcHostDidEnterBackground:)
-                       name:UIApplicationDidEnterBackgroundNotification object:UIApp];
         [center addObserver:self selector:@selector(lcHostWillEnterForeground:)
-                       name:UIApplicationWillEnterForegroundNotification object:UIApp];
+                       name:UIApplicationDidBecomeActiveNotification object:UIApp];
 """,
-    "observe host WillResignActive for guest PiP handoff"
+    "observe only host resign-active and did-become-active handoffs"
 )
 
 replace_once(
@@ -84,15 +85,24 @@ replace_once(
     """        [[NSNotificationCenter defaultCenter] removeObserver:self
                                                         name:UIApplicationDidEnterBackgroundNotification
                                                       object:UIApp];
+        [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                        name:UIApplicationWillEnterForegroundNotification
+                                                      object:UIApp];
 """,
     """        [[NSNotificationCenter defaultCenter] removeObserver:self
                                                         name:UIApplicationWillResignActiveNotification
                                                       object:UIApp];
         [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                        name:UIApplicationDidBecomeActiveNotification
+                                                      object:UIApp];
+        [[NSNotificationCenter defaultCenter] removeObserver:self
                                                         name:UIApplicationDidEnterBackgroundNotification
                                                       object:UIApp];
+        [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                        name:UIApplicationWillEnterForegroundNotification
+                                                      object:UIApp];
 """,
-    "remove the new host lifecycle observer when the guest exits"
+    "remove host lifecycle observers when the guest exits"
 )
 
 # Guest listener. Keep a strong reference to the dynamic Darwin notification
