@@ -7,6 +7,21 @@ if len(sys.argv) != 2:
     raise SystemExit("usage: patch-interface-enhancements.py <LiveContainer source directory>")
 root = Path(sys.argv[1]).resolve()
 
+# Install the bundled default wallpaper once, preserving any wallpaper already chosen by the user.
+app_delegate = root / "LiveContainerSwiftUI/App/AppDelegate.swift"
+replace_once(
+    app_delegate,
+    """        return true
+    }
+    
+    func application(_ application: UIApplication, configurationForConnecting""",
+    """        // Install the bundled Nexora wallpaper only once, without replacing an existing choice.\n        let wallpaperDefaults = LCUtils.appGroupUserDefault\n        let wallpaperInstallKey = \"LCNexoraDefaultWallpaperInstalled\"\n        if !wallpaperDefaults.bool(forKey: wallpaperInstallKey) {\n            let wallpaperURL = LCPath.docPath.appendingPathComponent(\"LCInterfaceWallpaper.jpg\")\n            if wallpaperDefaults.bool(forKey: \"LCWallpaperEnabled\") ||\n                FileManager.default.fileExists(atPath: wallpaperURL.path) {\n                wallpaperDefaults.set(true, forKey: wallpaperInstallKey)\n            } else if let bundledURL = Bundle.main.url(forResource: \"Nexora-Default-Wallpaper\", withExtension: \"png\"),\n                      let image = UIImage(contentsOfFile: bundledURL.path),\n                      let jpegData = image.jpegData(compressionQuality: 0.88) {\n                do {\n                    try FileManager.default.createDirectory(at: LCPath.docPath, withIntermediateDirectories: true)\n                    try jpegData.write(to: wallpaperURL, options: .atomic)\n                    wallpaperDefaults.set(true, forKey: \"LCWallpaperEnabled\")\n                    wallpaperDefaults.set(wallpaperDefaults.integer(forKey: \"LCWallpaperRevision\") + 1, forKey: \"LCWallpaperRevision\")\n                    wallpaperDefaults.set(true, forKey: wallpaperInstallKey)\n                } catch {\n                    NSLog(\"Nexora default wallpaper could not be installed: %@\", error.localizedDescription)\n                }\n            }\n        }\n\n        return true
+    }
+    
+    func application(_ application: UIApplication, configurationForConnecting""",
+    "install Nexora wallpaper on first launch without overwriting user settings"
+)
+
 # iOS 27 final requires the host app to declare Game Mode support for the
 # additional Game Mode memory budget to be considered alongside its entitlement.
 app_info_path = root / "LiveContainer/Info.plist"

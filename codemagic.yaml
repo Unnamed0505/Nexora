@@ -249,6 +249,7 @@ workflows:
             'LiveContainer/StrataProcessMemory.m' \
             'LiveContainerSwiftUI/App/AppDelegate.swift' \
             'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
+            'LiveContainerSwiftUI/App/AppDelegate.swift' \
             'LiveContainerSwiftUI/Models/LCAppModel.swift' \
             'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h' \
@@ -322,6 +323,10 @@ workflows:
         script: |
           set -euo pipefail
           APP="$CM_BUILD_DIR/output/archive.xcarchive/Products/Applications/LiveContainer.app"
+          WALLPAPER_URL="https://github.com/kamilovnazar3-ui/Nexora/releases/download/home-v35/6073E568-0CAF-42A2-A0AA-96A599BF833B.PNG"
+          curl -fL --retry 3 "$WALLPAPER_URL" -o "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png"
+          test -s "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png"
+          cp "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png" "$APP/Nexora-Default-Wallpaper.png"
           EXT="$APP/PlugIns/ShareExtension.appex"
           FRAMEWORK="$CM_BUILD_DIR/LiveContainer/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework"
           test -s "$FRAMEWORK/StikJIT"
