@@ -26,7 +26,7 @@ required = (
     'lcHostDidEnterBackground:',
     'lcHostWillEnterForeground:',
     'setSceneForegroundFromHostLifecycle:(BOOL)foreground',
-    'self.sceneManuallyBackgrounded = !foreground;',
+    'self.sceneManuallyBackgrounded = NO;',
 )
 for marker in required:
     if marker not in scene_text:
