@@ -132,6 +132,7 @@ workflows:
             "$CM_BUILD_DIR/patch-pip-scene-state.py" \
             "$CM_BUILD_DIR/patch-pip-scene-background-fix.py" \
             "$CM_BUILD_DIR/patch-pip-avkit-hook.py" \
+          "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -163,6 +164,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-pip-scene-state.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-scene-background-fix.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-avkit-hook.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
@@ -183,7 +185,8 @@ workflows:
           grep -q "pip-player-view-controller-viewDidLoad-hook-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "controller.allowsPictureInPicturePlayback = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "controller.canStartPictureInPictureAutomaticallyFromInline = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+          grep -q "LCMultitaskMinimizeKeepsGuestSceneAlive" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+          ! grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           grep -q "host-background-left-to-iOS-scene-manager" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "setSceneForegroundFromHostLifecycle:(BOOL)foreground" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           ! grep -q "setSceneForegroundFromHostLifecycle:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
