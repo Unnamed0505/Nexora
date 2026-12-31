@@ -70,10 +70,43 @@ replace_once(
     });
 }
 
-static void LCPiPStopGuestPiPForHostReturn(NSUInteger attemptsRemaining) {
+static void LCPiPPollGuestPiPStopped(NSUInteger attemptsRemaining) {
+    BOOL anyActive = NO;
+    NSArray<AVPictureInPictureController *> *controllers;
+    @synchronized (LCPiPTrackedControllers) {
+        controllers = LCPiPTrackedControllers.allObjects;
+    }
+    for (AVPictureInPictureController *controller in controllers) {
+        if (controller.isPictureInPictureActive) {
+            anyActive = YES;
+            break;
+        }
+    }
+
+    if (anyActive && attemptsRemaining > 0) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            LCPiPPollGuestPiPStopped(attemptsRemaining - 1);
+        });
+        return;
+    }
+
+    if (anyActive) {
+        // Do not lie to the host or enable a second PiP start while AVKit
+        // still reports an active session. Keep the state latched for diagnosis.
+        LCPiPGuestDiagnosticLog(@"host-return-pip-stop-timeout-still-active");
+        return;
+    }
+
+    LCPiPGuestDiagnosticLog(@"host-return-pip-confirmed-inactive");
+    LCPiPWriteGuestStateValue(@"0");
+    LCPiPAutoStartAttemptedForResign = NO;
+}
+
+static void LCPiPStopGuestPiPForHostReturn(void) {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            LCPiPStopGuestPiPForHostReturn(attemptsRemaining);
+            LCPiPStopGuestPiPForHostReturn();
         });
         return;
     }
@@ -83,10 +116,10 @@ static void LCPiPStopGuestPiPForHostReturn(NSUInteger attemptsRemaining) {
         controllers = LCPiPTrackedControllers.allObjects;
     }
 
-    BOOL stoppedOrInactive = YES;
+    BOOL requestedStop = NO;
     for (AVPictureInPictureController *controller in controllers) {
         if (controller.isPictureInPictureActive) {
-            stoppedOrInactive = NO;
+            requestedStop = YES;
             LCPiPGuestDiagnosticLog([NSString stringWithFormat:
                 @"host-return-stopping-pip controller=%p class=%@",
                 (void *)controller, NSStringFromClass(object_getClass(controller))]);
@@ -94,21 +127,16 @@ static void LCPiPStopGuestPiPForHostReturn(NSUInteger attemptsRemaining) {
         }
     }
 
-    if (!stoppedOrInactive && attemptsRemaining > 0) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            LCPiPStopGuestPiPForHostReturn(attemptsRemaining - 1);
-        });
+    if (!requestedStop) {
+        LCPiPGuestDiagnosticLog(@"host-return-no-active-pip-to-stop");
+        LCPiPWriteGuestStateValue(@"0");
+        LCPiPAutoStartAttemptedForResign = NO;
         return;
     }
 
-    if (stoppedOrInactive) {
-        LCPiPGuestDiagnosticLog(@"host-return-no-active-pip-to-stop");
-    } else {
-        LCPiPGuestDiagnosticLog(@"host-return-pip-stop-retry-limit-reached");
-    }
-    LCPiPWriteGuestStateValue(@"0");
-    LCPiPAutoStartAttemptedForResign = NO;
+    // Stop exactly once. Poll the state; repeatedly calling stop while AVKit
+    // transitions can race the inline-player restoration and freeze playback.
+    LCPiPPollGuestPiPStopped(20);
 }
 
 static void LCPiPHostReturnDarwinCallback(CFNotificationCenterRef center,
@@ -122,7 +150,7 @@ static void LCPiPHostReturnDarwinCallback(CFNotificationCenterRef center,
         // guest's inline player view before asking AVKit to end PiP.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            LCPiPStopGuestPiPForHostReturn(12);
+            LCPiPStopGuestPiPForHostReturn();
         });
     });
 }
@@ -193,8 +221,10 @@ for marker in (
     "setSceneForegroundFromHostLifecycle:YES",
     "LCPiPHostReturnDarwinCallback",
     "host-return-darwin-listener-installed",
-    "LCPiPStopGuestPiPForHostReturn(12)",
+    "LCPiPStopGuestPiPForHostReturn()",
     "[controller stopPictureInPicture]",
+    "LCPiPPollGuestPiPStopped(20)",
+    "host-return-pip-confirmed-inactive",
     'LCPiPWriteGuestStateValue(@"0")',
 ):
     if marker not in scene.read_text() + bootstrap.read_text():
