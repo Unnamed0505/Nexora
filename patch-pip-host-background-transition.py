@@ -17,7 +17,8 @@ if method_start < 0 or method_end < 0:
 
 method = source[method_start:method_end]
 required = (
-    'host-background-left-to-iOS-scene-manager',
+    'host-background-waiting-for-confirmed-guest-PiP',
+    'host-background-deactivating-guest-after-pip-active',
     'lcGuestPictureInPictureIsActive',
     'self.shouldIgnoreSceneUpdates',
 )
@@ -25,11 +26,8 @@ for marker in required:
     if marker not in method:
         raise SystemExit(f"PiP host lifecycle preflight failed: missing {marker}")
 
-if "setSceneForegroundFromHostLifecycle:NO" in method:
-    raise SystemExit(
-        "PiP host lifecycle preflight failed: guest scene must remain foreground-shielded; "
-        "AVKit auto-PiP must begin on WillResignActive, not after DidEnterBackground."
-    )
+if "lcGuestPictureInPictureIsConfirmedActive" not in method:
+    raise SystemExit("PiP host lifecycle preflight failed: guest scene deactivation is not gated by confirmed AVKit PiP.")
 
 decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
 decorated_text = decorated.read_text()
