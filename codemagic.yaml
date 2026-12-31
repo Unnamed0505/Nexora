@@ -135,6 +135,7 @@ workflows:
             "$CM_BUILD_DIR/patch-pip-avkit-hook.py" \
             "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" \
             "$CM_BUILD_DIR/patch-pip-host-to-guest-signal.py" \
+            "$CM_BUILD_DIR/patch-pip-return-to-foreground.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -169,6 +170,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-pip-avkit-hook.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-pip-host-to-guest-signal.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-pip-return-to-foreground.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
@@ -202,6 +204,10 @@ workflows:
           grep -q "CFNotificationCenterPostNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "CFNotificationCenterAddObserver" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-will-resign-darwin-signal-received" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "host-return-guest-pip-stop-signal-posted" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
+          grep -q "host-return-darwin-listener-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "host-return-stopping-pip" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "setSceneForegroundFromHostLifecycle:YES" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q '<string>audio</string>' "$SOURCE_DIR/LiveContainer/Info.plist"
           ! grep -q "host-background-deactivated-guest-scene" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           ! grep -q "sceneHostBackgrounded" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
