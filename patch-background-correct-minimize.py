@@ -120,18 +120,9 @@ replace_once(
 )
 
 dock = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-replace_once(
-    dock,
-    "        if isHidden {\n"
-    "            view.layer.removeAllAnimations()",
-    "        if isHidden {\n"
-    "            // Re-activate the guest scene before its hidden window is restored.\n"
-    "            if let decoratedVC = decoratedVC {\n"
-    "                decoratedVC.appSceneVC.setSceneForeground(true)\n"
-    "            }\n"
-    "            view.layer.removeAllAnimations()",
-    "reactivate the guest scene when a minimized window is restored"
-)
+# Do not re-write FBS foreground settings when switching between guest windows.
+# Guest scenes remain attached and foreground; the dock only changes view visibility.
+
 
 # Fail closed if a future upstream change removes one side of the lifecycle pair.
 scene_text = scene.read_text()
@@ -141,8 +132,8 @@ if scene_text.count("- (void)setSceneForeground:(BOOL)foreground {") != 1:
     raise SystemExit("Preflight failed: guest-scene foreground method is missing or duplicated.")
 if "[self.appSceneVC setSceneForeground:NO];" not in decorated_text:
     raise SystemExit("Preflight failed: minimize path does not deactivate the guest scene.")
-if "decoratedVC.appSceneVC.setSceneForeground(true)" not in dock_text:
-    raise SystemExit("Preflight failed: restore path does not reactivate the guest scene.")
+if "setSceneForeground(true)" in dock_text:
+    raise SystemExit("Preflight failed: window switching must not rewrite guest FBS foreground settings.")
 if "LCPiPHostDiagnosticLog" not in scene_text:
     raise SystemExit("Preflight failed: scene-state diagnostics are missing.")
 if "settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;" not in scene_text:
