@@ -163,9 +163,9 @@ replace_once(
 # shield must remain untouched.
 scene_text = scene.read_text()
 bootstrap_text = bootstrap.read_text()
-if "[center addObserver:self selector:@selector(lcHostDidEnterBackground:)" in scene_text:
+if "[center addObserver:self selector:@selector(lcHostDidEnterBackground:)\n                       name:UIApplicationDidEnterBackgroundNotification" in scene_text:
     raise SystemExit("Host-to-guest PiP preflight failed: per-guest DidEnterBackground observer still performs lifecycle work.")
-if "[center addObserver:self selector:@selector(lcHostWillEnterForeground:)" in scene_text:
+if "[center addObserver:self selector:@selector(lcHostWillEnterForeground:)\n                       name:UIApplicationWillEnterForegroundNotification" in scene_text:
     raise SystemExit("Host-to-guest PiP preflight failed: WillEnterForeground observer is still registered per guest.")
 if "[center addObserver:self selector:@selector(lcHostWillEnterForeground:)\n                       name:UIApplicationDidBecomeActiveNotification" not in scene_text:
     raise SystemExit("Host-to-guest PiP preflight failed: return handoff is not deferred to host DidBecomeActive.")
