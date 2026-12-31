@@ -215,36 +215,6 @@ replace_once(
     "register per-process host-return notification"
 )
 
-bootstrap = root / "LiveContainer/LCBootstrap.m"
-replace_once(
-    bootstrap,
-    """static void StrataKeepAliveStart(void) {
-    if (strataKeepAlivePlayer || ![lcSharedDefaults boolForKey:@"StrataKeepGuestAlive"]) return;
-""",
-    """static BOOL LCStrataShouldSkipKeepAliveForPiP(void) {
-    if (!isLiveProcess || !lcAppGroupPath.length) return NO;
-    NSString *statePath = [lcAppGroupPath stringByAppendingPathComponent:
-        [NSString stringWithFormat:@"Library/Logs/LiveContainer-PiP-State-%d.txt",
-         (int)NSProcessInfo.processInfo.processIdentifier]];
-    NSString *state = [NSString stringWithContentsOfFile:statePath
-                                                encoding:NSUTF8StringEncoding error:nil];
-    BOOL pipOwnsPlayback = [state isEqualToString:@"starting"] || [state isEqualToString:@"1"];
-    if (pipOwnsPlayback) {
-        NSLog(@"[LCBackgroundAudio] skipping silent keep-alive: AVKit PiP owns guest playback (state=%@)", state);
-    }
-    return pipOwnsPlayback;
-}
-
-static void StrataKeepAliveStart(void) {
-    // Do not replace the guest's PlayAndRecord session while AVKit is starting
-    // or running PiP. That category flip can interrupt Rave's media pipeline
-    // and voice-chat route exactly as the host backgrounds.
-    if (LCStrataShouldSkipKeepAliveForPiP()) return;
-    if (strataKeepAlivePlayer || ![lcSharedDefaults boolForKey:@"StrataKeepGuestAlive"]) return;
-""",
-    "keep the silent Strata audio session from overriding AVKit PiP playback"
-)
-
 for marker in (
     "host-return-guest-pip-stop-signal-posted",
     "setSceneForegroundFromHostLifecycle:YES",
