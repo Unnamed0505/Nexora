@@ -193,6 +193,7 @@ workflows:
           grep -q "setSceneForegroundFromHostLifecycle:(BOOL)foreground" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           ! grep -q "setSceneForegroundFromHostLifecycle:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "settings.foreground = YES;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+          grep -q "settings.deactivationReasons = 0;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           grep -q "pip-auto-start-requested-on-will-resign-active" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "UIApplicationWillResignActiveNotification" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           ! grep -q "host-background-deactivated-guest-scene" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
