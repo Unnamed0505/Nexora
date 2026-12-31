@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Propagate the real Home/background transition to the hosted LiveProcess scene."""
+"""Preserve upstream scene shielding; PiP must start before host backgrounding."""
 from pathlib import Path
 import sys
 
@@ -10,42 +10,30 @@ root = Path(sys.argv[1]).resolve()
 scene = root / "LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
 source = scene.read_text()
 
-old = '''    LCPiPHostDiagnosticLog(@"host-background-left-to-iOS-scene-manager");'''
-new = '''    // The host's UIApplication background notification does not automatically
-    // background the remote scene created by _UISceneHostingController.
-    // Forward the transition to that scene so its own process receives the
-    // background lifecycle event and AVKit can perform automatic inline-to-PiP.
-    // Do not set deactivationReasons: -1 here; that hard-deactivates the scene
-    // and can interrupt its media/audio session before AVKit completes PiP.
-    [self setSceneForegroundFromHostLifecycle:NO];
-    LCPiPHostDiagnosticLog(@"host-background-requested-guest-scene-background");
-    LCPiPHostDiagnosticLog(@"host-background-forwarded-to-guest-scene");'''
+method_start = source.find("- (void)lcHostDidEnterBackground:(NSNotification *)notification {")
+method_end = source.find("\n- (void)lcHostWillEnterForeground:", method_start)
+if method_start < 0 or method_end < 0:
+    raise SystemExit("PiP host lifecycle preflight: lifecycle method boundaries not found")
 
-if source.count(old) != 1:
+method = source[method_start:method_end]
+required = (
+    'host-background-left-to-iOS-scene-manager',
+    'lcGuestPictureInPictureIsActive',
+    'self.shouldIgnoreSceneUpdates',
+)
+for marker in required:
+    if marker not in method:
+        raise SystemExit(f"PiP host lifecycle preflight failed: missing {marker}")
+
+if "setSceneForegroundFromHostLifecycle:NO" in method:
     raise SystemExit(
-        "PiP host-background transition: expected exactly one host-background marker, "
-        f"found {source.count(old)}"
+        "PiP host lifecycle preflight failed: guest scene must remain foreground-shielded; "
+        "AVKit auto-PiP must begin on WillResignActive, not after DidEnterBackground."
     )
 
-source = source.replace(old, new, 1)
-scene.write_text(source)
+decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+decorated_text = decorated.read_text()
+if "settings.foreground = YES;" not in decorated_text:
+    raise SystemExit("PiP host lifecycle preflight failed: upstream #942 foreground shield is missing.")
 
-updated = scene.read_text()
-method_start = updated.find("- (void)lcHostDidEnterBackground:(NSNotification *)notification {")
-method_end = updated.find("\n- (void)lcHostWillEnterForeground:", method_start)
-if method_start < 0 or method_end < 0:
-    raise SystemExit("PiP host-background transition: lifecycle method boundaries not found")
-
-method = updated[method_start:method_end]
-if "[self setSceneForegroundFromHostLifecycle:NO];" not in method:
-    raise SystemExit("Preflight failed: Home transition is not forwarded to the hosted guest scene.")
-if "host-background-requested-guest-scene-background" not in method:
-    raise SystemExit("Preflight failed: guest background request diagnostic is missing.")
-if "settings.deactivationReasons" in method:
-    raise SystemExit("Preflight failed: host background path must not force scene deactivation.")
-if "lcGuestPictureInPictureIsActive" not in method:
-    raise SystemExit("Preflight failed: active guest PiP is not protected.")
-if "self.shouldIgnoreSceneUpdates" not in method:
-    raise SystemExit("Preflight failed: LiveContainer's own PiP protection is missing.")
-
-print("PASS: Home background now forwards foreground=NO to the hosted guest scene without forcing deactivation.")
+print("PASS: host background does not force the guest scene inactive; upstream #942 shielding is preserved.")
