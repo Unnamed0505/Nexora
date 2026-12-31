@@ -25,9 +25,13 @@ for marker in required:
         raise SystemExit(f"PiP host lifecycle preflight failed: missing {marker}")
 
 if ("lcGuestPictureInPictureIsConfirmedActive" not in source or
-    "host-background-deactivating-guest-after-pip-active" not in source or
+    "host-background-guest-scene-kept-active-after-pip-confirmation" not in source or
+    "host-background-guest-scene-kept-active-pip-not-confirmed" not in source or
     "self.shouldIgnoreSceneUpdates" not in source):
-    raise SystemExit("PiP host lifecycle preflight failed: guest scene deactivation is not gated by confirmed AVKit PiP and host state.")
+    raise SystemExit("PiP host lifecycle preflight failed: host background must preserve the guest scene, with confirmed and unconfirmed PiP states distinguished.")
+
+if "host-background-deactivating-guest-after-pip-active" in source:
+    raise SystemExit("PiP host lifecycle preflight failed: obsolete guest-scene deactivation after PiP activation is still present.")
 
 decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
 decorated_text = decorated.read_text()
