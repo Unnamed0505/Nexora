@@ -132,6 +132,7 @@ static void LCPiPGuestBackgroundAudioKeepAliveStop(void) {
 static void LCPiPAutoStartGuestPiPOnWillResignActive(void) {
     // The host signal arrives before Home backgrounding. Keep the actual
     // LiveProcess guest process running without hijacking its AVKit PiP policy.
+    LCPiPGuestDiagnosticLog(@"pip-auto-start-disabled-preserve-app-owned-pip");
     LCPiPGuestBackgroundAudioKeepAliveStart();
 }
 """ + source[end:]
