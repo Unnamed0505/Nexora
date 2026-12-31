@@ -237,7 +237,6 @@ replace_once(
 
 for marker in (
     "host-return-guest-pip-stop-signal-posted",
-    "host-return-guest-pip-stop-signal-posted",
     "LCPiPHostReturnDarwinCallback",
     "host-return-darwin-listener-installed",
     "LCPiPStopGuestPiPForHostReturn()",
@@ -253,4 +252,4 @@ for marker in (
     if marker not in scene.read_text() + bootstrap.read_text():
         raise SystemExit(f"PiP host-return preflight failed: missing {marker}")
 
-print("PASS: host return reactivates the visible guest, stops its auto-PiP session, and clears stale PiP state.")
+print("PASS: host return forwards PiP teardown only after host activation; guest scene settings remain owned by UIKit.")
