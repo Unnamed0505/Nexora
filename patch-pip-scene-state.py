@@ -138,7 +138,7 @@ replace_once(
     "- (void)lcHostDidEnterBackground:(NSNotification *)notification {\n"
     "    if ([self lcGuestPictureInPictureIsActive]) {\n"
     "        LCPiPHostDiagnosticLog(@\"host-background-waiting-for-confirmed-guest-PiP\");\n"
-    "        [self lcWaitForGuestPiPActivationBeforeBackground:50];\n"
+    "        [self lcWaitForGuestPiPActivationBeforeBackground:80];\n"
     "        return;\n"
     "    }\n",
         "read the guest process's own AVKit PiP state"
@@ -241,7 +241,7 @@ static void LCPiPStartHook(AVPictureInPictureController *controller, SEL selecto
         [LCPiPTrackedControllers addObject:controller];
     }
     if (LCPiPOriginalStart) ((void (*)(id, SEL))LCPiPOriginalStart)(controller, selector);
-    LCPiPScheduleGuestStateRefresh(controller, 20, 0.15);
+    LCPiPScheduleGuestStateRefresh(controller, 24, 0.15);
 }
 
 static void LCPiPStopHook(AVPictureInPictureController *controller, SEL selector) {
