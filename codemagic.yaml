@@ -133,7 +133,7 @@ workflows:
             "$CM_BUILD_DIR/patch-pip-scene-background-fix.py" \
             "$CM_BUILD_DIR/patch-pip-host-background-transition.py" \
             "$CM_BUILD_DIR/patch-pip-avkit-hook.py" \
-          "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" \
+            "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" \
             "$CM_BUILD_DIR/patch-pip-host-to-guest-signal.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
@@ -202,6 +202,7 @@ workflows:
           grep -q "CFNotificationCenterPostNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q "CFNotificationCenterAddObserver" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-will-resign-darwin-signal-received" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q '<string>audio</string>' "$SOURCE_DIR/LiveContainer/Info.plist"
           ! grep -q "host-background-deactivated-guest-scene" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           ! grep -q "sceneHostBackgrounded" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
           grep -q "setSceneForeground(true)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
