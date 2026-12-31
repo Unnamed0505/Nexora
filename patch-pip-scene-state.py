@@ -133,8 +133,10 @@ replace_once(
 replace_once(
     decorated,
     "        settings.foreground = YES;\n",
-    "        // Preserve the foreground state requested by the guest scene.\n"
-    "        settings.foreground = self.appSceneVC.sceneManuallyBackgrounded ? NO : baseSettings.foreground;",
+    "        // Preserve upstream LiveContainer #942 shielding: keep the hosted guest\n"
+    "        // foreground while the host resigns active so its media is not interrupted.\n"
+    "        // AVKit PiP is requested from the guest WillResignActive notification.\n"
+    "        settings.foreground = YES;",
     "forward guest scene lifecycle state through the decorated window delegate"
 )
 
