@@ -112,12 +112,36 @@ replace_once(
     "                                                encoding:NSUTF8StringEncoding error:nil];\n"
     "    return [state isEqualToString:@\"1\"] || [state isEqualToString:@\"starting\"];\n"
     "}\n\n"
+    "- (BOOL)lcGuestPictureInPictureIsConfirmedActive {\n"
+    "    NSURL *groupURL = [LCSharedUtils appGroupPath];\n"
+    "    if (!groupURL || self.pid <= 0) return NO;\n"
+    "    NSURL *stateURL = [groupURL URLByAppendingPathComponent:\n"
+    "        [NSString stringWithFormat:@\"Library/Logs/LiveContainer-PiP-State-%d.txt\", self.pid]];\n"
+    "    NSString *state = [NSString stringWithContentsOfURL:stateURL encoding:NSUTF8StringEncoding error:nil];\n"
+    "    return [state isEqualToString:@\"1\"];\n"
+    "}\n\n"
+    "- (void)lcWaitForGuestPiPActivationBeforeBackground:(NSUInteger)attemptsRemaining {\n"
+    "    if (self.sceneManuallyBackgrounded || self.shouldIgnoreSceneUpdates) return;\n"
+    "    if ([self lcGuestPictureInPictureIsConfirmedActive]) {\n"
+    "        LCPiPHostDiagnosticLog(@\"host-background-deactivating-guest-after-pip-active\");\n"
+    "        [self setSceneForegroundFromHostLifecycle:NO];\n"
+    "        return;\n"
+    "    }\n"
+    "    if (attemptsRemaining == 0) {\n"
+    "        LCPiPHostDiagnosticLog(@\"host-background-pip-not-confirmed-guest-left-attached\");\n"
+    "        return;\n"
+    "    }\n"
+    "    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{\n"
+    "        [self lcWaitForGuestPiPActivationBeforeBackground:attemptsRemaining - 1];\n"
+    "    });\n"
+    "}\n\n"
     "- (void)lcHostDidEnterBackground:(NSNotification *)notification {\n"
     "    if ([self lcGuestPictureInPictureIsActive]) {\n"
-    "        LCPiPHostDiagnosticLog(@\"host-background-ignored-during-guest-PiP\");\n"
+    "        LCPiPHostDiagnosticLog(@\"host-background-waiting-for-confirmed-guest-PiP\");\n"
+    "        [self lcWaitForGuestPiPActivationBeforeBackground:30];\n"
     "        return;\n"
     "    }\n",
-    "read the guest process's own AVKit PiP state"
+        "read the guest process's own AVKit PiP state"
 )
 
 decorated = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
@@ -268,10 +292,12 @@ decorated_text = decorated.read_text()
 bootstrap_text = bootstrap.read_text()
 if "self.sceneManuallyBackgrounded = !foreground;" not in scene_text:
     raise SystemExit("Preflight failed: manual minimized state is not tracked.")
-if 'host-background-left-to-iOS-scene-manager' not in scene_text:
+if 'host-background-waiting-for-confirmed-guest-PiP' not in scene_text:
     raise SystemExit("Preflight failed: host background is not delegated to iOS scene management.")
-if "setSceneForegroundFromHostLifecycle:NO" in scene_text:
-    raise SystemExit("Preflight failed: host background still forcibly deactivates the guest scene.")
+if "host-background-deactivating-guest-after-pip-active" not in scene_text:
+    raise SystemExit("Preflight failed: guest scene is not backgrounded after confirmed AVKit PiP activation.")
+if "lcGuestPictureInPictureIsConfirmedActive" not in scene_text:
+    raise SystemExit("Preflight failed: host cannot distinguish PiP startup from confirmed active PiP.")
 if "!guestPiPActive" not in scene_text:
     raise SystemExit("Preflight failed: host foreground can still reactivate a guest in PiP.")
 if "lcGuestPictureInPictureIsActive" not in scene_text:
