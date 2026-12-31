@@ -215,7 +215,7 @@ workflows:
           grep -q "host-return-darwin-listener-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-return-stopping-pip" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "LCPiPHostReturnWaitForForegroundAndStop(50)" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "host-return-foreground-confirmed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          grep -q "host-return-foreground-stable-confirmed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "host-return-foreground-timeout-pip-left-active" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           grep -q "setSceneForegroundFromHostLifecycle:YES" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           grep -q '<string>audio</string>' "$SOURCE_DIR/LiveContainer/Info.plist"
