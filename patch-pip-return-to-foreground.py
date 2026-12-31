@@ -151,16 +151,35 @@ static BOOL LCPiPGuestHasForegroundScene(void) {
     return NO;
 }
 
+// The hosted guest scene is intentionally foreground-shielded even while the
+// host is on the Home Screen. A single "active" sample is therefore not enough
+// to prove that the inline player hierarchy has been restored. Require a
+// sustained host-active window before stopping AVKit PiP.
+static NSUInteger LCPiPHostReturnActiveStreak = 0;
+
 static void LCPiPHostReturnWaitForForegroundAndStop(NSUInteger attemptsRemaining) {
     if (LCPiPGuestHasForegroundScene()) {
-        LCPiPGuestDiagnosticLog(@"host-return-foreground-confirmed");
+        LCPiPHostReturnActiveStreak++;
+        if (LCPiPHostReturnActiveStreak < 6 && attemptsRemaining > 0) {
+            LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+                @"host-return-active-stability-check streak=%lu",
+                (unsigned long)LCPiPHostReturnActiveStreak]);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                LCPiPHostReturnWaitForForegroundAndStop(attemptsRemaining - 1);
+            });
+            return;
+        }
+
+        LCPiPHostReturnActiveStreak = 0;
+        LCPiPGuestDiagnosticLog(@"host-return-foreground-stable-confirmed");
         LCPiPStopGuestPiPForHostReturn();
         return;
     }
 
+    LCPiPHostReturnActiveStreak = 0;
     if (attemptsRemaining == 0) {
-        // Never stop PiP while the guest scene is still inactive: AVKit needs
-        // the inline presentation hierarchy restored before it can hand back.
+        // Never stop PiP while the host/guest lifecycle is not stably active.
         LCPiPGuestDiagnosticLog(@"host-return-foreground-timeout-pip-left-active");
         return;
     }
@@ -178,8 +197,10 @@ static void LCPiPHostReturnDarwinCallback(CFNotificationCenterRef center,
                                            CFDictionaryRef userInfo) {
     dispatch_async(dispatch_get_main_queue(), ^{
         LCPiPGuestDiagnosticLog(@"host-return-darwin-signal-received");
-        // Do not guess that 200 ms is enough. Wait until UIKit confirms that
-        // the guest application and its hosted scene are foreground-active.
+        // Reset the stability gate for each return. The hosted guest scene may
+        // report foreground-active before LiveContainer's inline player view
+        // has completed its own foreground/layout transition.
+        LCPiPHostReturnActiveStreak = 0;
         LCPiPHostReturnWaitForForegroundAndStop(50);
     });
 }
@@ -224,7 +245,8 @@ for marker in (
     "[controller stopPictureInPicture]",
     "LCPiPPollGuestPiPStopped(20)",
     "LCPiPHostReturnWaitForForegroundAndStop(50)",
-    "host-return-foreground-confirmed",
+    "host-return-active-stability-check",
+    "host-return-foreground-stable-confirmed",
     "host-return-foreground-timeout-pip-left-active",
     "host-return-pip-confirmed-inactive",
     'LCPiPWriteGuestStateValue(@"0")',
