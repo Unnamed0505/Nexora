@@ -93,11 +93,64 @@ static void LCPiPEnableAutomaticInlinePiP(AVPictureInPictureController *controll
     // The guest app uses automatic PiP on Home gesture; there is no in-app PiP button.
     // AVKit requires this opt-in for inline playback to enter PiP automatically.
     controller.canStartPictureInPictureAutomaticallyFromInline = YES;
+    @synchronized (LCPiPTrackedControllers) {
+        [LCPiPTrackedControllers addObject:controller];
+    }
     LCPiPGuestDiagnosticLog([NSString stringWithFormat:
         @"pip-controller-created init=%@ controller=%p class=%@ possible=%d active=%d autoFromInline=%d source=%@",
         initializer, (void *)controller, NSStringFromClass(object_getClass(controller)),
         controller.isPictureInPicturePossible, controller.isPictureInPictureActive,
         controller.canStartPictureInPictureAutomaticallyFromInline, sourceClass]);
+}
+
+static BOOL LCPiPAutoStartAttemptedForResign = NO;
+
+static void LCPiPAutoStartResetAfterForeground(void) {
+    LCPiPAutoStartAttemptedForResign = NO;
+    LCPiPGuestDiagnosticLog(@"pip-auto-start-reset-after-foreground");
+}
+
+static void LCPiPAutoStartGuestPiPOnWillResignActive(void) {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            LCPiPAutoStartGuestPiPOnWillResignActive();
+        });
+        return;
+    }
+    if (LCPiPRefreshGuestState()) {
+        LCPiPGuestDiagnosticLog(@"pip-auto-start-skip-already-active");
+        return;
+    }
+    if (LCPiPAutoStartAttemptedForResign) {
+        LCPiPGuestDiagnosticLog(@"pip-auto-start-skip-already-requested");
+        return;
+    }
+
+    NSArray<AVPictureInPictureController *> *controllers;
+    @synchronized (LCPiPTrackedControllers) {
+        controllers = LCPiPTrackedControllers.allObjects;
+    }
+    LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+        @"pip-auto-start-will-resign-active controllers=%lu",
+        (unsigned long)controllers.count]);
+
+    for (AVPictureInPictureController *controller in controllers) {
+        if (controller.isPictureInPictureActive) continue;
+        controller.canStartPictureInPictureAutomaticallyFromInline = YES;
+        if (!controller.isPictureInPicturePossible) {
+            LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+                @"pip-auto-start-not-possible controller=%p class=%@",
+                (void *)controller, NSStringFromClass(object_getClass(controller))]);
+            continue;
+        }
+        LCPiPAutoStartAttemptedForResign = YES;
+        LCPiPGuestDiagnosticLog([NSString stringWithFormat:
+            @"pip-auto-start-requested-on-will-resign-active controller=%p class=%@",
+            (void *)controller, NSStringFromClass(object_getClass(controller))]);
+        [controller startPictureInPicture];
+        return;
+    }
+    LCPiPGuestDiagnosticLog(@"pip-auto-start-no-eligible-controller");
 }
 
 static id LCPiPInitWithContentSourceHook(AVPictureInPictureController *controller,
@@ -385,6 +438,16 @@ replace_once(
     """        LCPiPInstallAVKitStateHooks();
         LCPiPScheduleAVKitHookRetry(40);
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        // AVKit must begin PiP while the host is still active. Waiting until
+        // UIApplicationDidEnterBackgroundNotification is too late.
+        [center addObserverForName:UIApplicationWillResignActiveNotification
+                             object:nil queue:nil usingBlock:^(NSNotification *note) {
+            LCPiPAutoStartGuestPiPOnWillResignActive();
+        }];
+        [center addObserverForName:UIApplicationDidBecomeActiveNotification
+                             object:nil queue:nil usingBlock:^(NSNotification *note) {
+            LCPiPAutoStartResetAfterForeground();
+        }];
 """,
     "rescan AVKit classes for late-loaded private controller subclasses"
 )
@@ -399,6 +462,9 @@ for marker in (
     'pip-player-view-controller-viewDidLoad-hook-installed',
     'controller.canStartPictureInPictureAutomaticallyFromInline = YES;',
     'controller.allowsPictureInPicturePlayback = YES;',
+    'pip-auto-start-requested-on-will-resign-active',
+    'UIApplicationWillResignActiveNotification',
+    'LCPiPAutoStartGuestPiPOnWillResignActive();',
 ):
     if marker not in source:
         raise SystemExit(f"PiP AVKit hook preflight failed: missing {marker}")
