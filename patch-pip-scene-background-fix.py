@@ -21,7 +21,8 @@ decorated_text = decorated.read_text()
 # attached. Forcing FBS foreground=NO here freezes the hosted video layer
 # before AVKit can perform automatic PiP and can silence its audio session.
 required = (
-    'host-background-left-to-iOS-scene-manager',
+    'host-background-waiting-for-confirmed-guest-PiP',
+    'host-background-deactivating-guest-after-pip-active',
     'lcHostDidEnterBackground:',
     'lcHostWillEnterForeground:',
     'setSceneForegroundFromHostLifecycle:(BOOL)foreground',
@@ -31,8 +32,8 @@ for marker in required:
     if marker not in scene_text:
         raise SystemExit(f"PiP scene lifecycle preflight failed: missing {marker}")
 
-if 'setSceneForegroundFromHostLifecycle:NO' in scene_text:
-    raise SystemExit("PiP scene lifecycle preflight failed: host background still forcibly deactivates guest.")
+if 'lcGuestPictureInPictureIsConfirmedActive' not in scene_text:
+    raise SystemExit("PiP scene lifecycle preflight failed: no confirmed PiP activation gate before guest backgrounding.")
 if 'host-background-deactivated-guest-scene' in scene_text:
     raise SystemExit("PiP scene lifecycle preflight failed: obsolete forced-deactivation path is present.")
 if 'sceneHostBackgrounded' in header_text or 'sceneHostBackgrounded' in decorated_text:
