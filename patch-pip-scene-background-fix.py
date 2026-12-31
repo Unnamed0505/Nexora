@@ -41,6 +41,17 @@ if 'sceneHostBackgrounded' in header_text or 'sceneHostBackgrounded' in decorate
 if 'settings.deactivationReasons = (NSUInteger)-1;' in decorated_text:
     raise SystemExit("PiP scene lifecycle preflight failed: decorated delegate still forces scene deactivation.")
 
+# The custom multitasking deck is presentation-only: it may hide a guest
+# window, but it may never deactivate the hosted scene or its media process.
+if 'guest-scene-deactivation-blocked-by-live-multitasking' not in scene_text:
+    raise SystemExit("PiP scene lifecycle preflight failed: guest-scene deactivation guard is missing.")
+if 'host-lifecycle-guest-deactivation-blocked' not in scene_text:
+    raise SystemExit("PiP scene lifecycle preflight failed: host lifecycle deactivation guard is missing.")
+if 'settings.foreground = foreground;' in scene_text:
+    raise SystemExit("PiP scene lifecycle preflight failed: a false foreground value can still reach FBS.")
+if 'settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;' in scene_text:
+    raise SystemExit("PiP scene lifecycle preflight failed: full guest scene deactivation mask is still generated.")
+
 # Explicit in-container minimize remains independent and continues to call
 # setSceneForeground:NO. Only the host's Home/background transition is left
 # to the system so AVKit can automatically enter PiP and keep audio alive.
