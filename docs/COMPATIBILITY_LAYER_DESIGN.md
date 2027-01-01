@@ -1,6 +1,6 @@
 # Nexora Compatibility Layer
 
-Status: design and audit phase. This document does not change the guest runtime.
+Status: first diagnostic implementation in progress. No entitlement or launch behavior is being modified yet.
 
 ## Goals
 
@@ -23,6 +23,27 @@ The existing runtime already does substantial compatibility work:
 - `LCAppModel.runApp` signs the app before launch, selects the data container, and routes JIT / LiveProcess / classic launch paths.
 
 Therefore, the first step is not to blindly copy system frameworks or inject more entitlements. Much of the common loader and filesystem compatibility machinery already exists.
+
+## Confirmed signing behavior in the pinned LiveContainer source
+
+The pinned source confirms a concrete compatibility boundary:
+
+- IPA import extracts the app bundle and calls `LCAppInfo.patchExecAndSignIfNeed`.
+- The executable is patched for container loading before the bundle is signed.
+- When a signing identity is configured, `CodeSigner.m` signs every nested Mach-O using the host certificate identity and the host bundle identifier.
+- The `SecCodeSignerCreate` parameters currently include the signing identity and identifier, but do not include the guest's original `kSecCodeSignerEntitlements`. As a result, original guest entitlement metadata is not carried into the replacement Mach-O signatures.
+- The guest runs inside the host-controlled process. Adding a key to the guest's Info.plist or to a guest dylib signature cannot grant a process entitlement that the host executable itself does not possess.
+
+This is stronger evidence than the initial assumption that the IPA merely needs extra frameworks. It explains why applications that depend on their original signing identity or entitlement metadata may behave differently inside the container. It does not prove that every failing paid-certificate IPA fails for this reason.
+
+### Implemented diagnostic groundwork
+
+- `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector.
+- `tests/test_ipa_inspector.py`: synthetic IPA tests run in Codemagic.
+- `patch-compatibility-diagnostics.py`: adds a pre-signing comparison of guest and host entitlement keys to the app's local log. It logs key names and mismatch categories only, not entitlement values.
+- The Codemagic workflow compiles the new tools, runs the inspector tests, applies the diagnostic patch and includes the changed `LCAppInfo.m` in the reviewed source-file allowlist.
+
+These changes are diagnostic only. They do not spoof, add, or remove entitlements and do not alter the signing algorithm or guest launch path.
 
 ## Fundamental boundary
 
