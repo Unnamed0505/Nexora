@@ -1283,6 +1283,7 @@ replace_once(
 
 replace_once(
     """    private func installThreeFingerGesture(in scene: UIWindowScene) {
+        guard MultitaskDockManager.shared.isDockEnabled() else { return }
         for app in apps {
             if let appView = app.view {
                 installThreeFingerGesture(on: appView)
