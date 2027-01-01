@@ -13,6 +13,26 @@ inspector = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = inspector
 SPEC.loader.exec_module(inspector)
 
+def make_macho_with_symbols(symbols):
+    commands = bytearray()
+    version = struct.pack("<IIIIII", 0x32, 24, 2, 0x00120000, 0x001B0000, 0)
+    name = b"@rpath/libExample.dylib\0"
+    dylib = struct.pack("<IIIIII", 0x0C, 24 + len(name), 24, 0, 0, 0) + name
+    dylib += b"\0" * ((8 - (len(dylib) % 8)) % 8)
+    commands += version + dylib
+    strings = bytearray(b"\0")
+    entries = bytearray()
+    for symbol in symbols:
+        index = len(strings)
+        strings.extend(symbol.encode("utf-8") + b"\0")
+        entries.extend(struct.pack("<IBBHQ", index, 0x0F, 1, 0, 0))
+    symoff = 32 + len(commands) + 24
+    stroff = symoff + len(entries)
+    commands += struct.pack("<IIIIII", 0x02, 24, symoff, len(symbols), stroff, len(strings))
+    header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 3, 3, len(commands), 0, 0)
+    return header + commands + entries + strings
+
+
 def make_macho(with_allocator=False):
     # Minimal ARM64 Mach-O with LC_BUILD_VERSION and an @rpath dependency.
     commands = bytearray()
@@ -77,6 +97,24 @@ class InspectorTests(unittest.TestCase):
             codes = {item["code"] for item in report["findings"]}
             self.assertIn("PROCESS_WIDE_ALLOCATOR_OVERRIDE", codes)
             self.assertEqual(report["macho_images"][0]["defined_allocator_symbols"], ["__Znwm"])
+
+    def test_inspector_emits_rex_allocator_assessment(self):
+        symbols = [
+            "__ZN3rex6memory12_GLOBAL__N_110AllocBlockEmmNS0_6detail9AllocTypeE",
+            "__ZN3rex6memory6detail11DeleteBlockEPvmNS1_9AllocTypeE",
+            "__ZN3rex6memory6detail8NewBlockEmmNS1_9AllocTypeEb",
+            "__Znwm", "__Znam", "__ZdlPv", "__ZdaPv",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            ipa = os.path.join(directory, "rex.ipa")
+            plist = {"CFBundleIdentifier": "example.rex", "CFBundleExecutable": "Example"}
+            with zipfile.ZipFile(ipa, "w") as archive:
+                archive.writestr("Payload/Example.app/Info.plist", plistlib.dumps(plist))
+                archive.writestr("Payload/Example.app/Example", make_macho_with_symbols(symbols))
+            report = inspector.inspect_ipa(ipa)
+            self.assertEqual(report["allocator_assessment"]["status"], "rex_allocator_candidate")
+            self.assertFalse(report["allocator_assessment"]["automatic_patch_allowed"])
+            self.assertTrue(report["macho_images"][0]["defined_rex_allocator_symbols"])
 
     def test_classifies_host_entitlement_requirement_separately(self):
         findings = [
