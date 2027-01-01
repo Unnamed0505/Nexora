@@ -18,6 +18,21 @@ workflows:
           git -C "$SOURCE_DIR" checkout --detach 8db91242de6e8aba139bbb97dcd897dc7ea6294b
           git -C "$SOURCE_DIR" submodule update --init --recursive
 
+      - name: Prepare embedded Nexora icon and wallpaper assets
+        script: |
+          set -euo pipefail
+          ZIP="$CM_BUILD_DIR/Nexora-Embedded-Assets.zip"
+          EXTRACT_ROOT="$CM_BUILD_DIR/nexora-embedded-assets"
+          ASSET_DIR="$EXTRACT_ROOT/Nexora-Embedded-Assets"
+
+          test -s "$ZIP" || { echo "Missing repository asset archive: $ZIP"; exit 1; }
+          mkdir -p "$EXTRACT_ROOT"
+          unzip -oq "$ZIP" -d "$EXTRACT_ROOT"
+          test -s "$ASSET_DIR/Assets.xcassets/AppIcon.appiconset/Nexora-AppIcon-1024.png"
+          test -s "$ASSET_DIR/Nexora-Default-Wallpaper.png"
+          sips -g pixelWidth -g pixelHeight "$ASSET_DIR/Assets.xcassets/AppIcon.appiconset/Nexora-AppIcon-1024.png"
+          echo "PASS: embedded Nexora icon and wallpaper assets are present."
+
       - name: Fetch pinned Strata and StikJIT sources
         script: |
           set -euo pipefail
@@ -137,6 +152,20 @@ workflows:
         script: |
           set -euo pipefail
           SOURCE_DIR="$CM_BUILD_DIR/LiveContainer"
+          ASSET_DIR="$CM_BUILD_DIR/nexora-embedded-assets/Nexora-Embedded-Assets"
+          ICON_SOURCE="$ASSET_DIR/Assets.xcassets/AppIcon.appiconset/Nexora-AppIcon-1024.png"
+          WALLPAPER_SOURCE="$ASSET_DIR/Nexora-Default-Wallpaper.png"
+          ICON_DEST="$SOURCE_DIR/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png"
+
+          test -s "$ICON_SOURCE"
+          test -s "$WALLPAPER_SOURCE"
+          test -d "$(dirname "$ICON_DEST")"
+          cp "$ICON_SOURCE" "$ICON_DEST"
+          cp "$WALLPAPER_SOURCE" "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png"
+          test -s "$ICON_DEST"
+          test -s "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png"
+          echo "PASS: Nexora icon installed in the asset catalog; wallpaper staged for app embedding."
+
           python3 "$CM_BUILD_DIR/patch-app-grid.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-home-screen.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-multitask-switcher.py" "$SOURCE_DIR"
@@ -194,6 +223,7 @@ workflows:
 
           EXPECTED="$(printf '%s\n' \
             'LiveContainer.xcodeproj/project.pbxproj' \
+            'Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png' \
             'LiveContainer/Info.plist' \
             'LiveContainer/LCBootstrap.m' \
             'LiveContainer/LivePlugInSupport/LivePlugInServer.h' \
@@ -275,10 +305,9 @@ workflows:
         script: |
           set -euo pipefail
           APP="$CM_BUILD_DIR/output/archive.xcarchive/Products/Applications/LiveContainer.app"
-          WALLPAPER_URL="https://github.com/kamilovnazar3-ui/Nexora/releases/download/home-v35/6073E568-0CAF-42A2-A0AA-96A599BF833B.PNG"
-          curl -fL --retry 3 "$WALLPAPER_URL" -o "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png"
           test -s "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png"
           cp "$CM_BUILD_DIR/Nexora-Default-Wallpaper.png" "$APP/Nexora-Default-Wallpaper.png"
+          test -s "$APP/Nexora-Default-Wallpaper.png"
           EXT="$APP/PlugIns/ShareExtension.appex"
           FRAMEWORK="$CM_BUILD_DIR/LiveContainer/Vendor/StikJIT/StikJIT.xcframework/ios-arm64/StikJIT.framework"
           test -s "$FRAMEWORK/StikJIT"
@@ -318,6 +347,8 @@ workflows:
           ipa = sys.argv[1]
           required = [
               "Payload/LiveContainer.app/LiveContainer",
+              "Payload/LiveContainer.app/Nexora-Default-Wallpaper.png",
+              "Payload/LiveContainer.app/Assets.car",
               "Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI",
               "Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore",
               "Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework/SideStoreSupport",
