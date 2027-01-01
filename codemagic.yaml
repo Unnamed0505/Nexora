@@ -148,7 +148,9 @@ workflows:
             "$CM_BUILD_DIR/package-standalone-sidestore.py" \
             "$CM_BUILD_DIR/embed-jit-helper.py" \
             "$CM_BUILD_DIR/tools/compatibility/ipa_inspector.py" \
+            "$CM_BUILD_DIR/tools/compatibility/rex_allocator_assessment.py" \
             "$CM_BUILD_DIR/tests/test_ipa_inspector.py" \
+            "$CM_BUILD_DIR/tests/test_rex_allocator_assessment.py" \
             "$CM_BUILD_DIR/patch-compatibility-diagnostics.py"
 
           NEXORA_UPSTREAM_LCAPPINFO="$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Models/LCAppInfo.m" \
