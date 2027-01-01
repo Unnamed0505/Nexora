@@ -372,11 +372,12 @@ def replace_objc_once(old: str, new: str, label: str) -> None:
     decorated_source = decorated_source.replace(old, new, 1)
     print(f"Patched {label}")
 
-// Respect LiveContainer's original per-app fullscreen preference.
-const launchMaximizedPreference = '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];';
-if (decorated_source.split(launchMaximizedPreference).length - 1 !== 1) {
-    raise SystemExit("Expected the upstream LCLaunchMultitaskMaximized preference exactly once.");
-}
+# Respect LiveContainer's original per-app fullscreen preference.
+launch_maximized_preference = '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];'
+if decorated_source.count(launch_maximized_preference) != 1:
+    raise SystemExit("Expected the upstream LCLaunchMultitaskMaximized preference exactly once.")
+if '_isMaximized = YES;' in decorated_source:
+    raise SystemExit("Forced fullscreen override must not be present.")
 
 replace_objc_once(
     '    self.view.layer.cornerRadius = 10;\n    self.view.layer.masksToBounds = YES;',
