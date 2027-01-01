@@ -50,6 +50,39 @@ class InspectorTests(unittest.TestCase):
             self.assertIn("@rpath/libExample.dylib", report["macho_images"][0]["linked_libraries"])
             self.assertEqual(report["classification"]["automatic_adaptation"], "not_attempted")
 
+    def test_classifies_host_entitlement_requirement_separately(self):
+        findings = [
+            inspector.Finding(
+                "ENTITLEMENT_APP_GROUPS", "app_groups", "warning",
+                "host_capability_check", "requires host validation"
+            )
+        ]
+        result = inspector.classify_findings(findings)
+        self.assertEqual(result["overall"], "host_capability_validation_required")
+        self.assertEqual(result["host_capability_categories"], ["app_groups"])
+        self.assertEqual(result["automatic_adaptation"], "not_attempted")
+
+    def test_missing_profile_is_not_a_hard_blocker(self):
+        findings = [
+            inspector.Finding(
+                "PROFILE_NOT_EMBEDDED", "signing", "info", "unknown",
+                "App Store-style IPA without embedded profile"
+            )
+        ]
+        result = inspector.classify_findings(findings)
+        self.assertEqual(result["overall"], "no_static_blocker_detected_runtime_unverified")
+
+    def test_profile_mismatch_is_not_mislabeled_as_host_capability(self):
+        findings = [
+            inspector.Finding(
+                "PROFILE_ENTITLEMENT_MISMATCH", "signing", "warning",
+                "signature_or_profile_mismatch", "not authorized"
+            )
+        ]
+        result = inspector.classify_findings(findings)
+        self.assertEqual(result["overall"], "possible_signing_or_profile_mismatch")
+        self.assertEqual(result["host_capability_categories"], [])
+
     def test_rejects_archive_without_app(self):
         with tempfile.TemporaryDirectory() as directory:
             ipa = os.path.join(directory, "bad.ipa")
