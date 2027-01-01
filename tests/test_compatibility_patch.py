@@ -40,7 +40,9 @@ class CompatibilityPatchTests(unittest.TestCase):
             source_root = Path(directory)
             target = source_root / "LiveContainerSwiftUI/Models/LCAppInfo.m"
             target.parent.mkdir(parents=True)
-            target.write_text(FIXTURE)
+            upstream_path = os.environ.get("NEXORA_UPSTREAM_LCAPPINFO")
+            source_text = Path(upstream_path).read_text() if upstream_path else FIXTURE
+            target.write_text(source_text)
 
             result = subprocess.run(
                 [sys.executable, str(PATCH), str(source_root)],
