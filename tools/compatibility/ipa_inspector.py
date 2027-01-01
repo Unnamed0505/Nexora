@@ -244,8 +244,8 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
     macho_infos: list[MachOInfo] = []
     with zipfile.ZipFile(ipa_path) as zf:
         names = zf.namelist()
-        if not any(_safe_zip_path(name) for name in names):
-            raise ValueError("IPA contains no safe archive paths")
+        if any(not _safe_zip_path(name) for name in names):
+            raise ValueError("IPA contains an unsafe archive path")
         app_roots = sorted(
             name[:-len("Info.plist")] for name in names
             if name.endswith(".app/Info.plist") and name.startswith("Payload/")
@@ -288,11 +288,12 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
             if not name.startswith(main_root) or name.endswith("/"):
                 continue
             try:
-                with zf.open(name) as stream:
+                member = zf.getinfo(name)
+                # Avoid loading an unexpectedly huge archive member into memory.
+                if member.file_size > 256 * 1024 * 1024:
+                    continue
+                with zf.open(member) as stream:
                     head = stream.read()
-                    # ZIP members are bounded by the IPA itself; cap malformed huge files.
-                    if len(head) > 256 * 1024 * 1024:
-                        continue
                 parsed = _parse_macho(head, name)
                 macho_infos.extend(parsed)
             except Exception:
