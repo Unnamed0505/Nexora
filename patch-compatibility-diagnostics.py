@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Add read-only guest-vs-host entitlement diagnostics before LiveContainer signing."""
+from pathlib import Path
+import sys
+
+def replace_once(text: str, old: str, new: str, label: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
+    return text.replace(old, new, 1)
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: patch-compatibility-diagnostics.py <LiveContainer-source>")
+    root = Path(sys.argv[1])
+    path = root / "LiveContainerSwiftUI/Models/LCAppInfo.m"
+    source = path.read_text()
+
+    source = replace_once(
+        source,
+        '#import "../../LiveContainer/LCSharedUtils.h"\n',
+        '#import "../../LiveContainer/LCSharedUtils.h"\n#import "../../LiveContainer/LCMachOUtils.h"\n',
+        "Mach-O entitlement reader import"
+    )
+
+    helper = r'''
+static NSDictionary *LCNexoraReadEntitlements(NSString *executablePath) {
+    if (!executablePath.length) return nil;
+    NSString *xml = getExecutableEntitlementXML(executablePath);
+    if (![xml isKindOfClass:NSString.class] || xml.length == 0) return nil;
+    NSData *data = [xml dataUsingEncoding:NSUTF8StringEncoding];
+    if (!data) return nil;
+    id value = [NSPropertyListSerialization propertyListWithData:data
+                                                         options:NSPropertyListImmutable
+                                                          format:nil
+                                                           error:nil];
+    return [value isKindOfClass:NSDictionary.class] ? value : nil;
+}
+
+static void LCNexoraLogEntitlementCompatibility(NSString *guestExecutablePath) {
+    NSDictionary *guest = LCNexoraReadEntitlements(guestExecutablePath);
+    NSDictionary *host = LCNexoraReadEntitlements(NSBundle.mainBundle.executablePath);
+    if (!guest) {
+        NSLog(@"[NexoraCompat][Entitlements] guest signature has no readable entitlement blob; executable=%@",
+              guestExecutablePath.lastPathComponent ?: @"unknown");
+        return;
+    }
+    if (!host) {
+        NSLog(@"[NexoraCompat][Entitlements] host signature entitlements are unavailable; guest_keys=%lu",
+              (unsigned long)guest.count);
+        return;
+    }
+
+    NSMutableArray<NSString *> *missing = [NSMutableArray array];
+    NSMutableArray<NSString *> *different = [NSMutableArray array];
+    for (id key in guest) {
+        if (![key isKindOfClass:NSString.class]) continue;
+        id hostValue = host[key];
+        if (!hostValue) {
+            [missing addObject:key];
+        } else if (![hostValue isEqual:guest[key]]) {
+            [different addObject:key];
+        }
+    }
+    [missing sortUsingSelector:@selector(compare:)];
+    [different sortUsingSelector:@selector(compare:)];
+    NSLog(@"[NexoraCompat][Entitlements] guest_keys=%lu host_keys=%lu missing_from_host=%@ value_mismatch=%@",
+          (unsigned long)guest.count, (unsigned long)host.count, missing, different);
+}
+'''
+
+    source = replace_once(source, "@implementation LCAppInfo\n", helper + "\n@implementation LCAppInfo\n",
+                          "compatibility diagnostics helper")
+    anchor = '''    if (needPatch || forceSign) {
+        // copy-delete-move to avoid EXC_BAD_ACCESS (SIGKILL - CODESIGNING)
+'''
+    replacement = '''    if (needPatch || forceSign) {
+        // Read original guest entitlements before Mach-O patching and host re-signing.
+        // This is diagnostic only: it does not add or spoof any entitlement.
+        LCNexoraLogEntitlementCompatibility(execPath);
+
+        // copy-delete-move to avoid EXC_BAD_ACCESS (SIGKILL - CODESIGNING)
+'''
+    source = replace_once(source, anchor, replacement, "pre-sign entitlement diagnostic")
+    path.write_text(source)
+    print("PASS: app-scoped guest/host entitlement diagnostics added without changing signing behavior.")
+
+if __name__ == "__main__":
+    main()
