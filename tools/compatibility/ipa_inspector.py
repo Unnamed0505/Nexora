@@ -79,6 +79,7 @@ class BundleInfo:
     url_schemes: list[str]
     profile_present: bool
     profile_entitlements: dict[str, Any] = field(default_factory=dict)
+    profile_metadata: dict[str, Any] = field(default_factory=dict)
     profile_decode_error: str | None = None
 
 def _safe_zip_path(name: str) -> bool:
@@ -246,25 +247,49 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
         names = zf.namelist()
         if any(not _safe_zip_path(name) for name in names):
             raise ValueError("IPA contains an unsafe archive path")
+        bundle_info_paths = sorted(
+            name for name in names
+            if name.startswith("Payload/") and name.endswith((
+                ".app/Info.plist", ".appex/Info.plist", ".framework/Info.plist", ".xpc/Info.plist"
+            ))
+        )
         app_roots = sorted(
-            name[:-len("Info.plist")] for name in names
-            if name.endswith(".app/Info.plist") and name.startswith("Payload/")
+            name[:-len("Info.plist")] for name in bundle_info_paths
+            if name.endswith(".app/Info.plist")
         )
         if not app_roots:
             raise ValueError("Payload/*.app/Info.plist not found")
         main_root = app_roots[0]
-        for root in app_roots:
-            info_path = root + "Info.plist"
+        for info_path in bundle_info_paths:
+            root = info_path[:-len("Info.plist")]
             plist = _read_plist(zf, info_path) or {}
             executable = plist.get("CFBundleExecutable")
             bundle_id = plist.get("CFBundleIdentifier")
             profile_path = root + "embedded.mobileprovision"
             profile_present = profile_path in names
             profile_entitlements: dict[str, Any] = {}
+            profile_metadata: dict[str, Any] = {}
             profile_error = None
             if profile_present:
                 profile_payload, profile_error = _decode_profile(zf.read(profile_path))
                 profile_entitlements = profile_payload.get("Entitlements", {}) if isinstance(profile_payload, dict) else {}
+                if isinstance(profile_payload, dict):
+                    devices = profile_payload.get("ProvisionedDevices", [])
+                    profile_metadata = {
+                        "name": profile_payload.get("Name"),
+                        "team_identifier": (profile_payload.get("TeamIdentifier") or [None])[0],
+                        "expiration_date": str(profile_payload.get("ExpirationDate")) if profile_payload.get("ExpirationDate") else None,
+                        "provisioned_device_count": len(devices) if isinstance(devices, list) else 0,
+                        "provisions_all_devices": bool(profile_payload.get("ProvisionsAllDevices", False)),
+                        "application_identifier": profile_entitlements.get("application-identifier"),
+                        "get_task_allow": profile_entitlements.get("get-task-allow"),
+                    }
+                    if profile_metadata["provisions_all_devices"]:
+                        profile_metadata["profile_kind"] = "all_devices_distribution"
+                    elif profile_metadata["provisioned_device_count"]:
+                        profile_metadata["profile_kind"] = "device_registered"
+                    else:
+                        profile_metadata["profile_kind"] = "no_device_list_or_app_store"
             capabilities = plist.get("UIRequiredDeviceCapabilities", [])
             if isinstance(capabilities, str):
                 capabilities = [capabilities]
@@ -272,7 +297,16 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
             schemes = []
             for item in plist.get("CFBundleURLTypes", []) or []:
                 schemes.extend(item.get("CFBundleURLSchemes", []) if isinstance(item, dict) else [])
-            bundle_type = "main_app" if root == main_root else "nested_app"
+            if root == main_root:
+                bundle_type = "main_app"
+            elif root.endswith(".appex/"):
+                bundle_type = "app_extension"
+            elif root.endswith(".framework/"):
+                bundle_type = "framework"
+            elif root.endswith(".xpc/"):
+                bundle_type = "xpc_service"
+            else:
+                bundle_type = "nested_app"
             bundles.append(BundleInfo(
                 path=root.rstrip("/"), bundle_id=bundle_id, bundle_type=bundle_type,
                 executable=executable, minimum_os=plist.get("MinimumOSVersion"),
@@ -281,6 +315,7 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
                 url_schemes=sorted(str(x) for x in schemes),
                 profile_present=profile_present,
                 profile_entitlements=profile_entitlements,
+                profile_metadata=profile_metadata,
                 profile_decode_error=profile_error,
             ))
         # Inspect every Mach-O-like file in the main app tree.
