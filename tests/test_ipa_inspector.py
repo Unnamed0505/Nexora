@@ -13,7 +13,7 @@ inspector = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = inspector
 SPEC.loader.exec_module(inspector)
 
-def make_macho():
+def make_macho(with_allocator=False):
     # Minimal ARM64 Mach-O with LC_BUILD_VERSION and an @rpath dependency.
     commands = bytearray()
     version = struct.pack("<IIIIII", 0x32, 24, 2, 0x00120000, 0x001B0000, 0)
@@ -21,6 +21,15 @@ def make_macho():
     dylib = struct.pack("<IIIIII", 0x0C, 24 + len(name), 24, 0, 0, 0) + name
     dylib += b"\0" * ((8 - (len(dylib) % 8)) % 8)
     commands += version + dylib
+    if with_allocator:
+        symoff = 32 + len(commands) + 24
+        stroff = symoff + 16
+        strings = b"\0__Znwm\0"
+        symtab = struct.pack("<IIIIII", 0x02, 24, symoff, 1, stroff, len(strings))
+        commands += symtab
+        header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 3, 2, len(commands), 0, 0)
+        nlist = struct.pack("<IBBHQ", 1, 0x0F, 1, 0, 0)
+        return header + commands + nlist + strings
     header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 2, len(commands), 0, 0)
     return header + commands
 
@@ -49,6 +58,16 @@ class InspectorTests(unittest.TestCase):
             self.assertEqual(report["macho_images"][0]["architectures"], ["arm64"])
             self.assertIn("@rpath/libExample.dylib", report["macho_images"][0]["linked_libraries"])
             self.assertEqual(report["classification"]["automatic_adaptation"], "not_attempted")
+
+    def test_detects_defined_process_wide_cpp_allocator_override(self):
+        parsed = inspector._parse_macho(make_macho(with_allocator=True), "Payload/Example.app/Example")
+        self.assertEqual(parsed[0].defined_allocator_symbols, ["__Znwm"])
+        finding = inspector.Finding(
+            "PROCESS_WIDE_ALLOCATOR_OVERRIDE", "runtime", "warning",
+            "needs_device_or_macos_validation", "allocator boundary needs validation"
+        )
+        result = inspector.classify_findings([finding])
+        self.assertEqual(result["overall"], "device_runtime_validation_required")
 
     def test_classifies_host_entitlement_requirement_separately(self):
         findings = [
