@@ -155,8 +155,7 @@ workflows:
             "$CM_BUILD_DIR/tests/test_rex_allocator_adapter.py" \
             "$CM_BUILD_DIR/patch-compatibility-diagnostics.py" \
             "$CM_BUILD_DIR/patch-rex-allocator-adapters.py" \
-            "$CM_BUILD_DIR/tests/test_rex_allocator_runtime_patch.py" \
-            "$CM_BUILD_DIR/tests/test_rex_allocator_adapter.py"
+            "$CM_BUILD_DIR/tests/test_rex_allocator_runtime_patch.py"
 
           NEXORA_UPSTREAM_LCAPPINFO="$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Models/LCAppInfo.m" \
             python3 -m unittest discover \
