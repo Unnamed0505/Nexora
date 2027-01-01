@@ -68,6 +68,14 @@ These indicate that the app itself has a Metal surface / startup gate and writes
 
 The archive contains only a small subset of game-specific defaults, including Russian localization resources under `Defaults/LocalizationRU/BCGame/CookedXbox360`. No Xbox 360 disc image / ISO / XEX title executable or `Xbox360TOC.txt` was found in the IPA. This may be intentional if the app expects the user to import game data separately.
 
+## Additional runtime evidence from the crash report
+
+The device crash is not a dyld missing-library termination. The host process reaches SDL3 `SDLUIKitSceneDelegate postFinishLaunch` and `SDL_PumpEventsInternal`; the main thread is in UIKit trait/layout code while a worker thread terminates through `pthread_tsd_cleanup` and `malloc_report`, which reports that a pointer being freed was not allocated. This is consistent with heap corruption or allocator ownership mismatch, but the report does not identify the allocating/freeing module.
+
+A separate public iOS project using the REX/SDL3/Xenos runtime explicitly documents a LiveContainer conflict: its native runtime replaces global C++ `operator new/delete`, and host/system C++ code can later free those allocations with a different allocator. That is a strong investigation lead because Asura bundles the same family of REX libraries; it is not proof that this exact Asura build exports those operators. Nexora's inspector is being extended to report externally defined allocator symbols when Mach-O symbol tables retain them. See [Xenith's LiveContainer compatibility notes](https://github.com/ibuhs/Xenith#inside-livecontainer) and [allocator boundary comment](https://github.com/ibuhs/Xenith/blob/9fabdc7e1865a8486296aa2258ff8310037befa2/ios-app/edition.h).
+
+The UIKit `UISegmentedControl` / trait metadata frames may be where the main thread exposes a UIKit/layout issue or earlier memory corruption; they do not establish that the segmented control is the root cause.
+
 ## Preliminary compatibility hypotheses (not yet confirmed)
 
 1. **Metal surface lifecycle / presentation:** the app has explicit checks that prevent game startup until its Metal view/surface is ready. A container lifecycle or scene/window transition could expose a timing issue.
