@@ -1304,7 +1304,8 @@ replace_once(
     }
 
     func installThreeFingerGesture(on view: UIView) {
-        guard !tripleTapViews.contains(view) else { return }
+        guard MultitaskDockManager.shared.isDockEnabled(),
+              !tripleTapViews.contains(view) else { return }
         view.isMultipleTouchEnabled = true
         let tap = UITapGestureRecognizer(target: self, action: #selector(openSwitcher))
         tap.numberOfTouchesRequired = 3
