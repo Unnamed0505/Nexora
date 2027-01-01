@@ -42,6 +42,7 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 - `tests/test_ipa_inspector.py`: synthetic IPA tests run in Codemagic.
 - `patch-compatibility-diagnostics.py`: adds a pre-signing comparison of guest and host entitlement keys to the app's local log. It logs key names and mismatch categories only, not entitlement values.
 - The Codemagic workflow compiles the new tools, runs the inspector tests, applies the diagnostic patch and includes the changed `LCAppInfo.m` in the reviewed source-file allowlist.
+- The Python inspector is currently a CI/development utility; it is not yet exposed as an in-app report screen. The installed app currently gets only the pre-signing guest/host entitlement-key diagnostics.
 
 These changes are diagnostic only. They do not spoof, add, or remove entitlements and do not alter the signing algorithm or guest launch path.
 
