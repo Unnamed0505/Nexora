@@ -1,13 +1,14 @@
-# ReX Allocator Adapter — evidence, registry and safety contract
+# ReX Allocator Adapter — evidence, registry and runtime safety contract
 
-Status: the exact-match adapter engine and versioned registry format are implemented on `nexora-compatibility-layer`. The registry is intentionally empty: no production patch profile is enabled yet.
+Status: exact-match profile engine and a fail-closed guest pre-sign runtime gate are implemented on `nexora-compatibility-layer`. The registry is intentionally empty: no production patch profile is enabled yet.
 
 ## What exists
 
 - `rex_allocator_assessment.py` identifies visible ReX allocator roles and process-wide allocator exports. Symbols are evidence only.
 - `rex_allocator_adapter.py` validates thin ARM64 Mach-O identity (architecture, LC_UUID, file size and SHA-256), validates patch bounds and non-overlap, checks every expected byte sequence before writing, and applies a profile transactionally in memory.
 - `rex_allocator_profiles.json` is the versioned profile registry. It currently contains no active profiles.
-- Tests cover exact matching, hash/UUID mismatch, patch precondition failure, overlapping/out-of-range writes, output hash verification and unsupported Mach-O layouts.
+- `patch-rex-allocator-adapters.py` injects the runtime gate into `LCAppInfo.m` before LiveContainer's ordinary executable patch and signing. It scans the guest executable, dylibs and framework binaries; only one exact matching profile may apply. If a profile changes a binary, the existing signing path is forced to run.
+- Tests cover exact matching, hash/UUID mismatch, patch precondition failure, overlapping/out-of-range writes, output hash verification, unsupported Mach-O layouts and runtime patch insertion order.
 
 ## Adapter profile contract
 
@@ -21,8 +22,8 @@ The reported Asura/Wolverine Fix3 comparison is a lead, not yet a safe patch spe
 
 To create the first real profile, the original and Fix3 dylibs must be compared directly: verify their hashes, UUID, exact changed ranges, ARM64 instruction boundaries, branch destinations, register liveness, allocation/deallocation type pairing, aligned/sized/nothrow wrappers, raw HostAlloc/HostFree ownership and HostStats behavior. Then test the profile on a copy and verify the output hash.
 
-## Runtime integration boundary
+## Runtime behavior and signing
 
-This commit is a developer-side profile engine, not yet wired into Nexora's guest import/signing path. It does not modify an IPA or sign code. The eventual in-container integration must run per guest before Nexora's normal executable patch/sign stage, then use the existing signing path. It must not alter host-wide malloc/free, entitlements, PiP, background audio, multitasking, SideStore, StikJIT, Strata, home-screen UI or the default launch path.
+The runtime gate is per guest and runs before LiveContainer's ordinary executable patch. It is enabled only when the host certificate is available and the guest is not configured as `dontSign`; a successful adapter application forces the existing signing path to re-sign the modified guest bundle. It does not modify the host executable, host allocator, entitlements or process-wide hooks. The empty registry logs a no-op and leaves every guest binary unchanged.
 
-No automatic patch is allowed unless exactly one registered profile matches the complete binary identity and all byte preconditions. Unknown or incomplete binaries remain unchanged and diagnostic-only.
+No automatic patch is allowed unless exactly one registered profile matches the complete binary identity and all byte preconditions. Unknown, ambiguous or incomplete binaries remain unchanged and diagnostic-only. PiP, background audio, multitasking, SideStore, StikJIT, Strata, home-screen UI and the default launch path are outside this adapter.
