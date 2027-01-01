@@ -24,6 +24,30 @@ def main() -> None:
     )
 
     helper = r'''
+static void LCNexoraAppendCompatibilityLog(NSString *message) {
+    NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory
+                                                             inDomains:NSUserDomainMask].firstObject;
+    if (!documents) return;
+    NSURL *logURL = [documents URLByAppendingPathComponent:@"NexoraCompatibility.log"];
+    NSData *line = [[NSString stringWithFormat:@"%@ %@\n", NSDate.date, message]
+                    dataUsingEncoding:NSUTF8StringEncoding];
+    if (!line) return;
+    @synchronized (NSFileHandle.class) {
+        if (![NSFileManager.defaultManager fileExistsAtPath:logURL.path]) {
+            [line writeToURL:logURL options:NSDataWritingAtomic error:nil];
+            return;
+        }
+        NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:logURL.path];
+        if (!handle) return;
+        @try {
+            [handle seekToEndOfFile];
+            [handle writeData:line];
+        } @catch (__unused NSException *exception) {
+        }
+        [handle closeFile];
+    }
+}
+
 static NSDictionary *LCNexoraReadEntitlements(NSString *executablePath) {
     if (!executablePath.length) return nil;
     NSString *xml = getExecutableEntitlementXML(executablePath);
@@ -41,13 +65,15 @@ static void LCNexoraLogEntitlementCompatibility(NSString *guestExecutablePath) {
     NSDictionary *guest = LCNexoraReadEntitlements(guestExecutablePath);
     NSDictionary *host = LCNexoraReadEntitlements(NSBundle.mainBundle.executablePath);
     if (!guest) {
-        NSLog(@"[NexoraCompat][Entitlements] guest signature has no readable entitlement blob; executable=%@",
-              guestExecutablePath.lastPathComponent ?: @"unknown");
+        LCNexoraAppendCompatibilityLog([NSString stringWithFormat:
+            @"[Entitlements] guest signature has no readable entitlement blob; executable=%@",
+            guestExecutablePath.lastPathComponent ?: @"unknown"]);
         return;
     }
     if (!host) {
-        NSLog(@"[NexoraCompat][Entitlements] host signature entitlements are unavailable; guest_keys=%lu",
-              (unsigned long)guest.count);
+        LCNexoraAppendCompatibilityLog([NSString stringWithFormat:
+            @"[Entitlements] host signature entitlements unavailable; guest_keys=%lu",
+            (unsigned long)guest.count]);
         return;
     }
 
@@ -64,8 +90,9 @@ static void LCNexoraLogEntitlementCompatibility(NSString *guestExecutablePath) {
     }
     [missing sortUsingSelector:@selector(compare:)];
     [different sortUsingSelector:@selector(compare:)];
-    NSLog(@"[NexoraCompat][Entitlements] guest_keys=%lu host_keys=%lu missing_from_host=%@ value_mismatch=%@",
-          (unsigned long)guest.count, (unsigned long)host.count, missing, different);
+    LCNexoraAppendCompatibilityLog([NSString stringWithFormat:
+        @"[Entitlements] guest_keys=%lu host_keys=%lu missing_from_host=%@ value_mismatch=%@",
+        (unsigned long)guest.count, (unsigned long)host.count, missing, different]);
 }
 '''
 
