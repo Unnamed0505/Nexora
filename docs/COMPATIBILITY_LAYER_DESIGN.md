@@ -1,6 +1,6 @@
 # Nexora Compatibility Layer
 
-Status: diagnostic implementation plus evidence-only ReX allocator assessment committed on `nexora-compatibility-layer`. The IPA Inspector now reports visible ReX allocator roles alongside process-wide allocator definitions. Runtime compatibility adapters remain unimplemented; no guest binary, entitlement, or launch behavior has been modified.
+Status: diagnostic implementation, evidence-only ReX assessment, exact-match profile engine, and a fail-closed guest pre-sign adapter gate are committed on `nexora-compatibility-layer`. The runtime registry is empty, so this build applies no guest binary changes until a verified profile is added.
 
 ## Goals
 
@@ -40,6 +40,9 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 
 - `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector, with separate classifications for host-capability requirements, signing/profile mismatches and runtime-only unknowns. It now also parses Mach-O `LC_SYMTAB` entries for externally defined process-wide allocator symbols (`malloc/free`, C++ `new/delete`) and reports them as a runtime-boundary risk, not as proof of a crash cause.
 - `tools/compatibility/rex_allocator_assessment.py`: evidence-only classifier for visible ReX allocator roles (`AllocBlock`, `DeleteBlock`, `NewBlock`, `HostAlloc`, `HostFree`, `GetHostStats`) and process-wide allocator definitions. The IPA report now includes `allocator_assessment`; even a complete symbol match is only a candidate and `automatic_patch_allowed` remains false.
+- `tools/compatibility/rex_allocator_adapter.py` and `rex_allocator_profiles.json`: versioned exact-match adapter engine and registry. Profiles require thin ARM64 Mach-O identity (UUID, file size, SHA-256), non-overlapping expected/replacement byte ranges, and optional output SHA-256. The registry is deliberately empty until the Wolverine Fix3/Asura binary diff is independently verified.
+- `patch-rex-allocator-adapters.py`: injects an app-scoped runtime gate into `LCAppInfo.m` before LiveContainer's normal executable patch and signing. It considers the guest executable, dylibs and framework binaries, applies only one exact matching profile, then forces the existing normal signing path. Unknown, changed, ambiguous or incomplete binaries are left untouched. With the current empty registry it only logs that no guest binaries were modified.
+- `tests/test_rex_allocator_adapter.py` and `tests/test_rex_allocator_runtime_patch.py`: cover exact identity matching, byte preconditions, safe rejection, and injection order. Codemagic compiles and runs them.
 - `tests/test_rex_allocator_assessment.py` and an IPA-level integration test cover complete, partial, process-only and no-symbol cases. Codemagic compiles the new module/tests and runs them through the existing unittest discovery step.
 - `tests/test_ipa_inspector.py`: synthetic IPA and classification-boundary tests run in Codemagic.
 - `tests/test_compatibility_patch.py`: applies the diagnostic patch to the exact pinned upstream `LCAppInfo.m` in CI and verifies that signing APIs and entitlement claims remain untouched.
@@ -48,7 +51,7 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 - The Codemagic workflow compiles the tools, runs all compatibility unit tests, applies the diagnostic patch and includes the changed `LCAppInfo.m` in the reviewed source-file allowlist.
 - The Python inspector is currently a CI/development utility; it is not yet exposed as an in-app report screen. The installed app currently gets only the pre-signing guest/host entitlement-key diagnostics.
 
-These changes are diagnostic only. They do not spoof, add, or remove entitlements and do not alter the signing algorithm or guest launch path.
+The ReX runtime gate is present but inactive with the empty registry. When a verified profile is added, it will modify only an exact-matching guest Mach-O before the existing LiveContainer patch/sign stage; it does not change host-wide allocators, entitlements, or the guest launch path.
 
 ## Newly identified runtime-boundary risk: allocator ownership
 
