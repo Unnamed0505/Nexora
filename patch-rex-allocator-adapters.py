@@ -159,9 +159,9 @@ static BOOL LCNexoraApplyRegisteredReXAdapters(NSString *appPath, NSString *main
     for (NSURL *url in enumerator) {
         if ([url.pathExtension.lowercaseString isEqualToString:@"dylib"]) {
             [candidates addObject:url.path];
-        } else if ([url.pathExtension.lowercaseString isEqualToString:@"framework"]) {
-            NSDictionary *frameworkInfo = [NSDictionary dictionaryWithContentsOfURL:[url URLByAppendingPathComponent:@"Info.plist"]];
-            NSString *executable = frameworkInfo[@"CFBundleExecutable"];
+        } else if ([@[@"framework", @"appex", @"app", @"xpc"] containsObject:url.pathExtension.lowercaseString]) {
+            NSDictionary *bundleInfo = [NSDictionary dictionaryWithContentsOfURL:[url URLByAppendingPathComponent:@"Info.plist"]];
+            NSString *executable = bundleInfo[@"CFBundleExecutable"];
             if (executable.length) [candidates addObject:[url.path stringByAppendingPathComponent:executable]];
         }
     }
