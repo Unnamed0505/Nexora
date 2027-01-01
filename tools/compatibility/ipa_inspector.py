@@ -8,6 +8,7 @@ metadata where the host platform can decode the CMS wrapper.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import plistlib
@@ -67,6 +68,7 @@ class MachOInfo:
     rpaths: list[str] = field(default_factory=list)
     entitlements: dict[str, Any] = field(default_factory=dict)
     defined_allocator_symbols: list[str] = field(default_factory=list)
+    defined_rex_allocator_symbols: list[str] = field(default_factory=list)
     parse_error: str | None = None
 
 @dataclass
@@ -171,7 +173,15 @@ def _parse_thin_macho(data: bytes, path: str, arch: str) -> MachOInfo:
                     "_malloc", "_free", "_calloc", "_realloc",
                     "__Znwm", "__Znam", "__ZdlPv", "__ZdaPv",
                     "__Znwj", "__Znaj", "__ZdlPvj", "__ZdaPvj",
+                    "__ZnwmSt11align_val_t", "__ZnamSt11align_val_t",
+                    "__ZdlPvSt11align_val_t", "__ZdaPvSt11align_val_t",
+                    "__ZdlPvm", "__ZdaPvm",
+                    "__ZnwmRKSt9nothrow_t", "__ZnamRKSt9nothrow_t",
                 }
+                rex_allocator_tokens = (
+                    "AllocBlock", "DeleteBlock", "NewBlock",
+                    "HostAlloc", "HostFree", "GetHostStats",
+                )
                 for index in range(min(nsyms, 1_000_000)):
                     entry = symoff + index * 16
                     strx, n_type, n_sect, n_desc, n_value = struct.unpack_from("<IBBHQ", data, entry)
@@ -181,7 +191,10 @@ def _parse_thin_macho(data: bytes, path: str, arch: str) -> MachOInfo:
                     symbol = _cstring(data, stroff + strx, strings_end)
                     if symbol in allocator_names:
                         info.defined_allocator_symbols.append(symbol)
+                    if "ZN3rex6memory" in symbol and any(token in symbol for token in rex_allocator_tokens):
+                        info.defined_rex_allocator_symbols.append(symbol)
                 info.defined_allocator_symbols = sorted(set(info.defined_allocator_symbols))
+                info.defined_rex_allocator_symbols = sorted(set(info.defined_rex_allocator_symbols))
     except Exception as exc:
         info.parse_error = str(exc)
     return info
@@ -449,9 +462,25 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
     for item in findings:
         unique[(item.code, item.evidence)] = item
     findings = sorted(unique.values(), key=lambda x: (x.severity, x.code, x.evidence))
+    # Visible symbols identify candidates, never authorize binary mutation.
+    assessment_path = os.path.join(os.path.dirname(__file__), "rex_allocator_assessment.py")
+    assessment_spec = importlib.util.spec_from_file_location("nexora_rex_allocator_assessment", assessment_path)
+    if assessment_spec is None or assessment_spec.loader is None:
+        raise RuntimeError("ReX allocator assessment module is unavailable")
+    assessment_module = importlib.util.module_from_spec(assessment_spec)
+    sys.modules[assessment_spec.name] = assessment_module
+    assessment_spec.loader.exec_module(assessment_module)
+    allocator_symbols = sorted({
+        symbol
+        for macho in macho_infos
+        for symbol in macho.defined_allocator_symbols + macho.defined_rex_allocator_symbols
+    })
+    allocator_assessment = assessment_module.assess_rex_allocator_candidate(allocator_symbols).to_dict()
+
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "ipa": os.path.basename(ipa_path),
+        "allocator_assessment": allocator_assessment,
         "main_bundle": asdict(main_bundle),
         "bundles": [asdict(x) for x in bundles],
         "macho_images": [asdict(x) for x in macho_infos],
