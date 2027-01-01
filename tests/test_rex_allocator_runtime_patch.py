@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCH = ROOT / "patch-rex-allocator-adapters.py"
+PATCH_DIAGNOSTICS = ROOT / "patch-compatibility-diagnostics.py"
 
 FIXTURE = r'''#import "../../LiveContainer/LCSharedUtils.h"
 static void LCNexoraAppendCompatibilityLog(NSString *message) {}
@@ -26,7 +27,10 @@ class ReXRuntimePatchTests(unittest.TestCase):
             root = Path(directory)
             target = root / "LiveContainerSwiftUI/Models/LCAppInfo.m"
             target.parent.mkdir(parents=True)
-            target.write_text(FIXTURE)
+            upstream_path = os.environ.get("NEXORA_UPSTREAM_LCAPPINFO")
+            target.write_text(Path(upstream_path).read_text() if upstream_path else FIXTURE)
+            if upstream_path:
+                subprocess.run([sys.executable, str(PATCH_DIAGNOSTICS), str(root)], check=True, capture_output=True, text=True)
             registry = root / "profiles.json"
             registry.write_text('{"schema_version":1,"profiles":[]}')
             result = subprocess.run(
@@ -43,6 +47,8 @@ class ReXRuntimePatchTests(unittest.TestCase):
             self.assertIn("LCNexoraProfileMatches", source)
             self.assertIn("binary_sha256", source)
             self.assertIn("LC_UUID", source)
+            self.assertIn("LCNexoraAppendCompatibilityLog", source)
+            self.assertIn("replaceItemAtURL", source)
             self.assertNotIn("malloc_hook", source)
             self.assertNotIn("kSecCodeSignerEntitlements", source)
 
