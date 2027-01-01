@@ -101,14 +101,60 @@ static void LCNexoraLogEntitlementCompatibility(NSString *guestExecutablePath) {
     anchor = '''    if (needPatch || forceSign) {
         // copy-delete-move to avoid EXC_BAD_ACCESS (SIGKILL - CODESIGNING)
 '''
-    replacement = '''    if (needPatch || forceSign) {
-        // Read original guest entitlements before Mach-O patching and host re-signing.
-        // This is diagnostic only: it does not add or spoof any entitlement.
-        LCNexoraLogEntitlementCompatibility(execPath);
+    replacement = '''    LCNexoraAppendCompatibilityLog([NSString stringWithFormat:
+        @"[Sign] begin guest_bundle=%@ executable=%@ patch_needed=%d force_sign=%d",
+        infoPlist[@"CFBundleIdentifier"] ?: @"unknown",
+        _infoPlist[@"CFBundleExecutable"] ?: @"unknown", needPatch, forceSign]);
+    LCNexoraLogEntitlementCompatibility(execPath);
 
+    if (needPatch || forceSign) {
         // copy-delete-move to avoid EXC_BAD_ACCESS (SIGKILL - CODESIGNING)
 '''
     source = replace_once(source, anchor, replacement, "pre-sign entitlement diagnostic")
+
+    source = replace_once(
+        source,
+        '''    if (!LCSharedUtils.certificatePassword || self.is32bit || self.dontSign) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        '''    if (!LCSharedUtils.certificatePassword || self.is32bit || self.dontSign) {
+        LCNexoraAppendCompatibilityLog([NSString stringWithFormat:
+            @"[Sign] skipped certificate_present=%d is32bit=%d dontSign=%d",
+            LCSharedUtils.certificatePassword != nil, self.is32bit, self.dontSign]);
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        "signing skip reason"
+    )
+    source = replace_once(
+        source,
+        '''        if(signatureValid) {
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        '''        if(signatureValid) {
+            LCNexoraAppendCompatibilityLog(@"[Sign] skipped because existing guest executable signature is valid");
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        "valid signature skip reason"
+    )
+    source = replace_once(
+        source,
+        '''    if (!LCUtils.certificateData) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        '''    if (!LCUtils.certificateData) {
+        LCNexoraAppendCompatibilityLog(@"[Sign] failed: certificate data unavailable");
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        "missing signing certificate"
+    )
+    source = replace_once(
+        source,
+        '''    NSProgress *progress = [LCUtils signAppBundleWithURL:appPathURL completionHandler:^(BOOL success, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        '''    LCNexoraAppendCompatibilityLog(@"[Sign] certificate signing started");
+    NSProgress *progress = [LCUtils signAppBundleWithURL:appPathURL completionHandler:^(BOOL success, NSError *error) {
+        LCNexoraAppendCompatibilityLog([NSString stringWithFormat:
+            @"[Sign] certificate signing completed success=%d error=%@",
+            success, error.localizedDescription ?: @"none"]);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:@"SigningInProgress"];''',
+        "signing completion"
+    )
     path.write_text(source)
     print("PASS: app-scoped guest/host entitlement diagnostics added without changing signing behavior.")
 
