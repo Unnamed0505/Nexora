@@ -1,6 +1,6 @@
 # Nexora Compatibility Layer
 
-Status: diagnostic implementation committed on `nexora-compatibility-layer`; Codemagic build and installation have succeeded. Runtime compatibility adapters remain unimplemented; no entitlement or launch behavior has been modified.
+Status: diagnostic implementation plus evidence-only ReX allocator assessment committed on `nexora-compatibility-layer`. The IPA Inspector now reports visible ReX allocator roles alongside process-wide allocator definitions. Runtime compatibility adapters remain unimplemented; no guest binary, entitlement, or launch behavior has been modified.
 
 ## Goals
 
@@ -39,6 +39,8 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 ### Implemented diagnostic groundwork
 
 - `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector, with separate classifications for host-capability requirements, signing/profile mismatches and runtime-only unknowns. It now also parses Mach-O `LC_SYMTAB` entries for externally defined process-wide allocator symbols (`malloc/free`, C++ `new/delete`) and reports them as a runtime-boundary risk, not as proof of a crash cause.
+- `tools/compatibility/rex_allocator_assessment.py`: evidence-only classifier for visible ReX allocator roles (`AllocBlock`, `DeleteBlock`, `NewBlock`, `HostAlloc`, `HostFree`, `GetHostStats`) and process-wide allocator definitions. The IPA report now includes `allocator_assessment`; even a complete symbol match is only a candidate and `automatic_patch_allowed` remains false.
+- `tests/test_rex_allocator_assessment.py` and an IPA-level integration test cover complete, partial, process-only and no-symbol cases. Codemagic compiles the new module/tests and runs them through the existing unittest discovery step.
 - `tests/test_ipa_inspector.py`: synthetic IPA and classification-boundary tests run in Codemagic.
 - `tests/test_compatibility_patch.py`: applies the diagnostic patch to the exact pinned upstream `LCAppInfo.m` in CI and verifies that signing APIs and entitlement claims remain untouched.
 - `patch-compatibility-diagnostics.py`: adds a pre-mutation guest/host entitlement comparison and signing-stage events to `Documents/NexoraCompatibility.log`. It records the guest bundle ID, executable, patch/sign decision, skip reason and signing result; it never records certificate passwords, provisioning contents or entitlement values.
