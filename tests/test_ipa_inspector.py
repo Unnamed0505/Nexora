@@ -34,7 +34,7 @@ def make_macho(with_allocator=False):
     return header + commands
 
 class InspectorTests(unittest.TestCase):
-    def make_ipa(self, path):
+    def make_ipa(self, path, with_allocator=False):
         plist = {
             "CFBundleIdentifier": "example.test",
             "CFBundleExecutable": "Example",
@@ -46,7 +46,7 @@ class InspectorTests(unittest.TestCase):
         }
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("Payload/Example.app/Info.plist", plistlib.dumps(plist))
-            archive.writestr("Payload/Example.app/Example", make_macho())
+            archive.writestr("Payload/Example.app/Example", make_macho(with_allocator=with_allocator))
 
     def test_reads_bundle_and_macho_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -68,6 +68,15 @@ class InspectorTests(unittest.TestCase):
         )
         result = inspector.classify_findings([finding])
         self.assertEqual(result["overall"], "device_runtime_validation_required")
+
+    def test_inspector_reports_allocator_override_finding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ipa = os.path.join(directory, "allocator.ipa")
+            self.make_ipa(ipa, with_allocator=True)
+            report = inspector.inspect_ipa(ipa)
+            codes = {item["code"] for item in report["findings"]}
+            self.assertIn("PROCESS_WIDE_ALLOCATOR_OVERRIDE", codes)
+            self.assertEqual(report["macho_images"][0]["defined_allocator_symbols"], ["__Znwm"])
 
     def test_classifies_host_entitlement_requirement_separately(self):
         findings = [
