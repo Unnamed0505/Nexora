@@ -40,8 +40,9 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 
 - `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector.
 - `tests/test_ipa_inspector.py`: synthetic IPA tests run in Codemagic.
-- `patch-compatibility-diagnostics.py`: adds a pre-signing comparison of guest and host entitlement keys to the app's local log. It writes key names and mismatch categories only to `Documents/NexoraCompatibility.log`, not entitlement values.
-- The Codemagic workflow compiles the new tools, runs the inspector tests, applies the diagnostic patch and includes the changed `LCAppInfo.m` in the reviewed source-file allowlist.
+- `patch-compatibility-diagnostics.py`: adds a pre-mutation guest/host entitlement comparison and signing-stage events to `Documents/NexoraCompatibility.log`. It records the guest bundle ID, executable, patch/sign decision, skip reason and signing result; it never records certificate passwords, provisioning contents or entitlement values.
+- `tests/test_compatibility_patch.py`: verifies that the patch injects diagnostics without changing the signing API or adding entitlement claims.
+- The Codemagic workflow compiles the tools, runs all compatibility unit tests, applies the diagnostic patch and includes the changed `LCAppInfo.m` in the reviewed source-file allowlist.
 - The Python inspector is currently a CI/development utility; it is not yet exposed as an in-app report screen. The installed app currently gets only the pre-signing guest/host entitlement-key diagnostics.
 
 These changes are diagnostic only. They do not spoof, add, or remove entitlements and do not alter the signing algorithm or guest launch path.
