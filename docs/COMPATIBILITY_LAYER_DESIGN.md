@@ -1,6 +1,6 @@
 # Nexora Compatibility Layer
 
-Status: first diagnostic implementation in progress. No entitlement or launch behavior is being modified yet.
+Status: diagnostic implementation committed on `nexora-compatibility-layer`; Codemagic/device execution remains pending. No entitlement or launch behavior is being modified.
 
 ## Goals
 
@@ -38,8 +38,9 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 
 ### Implemented diagnostic groundwork
 
-- `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector.
-- `tests/test_ipa_inspector.py`: synthetic IPA tests run in Codemagic.
+- `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector, with separate classifications for host-capability requirements, signing/profile mismatches and runtime-only unknowns.
+- `tests/test_ipa_inspector.py`: synthetic IPA and classification-boundary tests run in Codemagic.
+- `tests/test_compatibility_patch.py`: applies the diagnostic patch to the exact pinned upstream `LCAppInfo.m` in CI and verifies that signing APIs and entitlement claims remain untouched.
 - `patch-compatibility-diagnostics.py`: adds a pre-mutation guest/host entitlement comparison and signing-stage events to `Documents/NexoraCompatibility.log`. It records the guest bundle ID, executable, patch/sign decision, skip reason and signing result; it never records certificate passwords, provisioning contents or entitlement values.
 - `tests/test_compatibility_patch.py`: verifies that the patch injects diagnostics without changing the signing API or adding entitlement claims.
 - The Codemagic workflow compiles the tools, runs all compatibility unit tests, applies the diagnostic patch and includes the changed `LCAppInfo.m` in the reviewed source-file allowlist.
