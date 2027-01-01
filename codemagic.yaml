@@ -146,7 +146,14 @@ workflows:
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
             "$CM_BUILD_DIR/package-standalone-sidestore.py" \
-            "$CM_BUILD_DIR/embed-jit-helper.py"
+            "$CM_BUILD_DIR/embed-jit-helper.py" \
+            "$CM_BUILD_DIR/tools/compatibility/ipa_inspector.py" \
+            "$CM_BUILD_DIR/tests/test_ipa_inspector.py"
+
+          python3 -m unittest discover \
+            -s "$CM_BUILD_DIR/tests" \
+            -p 'test_ipa_inspector.py' \
+            -v
 
       - name: Apply source patches and validate the reviewed file set
         script: |
