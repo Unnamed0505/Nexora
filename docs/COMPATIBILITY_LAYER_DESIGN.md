@@ -1,6 +1,6 @@
 # Nexora Compatibility Layer
 
-Status: diagnostic implementation committed on `nexora-compatibility-layer`; Codemagic/device execution remains pending. No entitlement or launch behavior is being modified.
+Status: diagnostic implementation committed on `nexora-compatibility-layer`; Codemagic build and installation have succeeded. Runtime compatibility adapters remain unimplemented; no entitlement or launch behavior has been modified.
 
 ## Goals
 
@@ -38,7 +38,7 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 
 ### Implemented diagnostic groundwork
 
-- `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector, with separate classifications for host-capability requirements, signing/profile mismatches and runtime-only unknowns.
+- `tools/compatibility/ipa_inspector.py`: read-only IPA archive, bundle, Mach-O, rpath, linked-library, signature-entitlement and provisioning-profile inspector, with separate classifications for host-capability requirements, signing/profile mismatches and runtime-only unknowns. It now also parses Mach-O `LC_SYMTAB` entries for externally defined process-wide allocator symbols (`malloc/free`, C++ `new/delete`) and reports them as a runtime-boundary risk, not as proof of a crash cause.
 - `tests/test_ipa_inspector.py`: synthetic IPA and classification-boundary tests run in Codemagic.
 - `tests/test_compatibility_patch.py`: applies the diagnostic patch to the exact pinned upstream `LCAppInfo.m` in CI and verifies that signing APIs and entitlement claims remain untouched.
 - `patch-compatibility-diagnostics.py`: adds a pre-mutation guest/host entitlement comparison and signing-stage events to `Documents/NexoraCompatibility.log`. It records the guest bundle ID, executable, patch/sign decision, skip reason and signing result; it never records certificate passwords, provisioning contents or entitlement values.
@@ -47,6 +47,14 @@ This is stronger evidence than the initial assumption that the IPA merely needs 
 - The Python inspector is currently a CI/development utility; it is not yet exposed as an in-app report screen. The installed app currently gets only the pre-signing guest/host entitlement-key diagnostics.
 
 These changes are diagnostic only. They do not spoof, add, or remove entitlements and do not alter the signing algorithm or guest launch path.
+
+## Newly identified runtime-boundary risk: allocator ownership
+
+A public iOS porting project using the same REX/SDL3/Xenos library family documents a concrete LiveContainer incompatibility: its native-port runtime replaces global C++ `operator new/delete`; inside LiveContainer, the system C++ library can allocate/free across different allocator implementations. The project therefore excludes that native runtime from its emulator-only IPA. This is a credible mechanism for the invalid-free signature seen in the Asura crash, but it does **not** prove Asura exports the same symbols or that allocator mismatch is the only fault. See the upstream project's [LiveContainer notes](https://github.com/ibuhs/Xenith#inside-livecontainer) and [edition boundary](https://github.com/ibuhs/Xenith/blob/9fabdc7e1865a8486296aa2258ff8310037befa2/ios-app/edition.h).
+
+The Asura crash also shows UIKit trait/layout work during SDL event pumping. Treat that as a second lead, not as proof that `UISegmentedControl` caused the failure. A worker-thread invalid-free may be an earlier heap ownership bug surfacing during thread teardown. The new inspector checks visible global allocator definitions where an unstripped Mach-O symbol table is available; stripped binaries may not expose enough evidence.
+
+Do not add a global allocator hook or replace guest allocation functions based only on this clue. A safe fix must preserve allocation/free pairing for every allocator family and be limited to the guest runtime that demonstrably owns those allocations.
 
 ## Fundamental boundary
 
