@@ -148,7 +148,8 @@ workflows:
             "$CM_BUILD_DIR/package-standalone-sidestore.py" \
             "$CM_BUILD_DIR/embed-jit-helper.py" \
             "$CM_BUILD_DIR/tools/compatibility/ipa_inspector.py" \
-            "$CM_BUILD_DIR/tests/test_ipa_inspector.py"
+            "$CM_BUILD_DIR/tests/test_ipa_inspector.py" \
+            "$CM_BUILD_DIR/patch-compatibility-diagnostics.py"
 
           python3 -m unittest discover \
             -s "$CM_BUILD_DIR/tests" \
@@ -189,6 +190,7 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-local-bridge.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
+          python3 "$CM_BUILD_DIR/patch-compatibility-diagnostics.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
@@ -240,6 +242,7 @@ workflows:
             'LiveContainerSwiftUI/App/AppDelegate.swift' \
             'LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift' \
             'LiveContainerSwiftUI/Models/LCAppModel.swift' \
+            'LiveContainerSwiftUI/Models/LCAppInfo.m' \
             'LiveContainerSwiftUI/Models/LCStorageManagementModel.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h' \
             'LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m' \
