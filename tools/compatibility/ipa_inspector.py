@@ -239,6 +239,38 @@ def _profile_allows(profile_value: Any, requested_value: Any) -> bool:
         return all(k in profile_value and _profile_allows(profile_value[k], v) for k, v in requested_value.items())
     return False
 
+def classify_findings(findings: list[Finding]) -> dict[str, Any]:
+    """Classify static evidence without claiming runtime compatibility."""
+    host_capabilities = sorted({item.category for item in findings
+                                if item.disposition == "host_capability_check"})
+    signing_mismatches = sorted({item.code for item in findings
+                                 if item.disposition == "signature_or_profile_mismatch"})
+    runtime_checks = sorted({item.code for item in findings
+                             if item.disposition == "needs_device_or_macos_validation"})
+    unknowns = sorted({item.code for item in findings
+                       if item.disposition == "unknown" and item.code != "PROFILE_NOT_EMBEDDED"})
+
+    if signing_mismatches:
+        overall = "possible_signing_or_profile_mismatch"
+    elif host_capabilities:
+        overall = "host_capability_validation_required"
+    elif runtime_checks or unknowns:
+        overall = "device_runtime_validation_required"
+    else:
+        overall = "no_static_blocker_detected_runtime_unverified"
+
+    return {
+        "overall": overall,
+        "host_capability_categories": host_capabilities,
+        "signing_mismatch_codes": signing_mismatches,
+        "runtime_validation_codes": runtime_checks,
+        "unknown_codes": unknowns,
+        "automatic_adaptation": "not_attempted",
+        "runtime_cause": "not_determined_by_static_inspection",
+        "note": "Static IPA analysis cannot prove that the host process has the required capabilities or that the app will launch successfully."
+    }
+
+
 def inspect_ipa(ipa_path: str) -> dict[str, Any]:
     findings: list[Finding] = []
     bundles: list[BundleInfo] = []
@@ -387,11 +419,7 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
         "bundles": [asdict(x) for x in bundles],
         "macho_images": [asdict(x) for x in macho_infos],
         "findings": [asdict(x) for x in findings],
-        "classification": {
-            "automatic_adaptation": "not_attempted",
-            "runtime_cause": "not_determined_by_static_inspection",
-            "note": "The original IPA signature/profile does not establish which entitlements the Nexora host process can provide after LiveContainer re-signing."
-        }
+        "classification": classify_findings(findings)
     }
 
 def main() -> int:
