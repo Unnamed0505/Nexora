@@ -27,6 +27,7 @@ LC_REEXPORT_DYLIB = 0x1F | LC_REQ_DYLD
 LC_LOAD_UPWARD_DYLIB = 0x23 | LC_REQ_DYLD
 LC_RPATH = 0x1C | LC_REQ_DYLD
 LC_CODE_SIGNATURE = 0x1D
+LC_SYMTAB = 0x02
 FAT_MAGIC = 0xCAFEBABE
 FAT_MAGIC_64 = 0xCAFEBABF
 MH_MAGIC_64 = 0xFEEDFACF
@@ -65,6 +66,7 @@ class MachOInfo:
     weak_libraries: list[str] = field(default_factory=list)
     rpaths: list[str] = field(default_factory=list)
     entitlements: dict[str, Any] = field(default_factory=dict)
+    defined_allocator_symbols: list[str] = field(default_factory=list)
     parse_error: str | None = None
 
 @dataclass
@@ -125,6 +127,7 @@ def _parse_thin_macho(data: bytes, path: str, arch: str) -> MachOInfo:
         cputype, cpusubtype, filetype, ncmds, sizeofcmds, flags, reserved = struct.unpack_from("<iiIIIII", data, 4)
         cmd_offset = 32
         commands_end = min(len(data), cmd_offset + sizeofcmds)
+        symtab: tuple[int, int, int, int] | None = None
         for _ in range(ncmds):
             if cmd_offset + 8 > commands_end:
                 raise ValueError("truncated load command")
@@ -155,7 +158,30 @@ def _parse_thin_macho(data: bytes, path: str, arch: str) -> MachOInfo:
                 dataoff, datasize = struct.unpack_from("<II", data, cmd_offset + 8)
                 if dataoff + datasize <= len(data):
                     info.entitlements = _entitlements_from_superblob(data[dataoff:dataoff + datasize])
+            elif cmd == LC_SYMTAB and cmdsize >= 24:
+                symoff, nsyms, stroff, strsize = struct.unpack_from("<IIII", data, cmd_offset + 8)
+                symtab = (symoff, nsyms, stroff, strsize)
             cmd_offset += cmdsize
+        if symtab:
+            symoff, nsyms, stroff, strsize = symtab
+            symbols_end = symoff + min(nsyms, 1_000_000) * 16
+            strings_end = stroff + strsize
+            if symbols_end <= len(data) and strings_end <= len(data) and strsize:
+                allocator_names = {
+                    "_malloc", "_free", "_calloc", "_realloc",
+                    "__Znwm", "__Znam", "__ZdlPv", "__ZdaPv",
+                    "__Znwj", "__Znaj", "__ZdlPvj", "__ZdaPvj",
+                }
+                for index in range(min(nsyms, 1_000_000)):
+                    entry = symoff + index * 16
+                    strx, n_type, n_sect, n_desc, n_value = struct.unpack_from("<IBBHQ", data, entry)
+                    # Only externally visible, defined symbols can replace process-wide allocator APIs.
+                    if (n_type & 0x01) == 0 or (n_type & 0x0E) == 0 or strx >= strsize:
+                        continue
+                    symbol = _cstring(data, stroff + strx, strings_end)
+                    if symbol in allocator_names:
+                        info.defined_allocator_symbols.append(symbol)
+                info.defined_allocator_symbols = sorted(set(info.defined_allocator_symbols))
     except Exception as exc:
         info.parse_error = str(exc)
     return info
@@ -396,6 +422,17 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
                     "PROFILE_ENTITLEMENT_MISMATCH", "signing", "warning", "signature_or_profile_mismatch",
                     f"Signed entitlement {key} is not authorized by the embedded profile value."
                 ))
+    allocator_overrides = [(macho.path, symbol) for macho in macho_infos
+                           for symbol in macho.defined_allocator_symbols]
+    if allocator_overrides:
+        locations = "; ".join(f"{path}: {symbol}" for path, symbol in allocator_overrides)
+        findings.append(Finding(
+            "PROCESS_WIDE_ALLOCATOR_OVERRIDE", "runtime", "warning",
+            "needs_device_or_macos_validation",
+            "Guest Mach-O exports process-wide allocator symbols (" + locations + "). "
+            "In a container, allocator ownership can cross guest/host C or C++ runtime boundaries; "
+            "confirm allocation/free ownership before considering any adapter."
+        ))
     for macho in macho_infos:
         for lib in macho.linked_libraries + macho.weak_libraries:
             if lib.startswith("/System/Library/") and any(token in lib for token in ("/IOKit.framework", "/PrivateFrameworks/")):
