@@ -151,10 +151,11 @@ workflows:
             "$CM_BUILD_DIR/tests/test_ipa_inspector.py" \
             "$CM_BUILD_DIR/patch-compatibility-diagnostics.py"
 
-          python3 -m unittest discover \
-            -s "$CM_BUILD_DIR/tests" \
-            -p 'test_*.py' \
-            -v
+          NEXORA_UPSTREAM_LCAPPINFO="$CM_BUILD_DIR/LiveContainer/LiveContainerSwiftUI/Models/LCAppInfo.m" \
+            python3 -m unittest discover \
+              -s "$CM_BUILD_DIR/tests" \
+              -p 'test_*.py' \
+              -v
 
       - name: Apply source patches and validate the reviewed file set
         script: |
