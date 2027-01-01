@@ -127,16 +127,6 @@ workflows:
             "$CM_BUILD_DIR/patch-settings-typecheck.py" \
             "$CM_BUILD_DIR/patch-final-home-fixes.py" \
             "$CM_BUILD_DIR/patch-background-and-grid.py" \
-            "$CM_BUILD_DIR/patch-pip-diagnostics.py" \
-            "$CM_BUILD_DIR/patch-background-correct-minimize.py" \
-            "$CM_BUILD_DIR/patch-pip-scene-state.py" \
-            "$CM_BUILD_DIR/patch-pip-scene-background-fix.py" \
-            "$CM_BUILD_DIR/patch-pip-host-background-transition.py" \
-            "$CM_BUILD_DIR/patch-pip-avkit-hook.py" \
-            "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" \
-            "$CM_BUILD_DIR/patch-pip-host-to-guest-signal.py" \
-            "$CM_BUILD_DIR/patch-pip-return-to-foreground.py" \
-            "$CM_BUILD_DIR/patch-pip-disable-forced-autostart.py" \
             "$CM_BUILD_DIR/add-memory-entitlement-request.py" \
             "$CM_BUILD_DIR/embed-memoryfix-sidestore.py" \
             "$CM_BUILD_DIR/patch-sidestore-memory-fix.py" \
@@ -163,16 +153,6 @@ workflows:
           python3 "$CM_BUILD_DIR/patch-local-bridge.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-final-home-fixes.py" "$SOURCE_DIR"
           python3 "$CM_BUILD_DIR/patch-background-and-grid.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-diagnostics.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-background-correct-minimize.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-scene-state.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-scene-background-fix.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-host-background-transition.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-avkit-hook.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-preserve-guest-on-minimize.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-host-to-guest-signal.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-return-to-foreground.py" "$SOURCE_DIR"
-          python3 "$CM_BUILD_DIR/patch-pip-disable-forced-autostart.py" "$SOURCE_DIR"
 
           python3 - "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift" <<'PY'
           import sys
@@ -184,49 +164,18 @@ workflows:
           PY
 
           grep -q "SwitcherMotion.entrance.delay(cardDelay)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-          grep -q "setSceneForeground:(BOOL)foreground" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
-          grep -q "objc_getClassList(NULL, 0)" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "pip-hook-installed-public-and-private-classes" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "pip-controller-player-layer-init-hook-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "pip-controller-content-source-init-hook-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "pip-controller-keeps-app-owned-auto-inline-policy" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "pip-player-view-controller-viewDidLoad-hook-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "pip-player-view-controller-keeps-app-owned-policy" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          ! grep -q "controller.canStartPictureInPictureAutomaticallyFromInline = YES" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "LCMultitaskMinimizeKeepsGuestSceneAlive" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
-          ! grep -q "setSceneForeground:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
-          grep -q "host-background-waiting-for-confirmed-guest-PiP" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "host-background-guest-scene-kept-active-after-pip-confirmation" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "guest-scene-deactivation-blocked-by-live-multitasking" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "host-lifecycle-guest-deactivation-blocked" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          ! grep -q "settings.foreground = foreground;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          ! grep -q "settings.deactivationReasons = foreground ? 0 : (NSUInteger)-1;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          ! grep -q "host-background-deactivating-guest-after-pip-active" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          ! grep -q "setSceneForegroundFromHostLifecycle:NO" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "setSceneForegroundFromHostLifecycle:(BOOL)foreground" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "lcGuestPictureInPictureIsConfirmedActive" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "settings.foreground = YES;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
-          grep -q "settings.deactivationReasons = 0;" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
-          grep -q "pip-auto-start-disabled-preserve-app-owned-pip" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "UIApplicationWillResignActiveNotification" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "host-will-resign-guest-pip-signal-posted" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "CFNotificationCenterPostNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "name:UIApplicationDidBecomeActiveNotification object:UIApp" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
+          # Keep resume-touch diagnostics off the main thread.
           grep -q 'private static let ioQueue = DispatchQueue(label: "LCTripleTapFileLogger.io"' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "ioQueue.async {" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-          ! grep -q "addObserver:self selector:@selector(lcHostDidEnterBackground:)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "CFNotificationCenterAddObserver" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "host-will-resign-darwin-signal-received" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "host-return-guest-pip-stop-signal-posted" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q "host-return-darwin-listener-installed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "host-return-pip-left-under-guest-app-control" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "guest-background-audio-keepalive-started" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          grep -q "guest-background-audio-keepalive-stopped" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          ! grep -q "LCPiPHostReturnWaitForForegroundAndStop(50)" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          ! grep -q "host-return-foreground-stable-confirmed" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
-          # Host-return polling was removed; guest-owned PiP is intentionally left untouched.
-          grep -q "setSceneForegroundFromHostLifecycle:YES" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
-          grep -q '<string>audio</string>' "$SOURCE_DIR/LiveContainer/Info.plist"
+          # Every Strata entry point must honor the original LiveContainer mode.
+          grep -q "fileprivate func isDockEnabled() -> Bool" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "name: UserDefaults.didChangeNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "guard MultitaskDockManager.shared.isDockEnabled()" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+          # Background audio/PiP experiments must not be injected by the patch set.
+          ! grep -q "StrataKeepAliveStart" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          ! grep -q "LCPiPGuestBackgroundAudioKeepAliveStart" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
+          ! grep -q "LCBackgroundKeepAliveSettingsSection" "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
           ! grep -q "host-background-deactivated-guest-scene" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m"
           ! grep -q "sceneHostBackgrounded" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h"
           ! grep -q "setSceneForeground(true)" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
