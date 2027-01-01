@@ -4,11 +4,13 @@ import plistlib
 import struct
 import tempfile
 import unittest
+import sys
 import zipfile
 
 MODULE_PATH = os.path.join(os.path.dirname(__file__), "..", "tools", "compatibility", "ipa_inspector.py")
 SPEC = importlib.util.spec_from_file_location("ipa_inspector", MODULE_PATH)
 inspector = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = inspector
 SPEC.loader.exec_module(inspector)
 
 def make_macho():
