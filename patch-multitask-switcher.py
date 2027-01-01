@@ -683,6 +683,41 @@ replace_once(
 )
 
 replace_once(
+    """    @objc public func removeRunningApp(_ appUUID: String) {
+        guard isDockEnabled() else { return }
+""",
+    """    @objc public func removeRunningApp(_ appUUID: String) {
+""",
+    "keep the running-app registry current while multitasking is disabled"
+)
+
+replace_once(
+    """    @objc private func userDefaultsDidChange() {
+        DispatchQueue.main.async {
+            self.settingsChanged.toggle()
+            if self.isVisible {
+                self.updateDockFrame()
+            }
+        }
+    }""",
+    """    @objc private func userDefaultsDidChange() {
+        DispatchQueue.main.async {
+            self.settingsChanged.toggle()
+            if self.isDockEnabled() {
+                if self.isVisible {
+                    self.updateDockFrame()
+                }
+            } else {
+                self.hideDock()
+                self.dismissAppSwitcher()
+            }
+            EdgeMultitaskHandleController.shared.show()
+        }
+    }""",
+    "hide the dock and switcher and synchronize the edge overlay when the native mode changes"
+)
+
+replace_once(
     """        setupDockView()
         NotificationCenter.default.addObserver(
 """,
@@ -740,12 +775,6 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
             isObservingLifecycle = true
             NotificationCenter.default.addObserver(
                 self,
-                selector: #selector(multitaskModeChanged(_:)),
-                name: UserDefaults.didChangeNotification,
-                object: nil
-            )
-            NotificationCenter.default.addObserver(
-                self,
                 selector: #selector(sceneLifecycleChanged(_:)),
                 name: UIScene.didActivateNotification,
                 object: nil
@@ -790,10 +819,6 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
         syncMultitaskAvailability()
     }
 
-    @objc private func multitaskModeChanged(_ notification: Notification) {
-        syncMultitaskAvailability()
-    }
-
     private func syncMultitaskAvailability() {
         guard MultitaskDockManager.shared.isDockEnabled() else {
             DispatchQueue.main.async {
@@ -823,7 +848,8 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
     }
 
     @objc private func windowBecameVisible(_ notification: Notification) {
-        guard let window = notification.object as? UIWindow,
+        guard MultitaskDockManager.shared.isDockEnabled(),
+              let window = notification.object as? UIWindow,
               let scene = window.windowScene else { return }
         DispatchQueue.main.async {
             self.installThreeFingerGesture(in: scene)
@@ -879,6 +905,7 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
     }
 
     private func installThreeFingerGesture(in scene: UIWindowScene) {
+        guard MultitaskDockManager.shared.isDockEnabled() else { return }
         for app in apps {
             if let appView = app.view {
                 installThreeFingerGesture(on: appView)
@@ -899,7 +926,8 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
     }
 
     func installThreeFingerGesture(on view: UIView) {
-        guard !tripleTapViews.contains(view) else { return }
+        guard MultitaskDockManager.shared.isDockEnabled(),
+              !tripleTapViews.contains(view) else { return }
         view.isMultipleTouchEnabled = true
         let tap = UITapGestureRecognizer(target: self, action: #selector(openSwitcher))
         tap.numberOfTouchesRequired = 3
@@ -1232,8 +1260,8 @@ replace_once(
                     DispatchQueue.main.async {
                         LCTripleTapFileLogger.append("Host: received switcher request")
                         let manager = MultitaskDockManager.shared
-                        guard !manager.apps.isEmpty else {
-                            NSLog("[LCTripleTap] host ignored request: no running apps")
+                        guard manager.isDockEnabled(), !manager.apps.isEmpty else {
+                            NSLog("[LCTripleTap] host ignored request: multitasking disabled or no running apps")
                             LCTripleTapFileLogger.append("Host: ignored request, no running apps")
                             return
                         }

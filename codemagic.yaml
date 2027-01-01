@@ -171,6 +171,10 @@ workflows:
           grep -q "fileprivate func isDockEnabled() -> Bool" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "name: UserDefaults.didChangeNotification" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "guard MultitaskDockManager.shared.isDockEnabled()" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "EdgeMultitaskHandleController.shared.show()" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "self.hideDock()" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -q "self.dismissAppSwitcher()" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          ! grep -q "multitaskModeChanged" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
           # Background audio/PiP experiments must not be injected by the patch set.
           ! grep -q "StrataKeepAliveStart" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
