@@ -213,7 +213,7 @@ workflows:
           grep -q "LCInterfaceWallpaperBackground()" "$SOURCE_DIR/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift"
           grep -q "LCNexoraDefaultWallpaperInstalledV2" "$SOURCE_DIR/LiveContainerSwiftUI/App/AppDelegate.swift"
           grep -q "entryScale: entryScale" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
-          grep -q "let sideOffset = side \\* inset \\* progress" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
+          grep -Fq "let sideOffset = side * inset * progress" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q 'opacity(index == initialDeckPage ? 1 : (isPresented ? 1 : 0))' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -q "StrataJITLaunchMode" "$SOURCE_DIR/LiveContainerSwiftUI/Views/StrataJITScriptSelection.swift"
           grep -q 'Label("Local Bridge", systemImage: "network")' "$SOURCE_DIR/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift"
