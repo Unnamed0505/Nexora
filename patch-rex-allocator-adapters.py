@@ -16,6 +16,7 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
 
 
 OBJC_HELPER = r'''
+#include <string.h>
 static NSDictionary *LCNexoraReXAdapterRegistry(void) {
     static NSDictionary *registry = nil;
     static dispatch_once_t onceToken;
