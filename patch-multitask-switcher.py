@@ -54,8 +54,8 @@ replace_once(
 """,
     """    @objc public func showAppSwitcher() {
         // The persistent edge handle is an explicit switcher entry point.
-        // It must work even when the optional dock itself is collapsed/disabled.
-        guard !apps.isEmpty else { return }
+        // Visual dock collapse does not override the global multitasking preference.
+        guard isDockEnabled(), !apps.isEmpty else { return }
 
         DispatchQueue.main.async {
             guard let window = EdgeMultitaskHandleController.shared.overlayWindow else { return }
@@ -372,11 +372,12 @@ def replace_objc_once(old: str, new: str, label: str) -> None:
     decorated_source = decorated_source.replace(old, new, 1)
     print(f"Patched {label}")
 
-replace_objc_once(
-    '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];',
-    '_isMaximized = YES;',
-    "force fullscreen app presentation"
-)
+// Respect LiveContainer's original per-app fullscreen preference.
+const launchMaximizedPreference = '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];';
+if (decorated_source.split(launchMaximizedPreference).length - 1 !== 1) {
+    raise SystemExit("Expected the upstream LCLaunchMultitaskMaximized preference exactly once.");
+}
+
 replace_objc_once(
     '    self.view.layer.cornerRadius = 10;\n    self.view.layer.masksToBounds = YES;',
     '    self.view.layer.cornerRadius = 0;\n    self.view.layer.masksToBounds = YES;',
@@ -675,6 +676,12 @@ print("Added the in-container app switcher UI to MultitaskDockView.swift.")
 
 
 replace_once(
+    """    private func isDockEnabled() -> Bool {""",
+    """    fileprivate func isDockEnabled() -> Bool {""",
+    "expose the original multitask mode gate to the edge controller"
+)
+
+replace_once(
     """        setupDockView()
         NotificationCenter.default.addObserver(
 """,
@@ -732,6 +739,12 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
             isObservingLifecycle = true
             NotificationCenter.default.addObserver(
                 self,
+                selector: #selector(multitaskModeChanged(_:)),
+                name: UserDefaults.didChangeNotification,
+                object: nil
+            )
+            NotificationCenter.default.addObserver(
+                self,
                 selector: #selector(sceneLifecycleChanged(_:)),
                 name: UIScene.didActivateNotification,
                 object: nil
@@ -769,22 +782,35 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
                 object: nil
             )
         }
-        installForActiveScene()
+        syncMultitaskAvailability()
     }
 
     func show() {
+        syncMultitaskAvailability()
+    }
+
+    @objc private func multitaskModeChanged(_ notification: Notification) {
+        syncMultitaskAvailability()
+    }
+
+    private func syncMultitaskAvailability() {
+        guard MultitaskDockManager.shared.isDockEnabled() else {
+            DispatchQueue.main.async {
+                self.overlayWindow?.isHidden = true
+                self.installedScene = nil
+            }
+            return
+        }
         installForActiveScene()
     }
 
     @objc private func sceneLifecycleChanged(_ notification: Notification) {
         LCTripleTapFileLogger.importGuestLog()
-        LCTripleTapFileLogger.importPiPGuestLog()
         installForActiveScene(preferredScene: notification.object as? UIWindowScene)
     }
 
     @objc private func applicationDidBecomeActive(_ notification: Notification) {
         LCTripleTapFileLogger.importGuestLog()
-        LCTripleTapFileLogger.importPiPGuestLog()
         installForActiveScene()
     }
 
@@ -804,6 +830,13 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
     }
 
     private func installForActiveScene(preferredScene: UIWindowScene? = nil) {
+        guard MultitaskDockManager.shared.isDockEnabled() else {
+            DispatchQueue.main.async {
+                self.overlayWindow?.isHidden = true
+                self.installedScene = nil
+            }
+            return
+        }
         DispatchQueue.main.async {
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             let scene = preferredScene.flatMap { $0.activationState == .foregroundActive ? $0 : nil }
@@ -908,6 +941,7 @@ final class EdgeMultitaskHandleController: NSObject, UIGestureRecognizerDelegate
     }
 
     @objc private func openSwitcher() {
+        guard MultitaskDockManager.shared.isDockEnabled() else { return }
         MultitaskDockManager.shared.showAppSwitcher()
     }
 
