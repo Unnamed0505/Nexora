@@ -1478,7 +1478,7 @@ new_call = 'LCScheduleMultitaskRelaunch(self.appSceneVC.bundleId.UTF8String, sel
 if objc_source.count(old_call) != 1:
     raise SystemExit("Objective-C relaunch call site was not unique.")
 objc_source = objc_source.replace(old_call, new_call, 1)
-if "MultitaskRelaunchManager" in objc_source or objc_source.count("LCScheduleMultitaskRelaunch(") != 1:
+if "MultitaskRelaunchManager" in objc_source or objc_source.count("extern void LCScheduleMultitaskRelaunch(") != 1 or objc_source.count(new_call) != 1:
     raise SystemExit("Objective-C C ABI call verification failed.")
 objc_path.write_text(objc_source)
 print("Objective-C caller now bypasses the Swift metaclass.")
