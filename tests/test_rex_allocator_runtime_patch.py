@@ -50,6 +50,10 @@ class ReXRuntimePatchTests(unittest.TestCase):
             self.assertIn("LC_UUID", source)
             self.assertIn("LCNexoraAppendCompatibilityLog", source)
             self.assertIn("replaceItemAtURL", source)
+            self.assertIn("#include <CommonCrypto/CommonDigest.h>", source)
+            self.assertIn("#include <mach-o/loader.h>", source)
+            self.assertIn("BOOL replaced = [fm replaceItemAtURL:", source)
+            self.assertNotIn("NSURL *result = [fm replaceItemAtURL:", source)
             self.assertNotIn("malloc_hook", source)
             self.assertNotIn("kSecCodeSignerEntitlements", source)
 
