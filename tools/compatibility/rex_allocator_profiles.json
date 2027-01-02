@@ -1,4 +1,39 @@
 {
   "schema_version": 1,
-  "profiles": []
+  "profiles": [
+    {
+      "profile_id": "rexbase-asura-to-wolverine-fix3-allocator-v1",
+      "schema_version": 1,
+      "architecture": "arm64",
+      "macho_uuid": "f50d2407-f73c-3a53-9acd-8b7bd32eb2c2",
+      "binary_size": 2155704,
+      "binary_sha256": "d981154402be138a2da4bec74f30dfc0e36e57b71e4e27ed487e7ceb37a8157a",
+      "output_sha256": "f2248cfdb40d6dc3a5cdb0f0518e0210b046797e6d89310a19a952f74fd8bf69",
+      "source_variant": "Asura/librexbase.dylib",
+      "target_reference": "Wolverine-Fix3/librexbase.dylib",
+      "adapter_family": "rex_allocator_raw_host_alloc_free",
+      "patches": [
+        {
+          "offset": 108192,
+          "expected_hex": "01014039",
+          "replacement_hex": "a8180514"
+        },
+        {
+          "offset": 108860,
+          "expected_hex": "01000014",
+          "replacement_hex": "42008052"
+        },
+        {
+          "offset": 108884,
+          "expected_hex": "1f0c40f2e1050054",
+          "replacement_hex": "5f08007181050054"
+        },
+        {
+          "offset": 1444160,
+          "expected_hex": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "replacement_hex": "7f0a007180000054000014cbf30300aaf4e7fa1701014039a91d99520922b47209503e29691e48d329c101aa290115aa09801ff853e7fa17"
+        }
+      ]
+    }
+  ]
 }
