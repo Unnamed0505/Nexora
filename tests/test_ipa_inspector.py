@@ -49,7 +49,7 @@ def make_macho(with_allocator=False):
         strings = b"\0__Znwm\0"
         symtab = struct.pack("<IIIIII", 0x02, 24, symoff, 1, stroff, len(strings))
         commands += symtab
-        header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 3, 2, len(commands), 0, 0)
+        header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 3, 3, len(commands), 0, 0)
         nlist = struct.pack("<IBBHQ", 1, 0x0F, 1, 0, 0)
         return header + commands + nlist + strings
     header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 2, len(commands), 0, 0)
