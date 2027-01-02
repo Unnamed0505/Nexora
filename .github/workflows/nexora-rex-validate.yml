@@ -1,0 +1,33 @@
+name: Temporary ReX adapter validation
+
+on:
+  push:
+    branches: [nexora-compatibility-layer]
+    paths:
+      - ".github/workflows/nexora-rex-validate.yml"
+      - ".nexora-rex-validate-trigger"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nexora-compatibility-layer
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile compatibility modules
+        run: |
+          python -m py_compile \
+            tools/compatibility/rex_allocator_adapter.py \
+            tools/compatibility/rex_allocator_assessment.py \
+            patch-rex-allocator-adapters.py \
+            tests/test_rex_allocator_adapter.py \
+            tests/test_rex_allocator_assessment.py \
+            tests/test_rex_allocator_runtime_patch.py
+      - name: Run ReX adapter tests
+        run: python -m unittest discover -s tests -p 'test_rex_allocator*.py' -v
