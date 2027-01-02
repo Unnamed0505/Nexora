@@ -1457,7 +1457,7 @@ private func lcLookupAppModel(bundleId: String) -> LCAppModel? {
 if relaunch_source.count(old_manager) != 1:
     raise SystemExit("Expected exactly one upstream MultitaskRelaunchManager block.")
 relaunch_source = relaunch_source.replace(old_manager, new_manager, 1)
-if "MultitaskRelaunchManager" in relaunch_source or "@_cdecl(\"LCScheduleMultitaskRelaunch\")" not in relaunch_source:
+if "class MultitaskRelaunchManager" in relaunch_source or "@_cdecl(\"LCScheduleMultitaskRelaunch\")" not in relaunch_source:
     raise SystemExit("C ABI relaunch entry point verification failed.")
 relaunch.write_text(relaunch_source)
 print("Replaced Swift metaclass relaunch manager with a C ABI function.")
