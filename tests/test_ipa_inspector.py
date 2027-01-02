@@ -17,8 +17,9 @@ def make_macho_with_symbols(symbols):
     commands = bytearray()
     version = struct.pack("<IIIIII", 0x32, 24, 2, 0x00120000, 0x001B0000, 0)
     name = b"@rpath/libExample.dylib\0"
-    dylib = struct.pack("<IIIIII", 0x0C, 24 + len(name), 24, 0, 0, 0) + name
-    dylib += b"\0" * ((8 - (len(dylib) % 8)) % 8)
+    dylib_size = (24 + len(name) + 7) & ~7
+    dylib = struct.pack("<IIIIII", 0x0C, dylib_size, 24, 0, 0, 0) + name
+    dylib += b"\0" * (dylib_size - len(dylib))
     commands += version + dylib
     strings = bytearray(b"\0")
     entries = bytearray()
