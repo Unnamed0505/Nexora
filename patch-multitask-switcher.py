@@ -1332,42 +1332,24 @@ replace_once(
 print("Three-finger input now routes guest UIWindow → Darwin relay → existing host switcher.")
 
 
-# Remove shared static state from the Objective-C-visible relaunch manager.
-# Preserve duplicate-callback suppression without Swift class-level lazy state.
+# Replace the Objective-C-visible Swift manager with a C ABI entry point.
+# This removes the manager metaclass from the relaunch call chain entirely.
 relaunch = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskAppWindow.swift"
 relaunch_source = relaunch.read_text()
-
-def replace_relaunch_once(old: str, new: str, label: str) -> None:
-    global relaunch_source
-    count = relaunch_source.count(old)
-    if count != 1:
-        raise SystemExit(f"{label}: expected exactly one matching block, found {count}")
-    relaunch_source = relaunch_source.replace(old, new, 1)
-    print(f"Patched {label}")
-
-replace_relaunch_once(
-    """@objcMembers
+old_manager = """@objcMembers
 class MultitaskRelaunchManager: NSObject {
     private static var pendingKeys: Set<String> = []
     private static let pendingLock = NSLock()
-""",
-    """@objc
-class MultitaskRelaunchManager: NSObject {
-""",
-    "remove lazy static state from relaunch manager"
-)
-
-replace_relaunch_once(
-    """    static func scheduleRelaunchIfNeeded(bundleId: String, dataUUID: String, isManualTermination: Bool) {
-""",
-    """    @objc(scheduleRelaunchIfNeededWithBundleId:dataUUID:isManualTermination:)
+    
     static func scheduleRelaunchIfNeeded(bundleId: String, dataUUID: String, isManualTermination: Bool) {
-""",
-    "preserve exact Objective-C relaunch selector"
-)
-
-replace_relaunch_once(
-    """        let key = "\\(bundleId)#\\(dataUUID)"
+        let defaults = LCUtils.appGroupUserDefault
+        let multitaskMode = MultitaskMode(rawValue: defaults.integer(forKey: "LCMultitaskMode")) ?? .virtualWindow
+        guard defaults.bool(forKey: "LCSkipTerminatedScreen"),
+              defaults.bool(forKey: "LCRestartTerminatedApp"),
+              multitaskMode == .virtualWindow,
+              !isManualTermination else { return }
+        
+        let key = "\\(bundleId)#\\(dataUUID)"
         guard markPendingIfNeeded(key: key) else { return }
         
         Task {
@@ -1392,37 +1374,111 @@ replace_relaunch_once(
         pendingKeys.remove(key)
         pendingLock.unlock()
     }
-""",
-    """        // No class-level state: a short-lived app-group timestamp deduplicates
-        // duplicate lifecycle callbacks without a Swift metaclass once-token.
-        let pendingKey = "LCMultitaskRelaunchPending.\\(bundleId)#\\(dataUUID)"
-        let now = Date.timeIntervalSinceReferenceDate
-        if let previous = defaults.object(forKey: pendingKey) as? Double,
-           now - previous < 1.5 {
+    
+    private static func relaunchApp(bundleId: String, dataUUID: String) async {
+        guard let appModel = await MainActor.run(body: { lookupAppModel(bundleId: bundleId) }),
+              appModel.appInfo.lastLaunched.distance(to: .now) > 2
+        else {
             return
         }
-        defaults.set(now, forKey: pendingKey)
-
-        Task {
-            defer { defaults.removeObject(forKey: pendingKey) }
-            try? await Task.sleep(nanoseconds: 500_000_000)
-            await relaunchApp(bundleId: bundleId, dataUUID: dataUUID)
+        
+        do {
+            try await appModel.runApp(multitask: true, containerFolderName: dataUUID)
+        } catch {
+            print("Failed to restart \\(bundleId): \\(error)")
         }
     }
-""",
-    "replace static deduplication state with short-lived app-group timestamp"
-)
+    
+    @MainActor private static func lookupAppModel(bundleId: String) -> LCAppModel? {
+        let sharedModel = DataManager.shared.model
+        if let app = sharedModel.apps.first(where: { $0.appInfo.relativeBundlePath == bundleId }) {
+            return app
+        }
+        return sharedModel.hiddenApps.first(where: { $0.appInfo.relativeBundlePath == bundleId })
+    }
+}"""
+new_manager = """// C-callable entry point avoids Objective-C Swift-metaclass initialization.
+// The caller passes UTF-8 strings; they are copied before this function returns.
+@_cdecl("LCScheduleMultitaskRelaunch")
+public func lcScheduleMultitaskRelaunch(
+    _ bundleIdPointer: UnsafePointer<CChar>?,
+    _ dataUUIDPointer: UnsafePointer<CChar>?,
+    _ isManualTermination: Int32
+) {
+    guard let bundleIdPointer, let dataUUIDPointer else { return }
+    let bundleId = String(cString: bundleIdPointer)
+    let dataUUID = String(cString: dataUUIDPointer)
 
-if any(token in relaunch_source for token in (
-    "pendingKeys", "pendingLock", "markPendingIfNeeded", "clearPending"
-)):
-    raise SystemExit("Relaunch manager still contains shared static state.")
-if relaunch_source.count("@objc(scheduleRelaunchIfNeededWithBundleId:dataUUID:isManualTermination:)") != 1:
-    raise SystemExit("Relaunch manager Objective-C selector verification failed.")
-if "@objcMembers" in relaunch_source:
-    raise SystemExit("Relaunch manager still exposes all members to Objective-C.")
-if "LCMultitaskRelaunchPending." not in relaunch_source:
-    raise SystemExit("Relaunch callback deduplication was not installed.")
+    let defaults = LCUtils.appGroupUserDefault
+    let multitaskMode = MultitaskMode(rawValue: defaults.integer(forKey: "LCMultitaskMode")) ?? .virtualWindow
+    guard defaults.bool(forKey: "LCSkipTerminatedScreen"),
+          defaults.bool(forKey: "LCRestartTerminatedApp"),
+          multitaskMode == .virtualWindow,
+          isManualTermination == 0 else { return }
 
+    // UserDefaults is process-safe and avoids lazy static storage on a Swift class.
+    let pendingKey = "LCMultitaskRelaunchPending.\\\\(bundleId)#\\\\(dataUUID)"
+    let now = Date.timeIntervalSinceReferenceDate
+    if let previous = defaults.object(forKey: pendingKey) as? Double,
+       now - previous < 1.5 {
+        return
+    }
+    defaults.set(now, forKey: pendingKey)
+
+    Task {
+        defer { defaults.removeObject(forKey: pendingKey) }
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        await lcRelaunchApp(bundleId: bundleId, dataUUID: dataUUID)
+    }
+}
+
+private func lcRelaunchApp(bundleId: String, dataUUID: String) async {
+    guard let appModel = await MainActor.run(body: { lcLookupAppModel(bundleId: bundleId) }),
+          appModel.appInfo.lastLaunched.distance(to: .now) > 2
+    else {
+        return
+    }
+
+    do {
+        try await appModel.runApp(multitask: true, containerFolderName: dataUUID)
+    } catch {
+        print("Failed to restart \\\\(bundleId): \\\\(error)")
+    }
+}
+
+@MainActor
+private func lcLookupAppModel(bundleId: String) -> LCAppModel? {
+    let sharedModel = DataManager.shared.model
+    if let app = sharedModel.apps.first(where: { $0.appInfo.relativeBundlePath == bundleId }) {
+        return app
+    }
+    return sharedModel.hiddenApps.first(where: { $0.appInfo.relativeBundlePath == bundleId })
+}"""
+if relaunch_source.count(old_manager) != 1:
+    raise SystemExit("Expected exactly one upstream MultitaskRelaunchManager block.")
+relaunch_source = relaunch_source.replace(old_manager, new_manager, 1)
+if "MultitaskRelaunchManager" in relaunch_source or "@_cdecl(\"LCScheduleMultitaskRelaunch\")" not in relaunch_source:
+    raise SystemExit("C ABI relaunch entry point verification failed.")
 relaunch.write_text(relaunch_source)
-print("Relaunch manager is stateless and preserves the exact Objective-C selector.")
+print("Replaced Swift metaclass relaunch manager with a C ABI function.")
+
+# Update the Objective-C call site to call the C ABI symbol directly.
+objc_path = root / "LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+objc_source = objc_path.read_text()
+import_anchor = '#import "utils.h"'
+if objc_source.count(import_anchor) != 1:
+    raise SystemExit("Objective-C import anchor was not unique.")
+objc_source = objc_source.replace(
+    import_anchor,
+    import_anchor + '\\n\\nextern void LCScheduleMultitaskRelaunch(const char *bundleId, const char *dataUUID, int isManualTermination);',
+    1
+)
+old_call = '[MultitaskRelaunchManager scheduleRelaunchIfNeededWithBundleId:self.appSceneVC.bundleId dataUUID:self.dataUUID isManualTermination:isManual];'
+new_call = 'LCScheduleMultitaskRelaunch(self.appSceneVC.bundleId.UTF8String, self.dataUUID.UTF8String, isManual ? 1 : 0);'
+if objc_source.count(old_call) != 1:
+    raise SystemExit("Objective-C relaunch call site was not unique.")
+objc_source = objc_source.replace(old_call, new_call, 1)
+if "MultitaskRelaunchManager" in objc_source or objc_source.count("LCScheduleMultitaskRelaunch(") != 1:
+    raise SystemExit("Objective-C C ABI call verification failed.")
+objc_path.write_text(objc_source)
+print("Objective-C caller now bypasses the Swift metaclass.")
