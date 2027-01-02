@@ -1417,7 +1417,7 @@ public func lcScheduleMultitaskRelaunch(
           isManualTermination == 0 else { return }
 
     // UserDefaults is process-safe and avoids lazy static storage on a Swift class.
-    let pendingKey = "LCMultitaskRelaunchPending.\\\\(bundleId)#\\\\(dataUUID)"
+    let pendingKey = "LCMultitaskRelaunchPending.\\(bundleId)#\\(dataUUID)"
     let now = Date.timeIntervalSinceReferenceDate
     if let previous = defaults.object(forKey: pendingKey) as? Double,
        now - previous < 1.5 {
@@ -1442,7 +1442,7 @@ private func lcRelaunchApp(bundleId: String, dataUUID: String) async {
     do {
         try await appModel.runApp(multitask: true, containerFolderName: dataUUID)
     } catch {
-        print("Failed to restart \\\\(bundleId): \\\\(error)")
+        print("Failed to restart \\(bundleId): \\(error)")
     }
 }
 
@@ -1470,7 +1470,7 @@ if objc_source.count(import_anchor) != 1:
     raise SystemExit("Objective-C import anchor was not unique.")
 objc_source = objc_source.replace(
     import_anchor,
-    import_anchor + '\\n\\nextern void LCScheduleMultitaskRelaunch(const char *bundleId, const char *dataUUID, int isManualTermination);',
+    import_anchor + '\n\nextern void LCScheduleMultitaskRelaunch(const char *bundleId, const char *dataUUID, int isManualTermination);',
     1
 )
 old_call = '[MultitaskRelaunchManager scheduleRelaunchIfNeededWithBundleId:self.appSceneVC.bundleId dataUUID:self.dataUUID isManualTermination:isManual];'
