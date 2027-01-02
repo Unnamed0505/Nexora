@@ -1419,8 +1419,10 @@ if any(token in relaunch_source for token in (
     raise SystemExit("Relaunch manager still contains shared static state.")
 if relaunch_source.count("@objc(scheduleRelaunchIfNeededWithBundleId:dataUUID:isManualTermination:)") != 1:
     raise SystemExit("Relaunch manager Objective-C selector verification failed.")
-if "@objcMembers\\nclass MultitaskRelaunchManager" in relaunch_source:
+if "@objcMembers" in relaunch_source:
     raise SystemExit("Relaunch manager still exposes all members to Objective-C.")
+if "LCMultitaskRelaunchPending." not in relaunch_source:
+    raise SystemExit("Relaunch callback deduplication was not installed.")
 
 relaunch.write_text(relaunch_source)
 print("Relaunch manager is stateless and preserves the exact Objective-C selector.")
