@@ -1,10 +1,12 @@
 import importlib.util
 import os
+import sys
 import unittest
 
 MODULE_PATH = os.path.join(os.path.dirname(__file__), "..", "tools", "compatibility", "rex_allocator_assessment.py")
 SPEC = importlib.util.spec_from_file_location("rex_allocator_assessment", MODULE_PATH)
 assessment = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = assessment
 SPEC.loader.exec_module(assessment)
 
 
