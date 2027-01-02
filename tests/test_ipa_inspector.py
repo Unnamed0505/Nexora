@@ -118,6 +118,30 @@ class InspectorTests(unittest.TestCase):
             self.assertFalse(report["allocator_assessment"]["automatic_patch_allowed"])
             self.assertTrue(report["macho_images"][0]["defined_rex_allocator_symbols"])
 
+    def test_does_not_combine_allocator_symbols_from_separate_macho_images(self):
+        rex_symbols = [
+            "__ZN3rex6memory12_GLOBAL__N_110AllocBlockEmmNS0_6detail9AllocTypeE",
+            "__ZN3rex6memory6detail11DeleteBlockEPvmNS1_9AllocTypeE",
+            "__ZN3rex6memory6detail8NewBlockEmmNS1_9AllocTypeEb",
+            "__ZN3rex6memory9HostAllocEmm",
+            "__ZN3rex6memory8HostFreeEPvmm",
+        ]
+        cpp_symbols = ["__Znwm", "__ZdlPv"]
+        with tempfile.TemporaryDirectory() as directory:
+            ipa = os.path.join(directory, "split-allocator-evidence.ipa")
+            plist = {"CFBundleIdentifier": "example.split", "CFBundleExecutable": "Example"}
+            with zipfile.ZipFile(ipa, "w") as archive:
+                archive.writestr("Payload/Example.app/Info.plist", plistlib.dumps(plist))
+                archive.writestr("Payload/Example.app/Example", make_macho_with_symbols(rex_symbols))
+                archive.writestr("Payload/Example.app/Frameworks/libOther.dylib", make_macho_with_symbols(cpp_symbols))
+            report = inspector.inspect_ipa(ipa)
+            self.assertEqual(len(report["allocator_assessments"]), 2)
+            self.assertNotEqual(
+                report["allocator_assessment"]["status"],
+                "rex_allocator_boundary_conflict_candidate",
+            )
+            self.assertIsNone(report["allocator_assessment"]["issue_fingerprint"])
+
     def test_classifies_host_entitlement_requirement_separately(self):
         findings = [
             inspector.Finding(
