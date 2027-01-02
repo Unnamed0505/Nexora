@@ -1333,7 +1333,7 @@ print("Three-finger input now routes guest UIWindow → Darwin relay → existin
 
 
 # Remove shared static state from the Objective-C-visible relaunch manager.
-# Scene teardown is the sole caller; no cross-call deduplication state is needed.
+# Preserve duplicate-callback suppression without Swift class-level lazy state.
 relaunch = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskAppWindow.swift"
 relaunch_source = relaunch.read_text()
 
@@ -1393,14 +1393,24 @@ replace_relaunch_once(
         pendingLock.unlock()
     }
 """,
-    """        // No shared static state or lazy initializer is entered by this path.
+    """        // No class-level state: a short-lived app-group timestamp deduplicates
+        // duplicate lifecycle callbacks without a Swift metaclass once-token.
+        let pendingKey = "LCMultitaskRelaunchPending.\\(bundleId)#\\(dataUUID)"
+        let now = Date.timeIntervalSinceReferenceDate
+        if let previous = defaults.object(forKey: pendingKey) as? Double,
+           now - previous < 1.5 {
+            return
+        }
+        defaults.set(now, forKey: pendingKey)
+
         Task {
+            defer { defaults.removeObject(forKey: pendingKey) }
             try? await Task.sleep(nanoseconds: 500_000_000)
             await relaunchApp(bundleId: bundleId, dataUUID: dataUUID)
         }
     }
 """,
-    "remove shared lazy state while preserving delayed relaunch"
+    "replace static deduplication state with short-lived app-group timestamp"
 )
 
 if any(token in relaunch_source for token in (
