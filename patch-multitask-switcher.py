@@ -1330,3 +1330,87 @@ replace_once(
 )
 
 print("Three-finger input now routes guest UIWindow → Darwin relay → existing host switcher.")
+
+
+# Avoid re-entrant Objective-C/Swift class initialization in the upstream
+# relaunch helper. Keep its mutable state in a separate file-scope storage
+# object instead of lazy static properties on the @objc-visible manager class.
+relaunch = root / "LiveContainerSwiftUI/MultitaskSupport/MultitaskAppWindow.swift"
+relaunch_source = relaunch.read_text()
+
+def replace_relaunch_once(old: str, new: str, label: str) -> None:
+    global relaunch_source
+    count = relaunch_source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one matching block, found {count}")
+    relaunch_source = relaunch_source.replace(old, new, 1)
+    print(f"Patched {label}")
+
+replace_relaunch_once(
+    """@objcMembers
+class MultitaskRelaunchManager: NSObject {
+    private static var pendingKeys: Set<String> = []
+    private static let pendingLock = NSLock()
+""",
+    """private final class LCMultitaskRelaunchState {
+    let lock = NSLock()
+    var pendingKeys: Set<String> = []
+}
+
+// File-scope state avoids lazy static storage being initialized while the
+// Objective-C-visible manager metaclass is itself being initialized.
+private let lcMultitaskRelaunchState = LCMultitaskRelaunchState()
+
+@objc
+class MultitaskRelaunchManager: NSObject {
+""",
+    "move relaunch state outside Objective-C manager metaclass"
+)
+
+replace_relaunch_once(
+    """    static func scheduleRelaunchIfNeeded(bundleId: String, dataUUID: String, isManualTermination: Bool) {
+""",
+    """    @objc static func scheduleRelaunchIfNeeded(bundleId: String, dataUUID: String, isManualTermination: Bool) {
+""",
+    "preserve explicit Objective-C relaunch selector"
+)
+
+replace_relaunch_once(
+    """        pendingLock.lock()
+        defer { pendingLock.unlock() }
+        if pendingKeys.contains(key) {
+            return false
+        }
+        pendingKeys.insert(key)
+""",
+    """        let state = lcMultitaskRelaunchState
+        state.lock.lock()
+        defer { state.lock.unlock() }
+        if state.pendingKeys.contains(key) {
+            return false
+        }
+        state.pendingKeys.insert(key)
+""",
+    "use external synchronized pending-key state"
+)
+
+replace_relaunch_once(
+    """        pendingLock.lock()
+        pendingKeys.remove(key)
+        pendingLock.unlock()
+""",
+    """        let state = lcMultitaskRelaunchState
+        state.lock.lock()
+        state.pendingKeys.remove(key)
+        state.lock.unlock()
+""",
+    "use external synchronized pending-key cleanup"
+)
+
+if "private static var pendingKeys" in relaunch_source or "private static let pendingLock" in relaunch_source:
+    raise SystemExit("Relaunch manager still contains lazy static state.")
+if relaunch_source.count("@objc static func scheduleRelaunchIfNeeded") != 1:
+    raise SystemExit("Relaunch manager Objective-C entry point verification failed.")
+
+relaunch.write_text(relaunch_source)
+print("Relaunch manager no longer owns lazy static state.")
