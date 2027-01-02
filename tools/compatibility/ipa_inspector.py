@@ -470,17 +470,40 @@ def inspect_ipa(ipa_path: str) -> dict[str, Any]:
     assessment_module = importlib.util.module_from_spec(assessment_spec)
     sys.modules[assessment_spec.name] = assessment_module
     assessment_spec.loader.exec_module(assessment_module)
-    allocator_symbols = sorted({
-        symbol
-        for macho in macho_infos
-        for symbol in macho.defined_allocator_symbols + macho.defined_rex_allocator_symbols
-    })
-    allocator_assessment = assessment_module.assess_rex_allocator_candidate(allocator_symbols).to_dict()
+    # Assess each Mach-O independently. Combining symbols from unrelated
+    # images could manufacture a false allocator-boundary fingerprint.
+    allocator_assessments = []
+    for macho in macho_infos:
+        allocator_symbols = sorted(set(
+            macho.defined_allocator_symbols + macho.defined_rex_allocator_symbols
+        ))
+        if not allocator_symbols:
+            continue
+        item = assessment_module.assess_rex_allocator_candidate(allocator_symbols).to_dict()
+        item["macho_path"] = macho.path
+        allocator_assessments.append(item)
+
+    status_priority = {
+        "rex_allocator_boundary_conflict_candidate": 4,
+        "rex_allocator_candidate": 3,
+        "partial_rex_allocator_evidence": 2,
+        "process_allocator_override_only": 1,
+        "no_allocator_override_detected": 0,
+    }
+    if allocator_assessments:
+        allocator_assessment = max(
+            allocator_assessments,
+            key=lambda item: status_priority.get(item["status"], -1),
+        )
+    else:
+        allocator_assessment = assessment_module.assess_rex_allocator_candidate([]).to_dict()
+    allocator_assessment = dict(allocator_assessment)
 
     return {
         "schema_version": 2,
         "ipa": os.path.basename(ipa_path),
         "allocator_assessment": allocator_assessment,
+        "allocator_assessments": allocator_assessments,
         "main_bundle": asdict(main_bundle),
         "bundles": [asdict(x) for x in bundles],
         "macho_images": [asdict(x) for x in macho_infos],
