@@ -222,6 +222,10 @@ workflows:
           grep -q "self.dismissAppSwitcher()" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           ! grep -q "multitaskModeChanged" "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift"
           grep -Fq '_isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];' "$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m"
+          RELAUNCH_SOURCE="$SOURCE_DIR/LiveContainerSwiftUI/MultitaskSupport/MultitaskAppWindow.swift"
+          grep -Fq '@objc(scheduleRelaunchIfNeededWithBundleId:dataUUID:isManualTermination:)' "$RELAUNCH_SOURCE"
+          grep -Fq 'LCMultitaskRelaunchPending.' "$RELAUNCH_SOURCE"
+          ! grep -Eq 'pendingKeys|pendingLock|markPendingIfNeeded|clearPending|@objcMembers' "$RELAUNCH_SOURCE"
           # Background audio/PiP experiments must not be injected by the patch set.
           ! grep -q "StrataKeepAliveStart" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
           ! grep -q "LCPiPGuestBackgroundAudioKeepAliveStart" "$SOURCE_DIR/LiveContainer/LCBootstrap.m"
