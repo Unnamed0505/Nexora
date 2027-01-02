@@ -17,6 +17,9 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
 
 OBJC_HELPER = r'''
 #include <string.h>
+#include <CommonCrypto/CommonDigest.h>
+#include <mach-o/loader.h>
+#include <mach/machine.h>
 static NSDictionary *LCNexoraReXAdapterRegistry(void) {
     static NSDictionary *registry = nil;
     static dispatch_once_t onceToken;
@@ -132,10 +135,10 @@ static BOOL LCNexoraApplyProfileToFile(NSString *path, NSDictionary *profile) {
         [fm removeItemAtPath:temporaryPath error:nil];
         return NO;
     }
-    NSURL *result = [fm replaceItemAtURL:[NSURL fileURLWithPath:path]
-                           withItemAtURL:[NSURL fileURLWithPath:temporaryPath]
-                          backupItemName:nil options:0 resultingItemURL:nil error:&error];
-    if (!result) {
+    BOOL replaced = [fm replaceItemAtURL:[NSURL fileURLWithPath:path]
+                             withItemAtURL:[NSURL fileURLWithPath:temporaryPath]
+                            backupItemName:nil options:0 resultingItemURL:nil error:&error];
+    if (!replaced) {
         [fm removeItemAtPath:temporaryPath error:nil];
         return NO;
     }
