@@ -1,49 +1,46 @@
-# ReX Allocator Adapter — evidence, registry and runtime safety contract
+# ReX Allocator Compatibility — cross-IPA detection and verified repair
 
-Status: exact-match profile engine and fail-closed guest pre-sign runtime gate are implemented on `nexora-compatibility-layer`. The registry now contains the first byte-verified profile: the Asura ReX allocator binary is transformed to the Wolverine Fix3 reference implementation only when its complete binary identity matches.
+Status: the experimental branch contains a cross-build semantic detector, an exact-match adapter engine, and a runtime pre-sign adapter gate. The detector is broader than the first repair profile; repair remains deliberately fail-closed.
 
-## First verified reference profile
+## What is detected across different IPA builds
 
-The archive `ReX-Reference-Binaries.zip` was extracted and both files were independently inspected as thin little-endian ARM64 Mach-O dylibs.
+The inspector groups binaries under the diagnostic fingerprint:
+
+`rex-allocator-boundary-v1:rex-core+host-raw-alloc-free+cpp-new-delete`
+
+It requires visible definitions for:
+- the ReX allocator core: `AllocBlock`, `DeleteBlock`, and `NewBlock`;
+- both ReX host allocation roles: `HostAlloc` and `HostFree`;
+- process-wide C++ allocation and deallocation overrides: at least one recognized `operator new` and one `operator delete`.
+
+The fingerprint does not depend on Mach-O UUID, file size, code offsets, or C++ parameter mangling. Different IPA builds exposing the same roles can therefore be identified as the same *candidate risk family*.
+
+Important: symbol-role similarity is not proof that the binaries contain identical machine code, that the ownership contract is identical, or that this caused a particular crash. Stripped binaries may hide the evidence. A runtime trace and binary-level validation are still required before authorizing a new repair profile.
+
+## First byte-verified reference repair
+
+The supplied Asura and Wolverine Fix3 `librexbase.dylib` files are thin little-endian ARM64 Mach-O dylibs.
 
 | Property | Asura source | Wolverine Fix3 reference |
 |---|---|---|
-| File | `Asura/librexbase.dylib` | `Wolverine-Fix3/librexbase.dylib` |
 | Size | 2,155,704 bytes | 2,155,704 bytes |
 | SHA-256 | `d981154402be138a2da4bec74f30dfc0e36e57b71e4e27ed487e7ceb37a8157a` | `f2248cfdb40d6dc3a5cdb0f0518e0210b046797e6d89310a19a952f74fd8bf69` |
 | LC_UUID | `F50D2407-F73C-3A53-9ACD-8B7BD32EB2C2` | same |
 
-The files differ in exactly 62 bytes across 9 minimal differing runs. For instruction-boundary safety, the registry groups those changes into four aligned replacement ranges:
+The files differ in 62 bytes across 9 minimal runs. The registered profile groups those changes into four instruction-aligned ranges. Applying the profile to the Asura source reproduces the Wolverine Fix3 reference SHA-256 exactly.
 
-- `0x1A6A0`: route the allocation-header path through the reference helper.
-- `0x1A93C`: make `HostFree` explicitly pass the raw allocation type.
-- `0x1A954`: make `DeleteBlock` branch on the allocation type rather than pointer alignment.
-- `0x160940`: populate the 56-byte helper in the executable `__TEXT` segment's RX tail and branch back to the existing allocator path.
+The runtime scans the guest executable, dylibs, and nested framework/app-extension binaries. It applies the profile in any IPA that contains that exact Asura source binary, regardless of the app's bundle identifier. A different binary with the same diagnostic fingerprint is detected by the inspector, but is **not yet patched** by this first profile.
 
-The unchanged `HostAlloc` entry already passes raw type 2 in both files. The registered profile checks the complete source SHA-256, file size, ARM64 architecture, LC_UUID, every expected byte range and the final output SHA-256. Applying its four ranges to the Asura source reproduces the Wolverine Fix3 reference file byte-for-byte, including the target SHA-256 above.
+## Why detection and repair are separate
 
-This verifies the binary transformation and its correspondence to the supplied Fix3 reference. It does **not** yet prove that the profile fixes every ReX title or that it has passed an on-device launch test.
+The detector answers: "Does this binary expose the same allocator-role risk pattern?"
 
-## What exists
+The adapter engine answers a stricter question: "Is this exact binary build one for which we have verified the transformation, all preconditions, and the expected output?"
 
-- `rex_allocator_assessment.py` identifies visible ReX allocator roles and process-wide allocator exports. Symbols are evidence only.
-- `rex_allocator_adapter.py` validates thin ARM64 Mach-O identity (architecture, LC_UUID, file size and SHA-256), patch bounds and non-overlap, every expected byte sequence, and applies a profile transactionally in memory.
-- `rex_allocator_profiles.json` is the versioned registry. Its first profile is restricted to the exact Asura source dylib hash above; it does not match Wolverine Fix3 itself or unknown ReX builds.
-- `patch-rex-allocator-adapters.py` injects the runtime gate into `LCAppInfo.m` before LiveContainer's ordinary executable patch and signing. It scans the guest executable, dylibs and nested framework/app-extension binaries; only one exact matching profile may apply. If a profile changes a binary, the existing signing path is forced to run.
-- Tests cover exact matching, hash/UUID mismatch, patch precondition failure, overlapping/out-of-range writes, output hash verification, unsupported Mach-O layouts and runtime patch insertion.
+Only the second answer can authorize mutation. The current profile checks architecture, LC_UUID, file size, full source SHA-256, every expected byte range, non-overlap, and final output SHA-256. Unknown, ambiguous, stripped, or changed binaries remain untouched.
 
-## Adapter profile contract
+To extend automatic repair to another build in this same detected family, add a verified source/reference pair, establish the allocator ownership semantics and call-site changes, and register a separate tested profile. The goal is automatic family detection and profile selection across IPA packages; it is not safe to reuse Asura offsets or Wolverine replacement bytes blindly.
 
-Each profile specifies a unique `profile_id`, schema version, architecture, Mach-O UUID, exact source file size and SHA-256, plus one or more equal-length expected/replacement byte ranges. An optional output SHA-256 verifies the final result. A profile is rejected if any identity, bounds, overlap, byte precondition or output hash check fails.
+## Runtime and isolation
 
-The current engine supports thin little-endian ARM64 Mach-O only. Fat/universal files, unknown UUIDs, modified binaries and missing UUIDs fail closed. It does not search for approximate byte patterns, relocate code, infer branch targets or patch stripped/unknown binaries.
-
-## Why this is a registry, not a universal blind patch
-
-The compatibility layer is generic; each binary adapter remains version-specific and evidence-backed. This first profile covers one exact `librexbase.dylib` build. Other games or ReX versions require their own original/reference pair and a separately verified profile. Matching by filename, symbols, UUID alone, or approximate offsets is never sufficient.
-
-## Runtime behavior and signing
-
-The runtime gate is per guest and runs before LiveContainer's ordinary executable patch. It is enabled only when the host certificate is available and the guest is not configured as `dontSign`; a successful adapter application forces the existing signing path to re-sign the modified guest bundle. It does not modify the host executable, host allocator, entitlements or process-wide hooks. If no exact profile matches, the guest binary remains unchanged and diagnostic-only.
-
-No automatic patch is allowed unless exactly one registered profile matches the complete binary identity and all byte preconditions. Unknown, ambiguous or incomplete binaries remain unchanged. PiP, background audio, multitasking, SideStore, StikJIT, Strata, home-screen UI and the default launch path are outside this adapter.
+The adapter runs per guest before LiveContainer's normal executable patch/signing path. A changed binary forces the existing signing path to re-sign it. The adapter does not alter host entitlements, install process-wide allocator hooks, or modify PiP, background audio, multitasking, SideStore, StikJIT, Strata, home-screen UI, or the default launch path.
