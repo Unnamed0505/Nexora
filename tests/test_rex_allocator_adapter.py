@@ -79,6 +79,21 @@ class ReXAllocatorAdapterTests(unittest.TestCase):
         with self.assertRaises(adapter.AdapterProfileError):
             adapter.apply_profile(source, profile)
 
+
+    def test_registered_asura_reference_profile_is_valid_and_exactly_scoped(self):
+        registry_path = os.path.join(
+            os.path.dirname(__file__), "..", "tools", "compatibility", "rex_allocator_profiles.json"
+        )
+        profiles = adapter.load_registry(registry_path)
+        self.assertEqual(len(profiles), 1)
+        profile = profiles[0]
+        adapter.validate_profile(profile)
+        self.assertEqual(profile["profile_id"], "rexbase-asura-to-wolverine-fix3-allocator-v1")
+        self.assertEqual(profile["binary_size"], 2155704)
+        self.assertEqual(profile["binary_sha256"], "d981154402be138a2da4bec74f30dfc0e36e57b71e4e27ed487e7ceb37a8157a")
+        self.assertEqual(profile["output_sha256"], "f2248cfdb40d6dc3a5cdb0f0518e0210b046797e6d89310a19a952f74fd8bf69")
+        self.assertEqual([patch["offset"] for patch in profile["patches"]], [108192, 108860, 108884, 1444160])
+
     def test_unknown_macho_layout_is_rejected(self):
         with self.assertRaises(adapter.AdapterProfileError):
             adapter.inspect_thin_arm64_identity(b"not a Mach-O")
