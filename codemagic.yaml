@@ -265,7 +265,6 @@ workflows:
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.h' \
             'LiveContainerSwiftUI/MultitaskSupport/DecoratedAppSceneViewController.m' \
             'LiveContainerSwiftUI/MultitaskSupport/MultitaskDockView.swift' \
-            'LiveContainerSwiftUI/MultitaskSupport/MultitaskAppWindow.swift' \
             'LiveContainerSwiftUI/MultitaskSupport/StrataGuestAcknowledgement.h' \
             'LiveContainerSwiftUI/Utilities/LCDisplayPreferences.swift' \
             'LiveContainerSwiftUI/Utilities/LCInterfaceWallpaperBackground.swift' \
